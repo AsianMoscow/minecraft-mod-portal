@@ -1,3 +1,6 @@
+# private operational notes (never publish)
+.private/
+
 # secret files and local configuration
 .env
 .env.*
