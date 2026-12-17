@@ -1,6 +1,25 @@
 # TASKS.md — атомарный backlog для ИИ-агентов
 
-**Актуальное состояние (2026-12-17):** повторная приёмка 0.2 после PR #4. Старые DONE ниже требуют сверки. Остановиться после стабилизации, не начинать T-012.
+**Актуальное состояние (2026-12-17):** PR #5 слит в develop, production оставлен на прежней версии по решению владельца. До отдельного решения не начинать T-012 и S13.
+
+## 0.3 — повторный аудит REV
+
+Один ID — один проверенный коммит. Только изолированный test с синтетическими данными. Откат — revert своего изменения через PR, для стенда — предыдущий исправный комплект без удаления данных. Не менять существующие роли, секреты и production. FIX-041 подтверждён только для web, FIX-042 — только на синтетической таблице до REV-08/04.
+
+| ID / модуль | После | Результат и критерий проверки | Статус |
+|---|---|---|---|
+| REV-01 Git | S14 | Включить отчёт 2dedd18 через PR; gh pr view MERGED, git show origin/develop:HANDOFF.md подтверждает S14 и блокировку S13 | IN_PROGRESS |
+| REV-02 Docker | — | Исключить приватные заметки и сжатые SQL из Git и сборки; git check-ignore и тест COPY с маркерами, примеры env отслеживаются | TODO |
+| REV-03 backup | REV-02 | Закрытый архив вне checkout, при umask 022 stat 600, gzip -t OK, отказ pg_dump не публикует файл и сохраняет старый | TODO |
+| REV-04 backup | REV-03 | Восстановить синтетическую схему Django под другой ролью; psql ON_ERROR_STOP, migrate --check, ORM, checksum, повреждённый архив отклонён | TODO |
+| REV-05 dev | — | Изолированная сборка SHA без prod env; config -q, inspect revision и сети, pytest, Ruff, check, makemigrations --check --dry-run | TODO |
+| REV-06 deploy | REV-05 | Комплект SHA из git archive без Git на целевой стороне; проверить checksum Compose, тег и ID трёх сервисов, отказ до переключения при подмене и отсутствии отката | TODO |
+| REV-07 Celery | REV-06 | Холодный старт при целевых лимитах up --wait --wait-timeout 300, поочерёдные STOP/CONT в test с обязательным восстановлением, inspect health | TODO |
+| REV-08 deploy | REV-06/07 | Проверить A→B→A с разными образами и Compose: inspect web/worker/beat, ready 200 и status ready, маркер БД сохранён; без прежнего Compose отказ до смены | TODO |
+| REV-09 accounts | REV-05 | Единое требование email для четырёх sync/async методов; pytest apps/accounts/tests/test_user_model.py: пустой/отсутствующий отклонён до записи, валидный принят | TODO |
+| REV-10 accounts | REV-05 + решение | Согласовать роль superuser и конфликт role=user; pytest apps/accounts: оба метода, флаги, полномочия, staff без повышения | BLOCKED |
+| REV-11 docs | REV-04/05/08 | Сверить TESTING, OPERATIONS, FIX-041/042, S08 с журналом и git show origin/develop:compose.prod.yaml; разделить prod и целевые проверки | TODO |
+| REV-12 nginx | решение | Один источник защитных заголовков; nginx -t и GET /, /login/, 404, статика, HSTS и редирект. Откат — прежний конфиг сайта после nginx -t | BLOCKED |
 
 ## 0.2 — план повторной приёмки
 
@@ -21,8 +40,8 @@
 | S10a dev | Стартовый период Celery 150s; совместный up --force-recreate --wait worker beat → оба Healthy. | DONE |
 | S11 docs | git grep без прежних маркеров, git log -G: пять исторических файлов, риск принят. TopologicalSorter: 57 карточек без циклов. | DONE |
 | S12 QA | dev 49 passed, Ruff, check, миграции, review diff, scan OK; PR #5 на 8c61b3e все три checks pass. Merge после повторного CI. | DONE |
-| S13 ops | Только с отдельным разрешением после merge: deploy, inspect SHA, check --deploy и HTTP; откат на предыдущий образ. | BLOCKED |
-| S14 QA | Сверить итоговую матрицу с фактом, HANDOFF и Git, отчёт и остановка. | TODO |
+| S13 ops | Владелец отложил deploy. Для возобновления нужны разрешение, inspect SHA, check --deploy и HTTP; откат с прежним Compose и образом. | BLOCKED |
+| S14 QA | По решению владельца без S13: gh pr view 5 MERGED e5995f4, git log подтвердил S01–S12, включая S10a; матрица и HANDOFF сверены. Старая версия: 5 healthy, HTTPS /, /login/, /health/ready → 200. Остановка. | DONE |
 
 ### S11 — уточнение составных карточек (все подшаги TODO)
 
@@ -108,7 +127,7 @@
 | FIX-042 | Backup/restore | S07: проверен синтетический SQL в dev | DONE |
 | FIX-043 | Сохранность данных | S08: recreate dev, маркер сохранён | DONE |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
-| FIX-045 | Итоговый аудит стабилизации | отчёт после S14 | IN_PROGRESS |
+| FIX-045 | Итоговый аудит стабилизации | S14: результаты dev не перенесены на production, FIX-040 остаётся открытым | DONE |
 
 Повторная приёмка S03 (доказательства относятся к PR4 и предыдущим прогонам):
 
