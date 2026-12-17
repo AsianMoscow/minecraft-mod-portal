@@ -1,4 +1,6 @@
 .git
+**/.private
+**/*.sql.gz
 .github
 .venv
 venv

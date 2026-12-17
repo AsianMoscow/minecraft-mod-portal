@@ -1,6 +1,8 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
-REV-01: на feature/stabilization-report публикуется S14 (2dedd18), затем REV-02. S13 BLOCKED, T-012 не начинать. Решения по REV-10/12 отдельно.
+REV-02: Git и Docker COPY проверены на маркерах. Далее REV-05 для подготовки test.
+
+feature/rev-stabilization от 458d806: REV-01 PR #6 MERGED, S14 проверен. Далее REV-02. Разрешены временный test и очистка его ресурсов, REV-10 с отказом при конфликте, после merge только nginx портала с копией и откатом. S13 BLOCKED, T-012 не начинать.
 
 S14, feature/stabilization-report от develop e5995f4 (PR #5, S12 c1fbef6, три проверки прошли). Dev 49 passed, Ruff/check/миграции OK. По решению владельца S13 BLOCKED, FIX-040 открыт: production 0.1.0 без revision, все пять контейнеров healthy, HTTPS /, /login/, /health/ready → 200. Архив и скрипты оставлены с прежними правами по решению владельца. Работа остановлена. Деплой только при новом разрешении, откат вместе с прежним Compose. T-012 не начинать.
 
