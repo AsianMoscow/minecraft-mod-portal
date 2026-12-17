@@ -89,7 +89,8 @@
 
 ### T-008 — Настроить Git Flow protected-branch process и шаблоны MR
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 001
+- **Статус:** BLOCKED · **Модуль:** `foundation` · **Зависит от:** 001
+- **Блокер:** репозиторий `github.com/AsianMoscow/minecraft-mod-portal` создан (private), ветки `main`/`develop`/`feature/T-001-foundation` запушены; но GitHub API возвращает 403 на branch protection и rulesets для private-репозитория на бесплатном плане. Нужно решение владельца: GitHub Pro, публичный репозиторий или процессное правило.
 - **Действие:** Настроить Git Flow protected-branch process и шаблоны MR.
 - **Ожидаемый результат:** Договорённые правила и шаблон code-review.
 - **Критерий приёмки / проверка:** Проверить структуру веток и чек-лист на тестовом feature.

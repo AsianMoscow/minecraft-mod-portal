@@ -16,12 +16,12 @@
 
 ## Фактическое техническое состояние
 
-- **Рабочий Git-репозиторий:** создан локально (`C:\Users\ASUS\Projects27\minecraft-mod-portal-agent-kit`), remote не настроен.
+- **Рабочий Git-репозиторий:** создан локально (`C:\Users\ASUS\Projects27\minecraft-mod-portal-agent-kit`), remote `origin` → `https://github.com/AsianMoscow/minecraft-mod-portal.git` (private); ветки `main`, `develop`, `feature/T-001-foundation` запушены. Защита веток на GitHub через API недоступна на бесплатном private-плане (403: нужен GitHub Pro либо публичный репозиторий); правило «не пушить напрямую в main/develop» пока соблюдается процессно.
 - **Текущая ветка:** `feature/T-001-foundation` (от `develop`, initial docs commit `6f5be6c` в `main`/`develop`).
 - **Последний коммит:** см. `git log`; T-001 закоммичен отдельным шагом.
 - **VPS (`poland2`, 89.125.159.215, Ubuntu 24.04):** работают существующие сервисы (`govless`, `qi.blackcamel.ru` на nginx 80/8443, telemt, боты); Docker 29.1.3 + `docker compose` 2.40.3; swap 2G; ufw неактивен. `x-ui`/VLESS отключены (`disable --now`, файлы сохранены) по решению владельца — порт 443 свободен.
 - **Nginx mmp:** `/etc/nginx/sites-available/mmp.big-black.store` + симлинк, HTTPS Let's Encrypt до 2027-03-17, HTTP 80 → 301, `proxy_pass http://127.0.0.1:8001`, статика `/opt/mmp/staticfiles/`, медиа `/opt/mmp/media/`. Сейчас HTTPS отдаёт 502 (приложение ещё не запущено).
-- **SSH:** рабочий доступ — через постоянный туннель на роутере `openwrt-one` (procd-сервис `/etc/init.d/mmp-tunnel`, `/usr/bin/mmp-tunnel.sh`, `BindInterface=poland`, `192.168.1.1:2222 → VPS:22`, ключ `/root/.ssh/id_mmp_tunnel`). На Windows `Host mmp-vps` смотрит на `192.168.1.1:2222` с `HostKeyAlias 89.125.159.215`; все команды идут через Git OpenSSH (`C:\Program Files\Git\usr\bin\ssh.exe`). Прямой SSH до VPS периодически не проходит KEXINIT — это норма для данного канала, не отключать проверку ключа.
+- **SSH:** рабочий доступ — через постоянный туннель на роутере `openwrt-one` (procd-сервис `/etc/init.d/mmp-tunnel`, `/usr/bin/mmp-tunnel.sh`, `BindInterface=est`, `192.168.1.1:2222 → VPS:22`, ключ `/root/.ssh/id_mmp_tunnel`). На Windows `Host mmp-vps` смотрит на `192.168.1.1:2222` с `HostKeyAlias 89.125.159.215`; все команды идут через Git OpenSSH (`C:\Program Files\Git\usr\bin\ssh.exe`). Прямой SSH до VPS периодически не проходит KEXINIT — это норма для данного канала, не отключать проверку ключа.
 - **Приложение на VPS:** исходники в `/opt/mmp/app`, `.env` (chmod 600, секреты сгенерированы на VPS, вне Git), `compose.prod.yaml`; стек `portal-prod` запущен: `portal-prod-web-1` (127.0.0.1:8001→8000, healthy), `db`, `redis`, `worker`, `beat` — Up/healthy; пустая БД `mmp` пересоздана по согласованию (volume сохранён), миграции применены с `accounts.0001_initial` (custom `accounts.User`, `AUTH_USER_MODEL=accounts.User`) до `admin.0001_initial`; `collectstatic` → 127 файлов в `/opt/mmp/staticfiles` (владелец UID 10001), media — `/opt/mmp/media`. Образ `mmp-web:0.1.0` (prod) пересобран; `dev`-образ `mmp-web:dev` собран для тестов.
 - **Проверенный публичный результат:** `http://mmp.big-black.store` → 301 на HTTPS; `https://mmp.big-black.store/health/live` → 200; `/health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `/django-admin/login/` → 200; `/static/admin/css/base.css` → 200. Пользовательских страниц пока нет (root `/` → 404).
 - **Контейнеры:** 5 сервисов `portal-prod` + существующий `amnezia-awg2` (не трогали). **Тесты:** локально `pytest` (без DB-тестов) + `ruff` ok; на VPS в dev-образе с тестовой БД (`--network portal-prod_default --env-file .env -e POSTGRES_HOST=db mmp-web:dev pytest`) → 12 passed; проверены сборка образов, `manage.py check`, миграции, health/static через HTTPS.
@@ -29,7 +29,7 @@
 
 ## Следующее действие
 
-1. T-003/T-008: `compose.dev.yaml` (изолированное dev-окружение) и процесс Git Flow/шаблоны code review; при необходимости — git remote (решение владельца).
+1. T-003/T-008: `compose.dev.yaml` (изолированное dev-окружение) и процесс Git Flow/шаблоны code review.
 2. T-010/T-011 (accounts): login/logout/CSRF и серверная матрица ролей admin/user; затем минимальная публичная главная/каталог (T-012+).
 3. Ввести `docs/DATA_MODEL.md` в соответствие с `accounts.User` и миграциями.
 
@@ -37,16 +37,9 @@
 
 - Название бренда, logo и окончательные дизайнерские токены ещё не утверждены.
 - Лимиты хранения raw monitoring history и пользовательской информации — определить по объёму/требованиям; не выдумывать.
-- Нужно решить, где размещать git remote (GitHub/GitLab/локальный bare-репозиторий на VPS).
+- Защита веток `main`/`develop` на GitHub недоступна: private-репозиторий на бесплатном плане возвращает 403 (нужен GitHub Pro или публичный репозиторий). Пока правило соблюдается процессно.
 - VPN-сервис x-ui/VLESS отключён по решению владельца; если понадобится вернуть — `systemctl enable --now x-ui` (порт 443 занят nginx, потребуется освободить).
 - В `.env` на VPS `DJANGO_SSL_REDIRECT=0` (редирект делает nginx), `DJANGO_ALLOWED_HOSTS=mmp.big-black.store,127.0.0.1,localhost`; при смене схемы/домена обновить.
-
-## Блокеры / вопросы к владельцу
-
-- Название бренда, logo и окончательные дизайнерские токены ещё не утверждены.
-- Лимиты хранения raw monitoring history и пользовательской информации — определить по объёму/требованиям; не выдумывать.
-- Нужно решить, где размещать git remote (GitHub/GitLab/локальный bare-репозиторий на VPS).
-- VPN-сервис x-ui/VLESS отключён по решению владельца; если понадобится вернуть — `systemctl enable --now x-ui` (порт 443 занят nginx, потребуется освободить).
 
 ## Шаблон следующей записи
 
