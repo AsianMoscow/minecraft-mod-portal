@@ -7,7 +7,6 @@ from django.db import IntegrityError, transaction
 from apps.catalog.models import Server
 from apps.crawler.models import CrawlRun, CrawlSource
 from apps.crawler.queue import (
-    RunnerUnavailable,
     SourceNotEligible,
     enqueue_crawl,
     process_crawl_run,
@@ -274,13 +273,36 @@ def test_process_invalid_result_marks_failed():
 
 
 @pytest.mark.django_db
-def test_default_runner_marks_unavailable(monkeypatch):
+def test_default_runner_fetches_and_stores_facts(monkeypatch):
+    from apps.crawler.fetch import FetchResult
+    from apps.crawler.models import DiscoveredFact
+
     source = make_source()
     run, _ = enqueue_crawl(source.pk, enqueue=lambda pk: None)
-    failed = process_crawl_run(run.pk)
-    failed.refresh_from_db()
-    assert failed.outcome == CrawlRun.Outcome.FAILED
-    assert failed.error_code == RunnerUnavailable.code
+    sent = {}
+    html = "<html><body><h2>Моды сервера</h2><ul><li>JEI</li></ul></body></html>"
+
+    class FakeFetcher:
+        pages_fetched = 1
+
+        def fetch(self, url):
+            sent["url"] = url
+            body = html.encode()
+            return FetchResult(
+                url=url, status=200, body=body, content_type="text/html", bytes_count=len(body)
+            )
+
+    monkeypatch.setattr("apps.crawler.fetch.SafeFetcher", FakeFetcher)
+    done = process_crawl_run(run.pk)
+    done.refresh_from_db()
+    assert sent["url"] == source.url
+    assert done.outcome == CrawlRun.Outcome.SUCCEEDED
+    assert done.pages_count == 1
+    assert done.bytes_count == len(html.encode())
+    assert done.extractor_version == "crawler-extract-v1"
+    assert DiscoveredFact.objects.filter(run=done).count() >= 1
+    source.refresh_from_db()
+    assert source.robots_state == "allowed"
 
 
 @pytest.mark.django_db
@@ -309,4 +331,4 @@ def test_task_declares_configured_soft_and_hard_timeouts():
     assert TASK_SOFT_TIME_LIMIT > 0
     assert TASK_HARD_TIME_LIMIT > TASK_SOFT_TIME_LIMIT
     assert process_crawl_run_task.soft_time_limit == TASK_SOFT_TIME_LIMIT
-    assert process_crawl_run_task.hard_time_limit == TASK_HARD_TIME_LIMIT
+    assert process_crawl_run_task.time_limit == TASK_HARD_TIME_LIMIT

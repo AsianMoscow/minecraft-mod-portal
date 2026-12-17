@@ -15,7 +15,7 @@ TASK_HARD_TIME_LIMIT = int(getattr(settings, "CRAWLER_TASK_HARD_TIMEOUT_SECONDS"
 
 
 @shared_task(name="crawler.process_crawl_run", soft_time_limit=TASK_SOFT_TIME_LIMIT,
-             hard_time_limit=TASK_HARD_TIME_LIMIT)
+             time_limit=TASK_HARD_TIME_LIMIT)
 def process_crawl_run_task(run_id: int, now_iso: str | None = None):
     """Выполнить запуск обхода; повторный вызов идемпотентен."""
     now = datetime.fromisoformat(now_iso) if now_iso else None

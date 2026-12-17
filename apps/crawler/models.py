@@ -190,3 +190,53 @@ class CrawlRun(models.Model):
         self.error_code = (self.error_code or "").strip()
         self.extractor_version = (self.extractor_version or "").strip()
         super().clean()
+
+
+class DiscoveredFact(models.Model):
+    """Факт, извлечённый веб-пауком при запуске обхода (не меняет каталог)."""
+
+    run = models.ForeignKey(
+        CrawlRun,
+        verbose_name="запуск",
+        on_delete=models.CASCADE,
+        related_name="facts",
+    )
+    server = models.ForeignKey(
+        "catalog.Server",
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="crawled_facts",
+    )
+    field_key = models.CharField("путь поля", max_length=128)
+    value = models.JSONField("значение")
+    source_url = models.URLField("URL источника", max_length=2048)
+    fetched_at = models.DateTimeField("время получения")
+    extractor_version = models.CharField("версия извлечения", max_length=64)
+    evidence = models.CharField("подтверждение", max_length=500, blank=True, default="")
+    confidence = models.FloatField("уверенность", null=True, blank=True, default=None)
+    fingerprint = models.CharField("отпечаток", max_length=64)
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "обнаруженный факт"
+        verbose_name_plural = "обнаруженные факты"
+        ordering = ("run_id", "server_id", "field_key", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("run", "fingerprint"),
+                name="crawl_fact_unique_run_fingerprint",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("server", "field_key"),
+                name="crawl_fact_server_field_idx",
+            ),
+            models.Index(
+                fields=("run", "server"),
+                name="crawl_fact_run_server_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.server_id}: {self.field_key}"

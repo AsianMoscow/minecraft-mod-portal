@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from apps.crawler.models import CrawlRun, CrawlSource
+from apps.crawler.models import CrawlRun, CrawlSource, DiscoveredFact
 
 
 class SourceNotEligible(Exception):
@@ -77,7 +77,59 @@ def enqueue_crawl(
 
 
 def default_runner(run: CrawlRun) -> Mapping[str, object]:
-    raise RunnerUnavailable("Исполнитель обхода не подключён.")
+    """Штатный обход одобренного источника: SafeFetcher + извлечение фактов."""
+    from apps.crawler.extract import EXTRACTOR_VERSION, extract_discovered_facts
+    from apps.crawler.fetch import FetchError, SafeFetcher
+
+    source = CrawlSource.objects.filter(pk=run.source_id).first()
+    if source is None or not source.enabled or not source.is_approved:
+        raise SourceNotEligible("Источник отключён или не одобрен для обхода.")
+
+    fetcher = SafeFetcher()
+    try:
+        result = fetcher.fetch(source.url)
+    except FetchError as exc:
+        if exc.code in {"robots_disallowed", "robots_unavailable"}:
+            CrawlSource.objects.filter(pk=source.pk).update(
+                robots_state=CrawlSource.RobotsState.DISALLOWED
+            )
+        raise
+
+    body = result.body
+    html = body.decode("utf-8", errors="replace") if isinstance(body, bytes) else str(body)
+    fetched_at = timezone.now()
+    facts = extract_discovered_facts(
+        html,
+        server_id=source.server_id,
+        source_url=result.url,
+        fetched_at=fetched_at,
+        extractor_version=EXTRACTOR_VERSION,
+    )
+    with transaction.atomic():
+        for fact in facts:
+            DiscoveredFact.objects.get_or_create(
+                run=run,
+                fingerprint=fact.fingerprint,
+                defaults={
+                    "server_id": fact.server_id,
+                    "field_key": fact.field_key,
+                    "value": fact.value,
+                    "source_url": fact.source_url,
+                    "fetched_at": fact.fetched_at,
+                    "extractor_version": fact.extractor_version,
+                    "evidence": fact.evidence,
+                    "confidence": fact.confidence,
+                },
+            )
+        CrawlSource.objects.filter(pk=source.pk).update(
+            robots_state=CrawlSource.RobotsState.ALLOWED,
+            last_checked_at=fetched_at,
+        )
+    return {
+        "pages_count": max(1, fetcher.pages_fetched),
+        "bytes_count": result.bytes_count,
+        "extractor_version": EXTRACTOR_VERSION,
+    }
 
 
 def _safe_error_code(exc: BaseException) -> str:
