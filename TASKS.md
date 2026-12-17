@@ -13,7 +13,7 @@
 | S03 docs | Матрица ниже; Python re.findall + assert по ID: 42 FIX без исключённых и 11 T, diff --check OK. | DONE |
 | S04 CI | bash .github/scripts/check_leaks.sh: чистый репозиторий 0, Markdown и удалённый из HEAD тестовый токен 1 без значения, вне Git 2. | DONE |
 | S05 accounts | pytest apps/accounts с обновлённым тестом в dev: 40 passed, Ruff OK, DTO сверен. | DONE |
-| S06 celery | Проверить worker и beat в dev при работе и остановке обработки; healthy только при прогрессе. | TODO |
+| S06 celery | dev: STOP 165с → оба unhealthy, CONT → оба healthy; Ruff OK. | DONE |
 | S07 backup | Восстановить синтетический дамп в отдельную dev-БД, psql ON_ERROR_STOP и сравнение данных. | TODO |
 | S08 db | Пересоздать dev-контейнер БД с сохранением тома, сравнить ID и контрольную запись. | TODO |
 | S09 deploy | Исправить инструкцию и привязку сборки к SHA, проверить inspect и compose config --images. | TODO |
@@ -80,7 +80,7 @@
 | FIX-036 | Аудит ресурсов VPS | CPU/RAM/swap/disk отчёт и выводы | DONE |
 | FIX-037 | Лимиты ресурсов контейнеров | mem/cpu limits в compose, стек healthy | DONE |
 | FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
-| FIX-039 | Healthchecks worker/beat | только процессы, проверить прогресс S06 | IN_PROGRESS |
+| FIX-039 | Healthchecks worker/beat | S06: tick и исполнение задания, dev | DONE |
 | FIX-040 | Образ по Git | нет revision, S09/S13 | IN_PROGRESS |
 | FIX-041 | Deploy/rollback | одинаковый ID, проверить разные S10 | IN_PROGRESS |
 | FIX-042 | Backup/restore | scratch в prod не подтверждает dev, S07 | IN_PROGRESS |

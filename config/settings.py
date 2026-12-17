@@ -159,3 +159,11 @@ LOGGING = {
     },
     "root": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
 }
+CELERY_BEAT_SCHEDULER = "config.celery:HealthScheduler"
+CELERY_BEAT_SCHEDULE = {
+    "worker-progress": {
+        "task": "config.celery.worker_probe",
+        "schedule": 15,
+        "options": {"expires": 25},
+    },
+}
