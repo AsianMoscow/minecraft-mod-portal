@@ -1,5 +1,7 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
+**18.12.2026 · feature/catalog-foundation · LOCAL-05 STRONG DONE** от `1c1fa79`. Chromium 160.0.8195.19 offline Tab/Enter/360 OK, запуск см. `docs/ACCESSIBILITY_SEO_REPORT.md`. T-054 IN_PROGRESS до E2E портала. Далее LOCAL-06 (запущен), STRONG AUD-09.6a, LIGHT AUD-01.2a. LOCAL-03/04 ждут Engine на Pi.
+
 **18.12.2026 · feature/catalog-foundation · LOCAL-03 STRONG BLOCKED** от `0f56de1`. На Pi локальная `.env.dev` из примера (600, игнорируется), Compose 2.26.1-4 `config -q` OK. Для текущей оболочки: `export PATH="$HOME/.cache/mmp-local/tools/usr/bin:$PATH" DOCKER_CONFIG="$HOME/.cache/mmp-local/docker" DOCKER_HOST=unix:///var/run/docker.sock`. `docker info` не подключается: нужен локальный Engine, LOCAL-04 заблокирован до его появления. Далее LOCAL-05, LOCAL-06 запущен через check-local. LIGHT AUD-01.2a.
 
 **18.12.2026 · feature/catalog-foundation · LOCAL-02 STRONG DONE** от `fab0be6`. Реальные подключения Django и Celery на Pi: apps/core 12 passed, check/migrations/Ruff OK. Далее LOCAL-03, независимые LOCAL-05/06. LIGHT AUD-01.2a.

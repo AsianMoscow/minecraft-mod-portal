@@ -10,7 +10,7 @@
 | LOCAL-02 | LOCAL-01 | test: проверить изоляцию локальных PostgreSQL, Redis, media, архивов и Celery без VPS | `bash scripts/check-local.sh apps/core -x --tb=short` — 12 passed с подставными PGHOSTADDR и Celery read/write; проверены БД, Unix socket DB 0/1/2, временные каталоги | DONE |
 | LOCAL-03 | LOCAL-01 | infra: локальный Compose и отдельный dev env, доступ к локальному engine | `docker compose --env-file .env.dev -f compose.dev.yaml config -q` OK, `.env.dev` 600; `docker -H unix:///var/run/docker.sock info` — нет локального daemon | BLOCKED |
 | LOCAL-04 | LOCAL-03 | dev: миграции, web только loopback, db/redis/worker/beat здоровы | После доступа к engine: `docker compose --env-file .env.dev -f compose.dev.yaml ps`, `curl -f http://127.0.0.1:8002/health/live`, Celery inspect ping | BLOCKED |
-| LOCAL-05 | LOCAL-01 | browser: локальные библиотеки без root, Chromium открывает синтетическую страницу; не закрывает T-054 | Playwright headless: Tab, Enter, viewport 360px, без внешнего URL | TODO |
+| LOCAL-05 | LOCAL-01 | browser: локальные библиотеки без root, Chromium открывает синтетическую страницу; не закрывает T-054 | Playwright headless 160.0.8195.19: Tab, Enter, viewport 360px offline OK; см. docs/ACCESSIBILITY_SEO_REPORT.md | DONE |
 | LOCAL-06 | LOCAL-02 | test: базовый регресс обеих очередей на Pi, ошибки передать в AUD без ослабления тестов | `bash scripts/check-local.sh` целиком, DONE только при успехе | TODO |
 
 ## Очереди разработки — организация текущего backlog `feature/catalog-foundation`
@@ -43,7 +43,7 @@
 | P1 | AUD-09.1 AUD-09.2 AUD-09.3 AUD-09.4 AUD-09.5 AUD-09 | Админка, источники через сервис с аудитом |
 | P1 | AUD-10.1 AUD-10.2 AUD-10.3 AUD-10.4 AUD-10.5 AUD-10.6 AUD-10 | Решения и права сообщества |
 | P1 | AUD-11.1 AUD-11.2 AUD-11.3 AUD-11.4 AUD-11.5 AUD-11 | Проверка границ; 11.4 только сохраняет отсрочку |
-| P1 | AUD-12.2 AUD-12.3 AUD-12.8 AUD-12 T-054 | Устранить блокер Chromium, принять реальные E2E |
+| P1 | AUD-12.2 AUD-12.3 AUD-12.8 AUD-12 T-054 | Учесть LOCAL-05, закрепить зависимости и принять реальные E2E |
 | P1 | AUD-13.1 AUD-13.2 AUD-13.3 AUD-13.5 AUD-13 T-055 | Финальный прогон на одном SHA после исправлений и T-054 |
 | P2 | AUD-01.1 AUD-01.2 T-012 T-013 T-014 T-015 T-016 T-017 AUD-01.3 AUD-01 | Проверить статусы по доказательствам, финальная сверка после AUD-13 |
 | P2 | T-056 | RC в dev |
@@ -92,7 +92,7 @@
 | AUD-09 | Админка: создание серверов/endpoint/связей, управление источниками и одобрением, предложения, права/CSRF/HTTP. | IN_PROGRESS (формы создания и источников есть; регрессия доступа server_list) |
 | AUD-10 | Сообщество: модерация отзывов/жалоб, рейтинг только approved, Comments.v1 и UI, экранирование/rate limits. | TODO |
 | AUD-11 | Аудит/контракты: событие moderation decision/reject, проверка всех admin-операций, транзакционность, убрать нарушения границ модулей. | IN_PROGRESS (reject audit event и тесты test_integration+test_decide 15 passed; остальные проверки pending) |
-| AUD-12 | Playwright/T-054: user-space библиотеки Chromium, фиксация зависимостей, keyboard/mobile/no-JS/SEO реальные проверки, закрыть T-054. | TODO |
+| AUD-12 | Playwright/T-054: библиотеки Chromium проверены в LOCAL-05; остаются фиксация зависимостей и реальные keyboard/mobile/no-JS/SEO проверки. | IN_PROGRESS |
 | AUD-13 | Регрессия/T-055: полный pytest, миграции, security, ruff/scan, E2E-01..24, `docs/REGRESSION_REPORT.md`. | TODO |
 | T-056 | Release candidate в изолированном dev Compose: build/start/migrate/health/smoke/persistence/backup restore, checklist. | TODO |
 | T-057 | Production только после отдельного согласования владельца; не выполнять. | BLOCKED |
@@ -770,12 +770,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 ### T-054 — Проверить контраст, no-JS/HTMX, мобильность, SEO
 
 - **Зависит от:** 017,018,043,040,052
-- **Статус:** BLOCKED (исправления и Django-проверки выполнены и закоммичены в 1b2ca5d; Playwright 1.66.0 и Chromium 1259 установлены в dev/test-окружение, но headless-запуск блокирован отсутствием системных библиотек; требуется решение владельца).
+- **Статус:** IN_PROGRESS (LOCAL-05 снял блокировку Chromium; ожидаются проверки портала по AUD-12).
 - **Действие:** Проверить контраст, no-JS/HTMX, мобильность, SEO.
 - **Ожидаемый результат:** Accessibility/SEO отчёт, исправления.
 - **Критерий приёмки / проверка:** Playwright keyboard/mobile, sitemap/canonical checks.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** focused `apps/catalog/tests/test_seo_accessibility.py` — 5 passed; `bash scripts/check-local.sh apps/catalog apps/knowledge apps/core apps/community` — 431 passed in 385.62s; ruff/check/makemigrations/diff --check/secret scan OK; коммит 1b2ca5d. Playwright-проверки keyboard/mobile ещё не выполнены: Playwright 1.66.0 и greenlet 3.5.6 установлены в `.venv`; Chromium 1259 (Chrome for Testing 160.0.8195.19) установлен в `/home/agent/.cache/ms-playwright`. Headless-запуск Chromium блокирован отсутствием системных библиотек: `libatk-1.0.so.0`, `libXcomposite.so.1`, `libXdamage.so.1`, `libXfixes.so.3`, `libXrandr.so.2`, `libgbm.so.1`, `libxkbcommon.so.0`, `libatspi.so.0`. Пользователь `agent` (uid 1002) без sudo (`sudo -n` запрещён no_new_privs); `apt-get` и `dpkg-deb` доступны. Следующий вариант — изолированная user-space установка библиотек (`apt-get download` + `dpkg-deb -x` и `LD_LIBRARY_PATH`) либо установка системных пакетов владельцем; после этого — Playwright-проверки T-054.
+- **Фактические тесты / коммит:** focused `apps/catalog/tests/test_seo_accessibility.py` — 5 passed; `bash scripts/check-local.sh apps/catalog apps/knowledge apps/core apps/community` — 431 passed in 385.62s; ruff/check/makemigrations/diff --check/secret scan OK; коммит 1b2ca5d. LOCAL-05 проверил только синтетическую страницу.
  Смежный прогон `apps/catalog apps/knowledge apps/core apps/community` — 431 passed in 385.62s, check/makemigrations/Ruff OK.
 ### T-055 — Выполнить cross-module regression и security checks
 

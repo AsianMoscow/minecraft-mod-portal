@@ -47,7 +47,23 @@
 
 ## Ограничение и честный статус
 
-Playwright 1.66.0 и Chromium 1259 установлены в dev/test-окружение после согласования владельца, но headless-запуск Chromium блокирован отсутствием системных библиотек (подробнее в разделе «Прогресс Playwright»). Критерий «Playwright keyboard/mobile» реальным браузером не проверен: клавиатурная навигация и 360px-вёрстка подтверждены HTML/CSS-проверками, но не E2E-прогоном. Задача T-054 остаётся BLOCKED до установки зависимостей в изолированном user-space или системными пакетами. Production-деплой не выполнялся.
+18.12.2026 · LOCAL-05: Playwright 1.66.0 запустил Chromium 160.0.8195.19 на Pi. На странице `set_content` в режиме offline Tab перевёл фокус на кнопку, Enter изменил её текст, при ширине 360 px горизонтальной прокрутки нет. T-054 IN_PROGRESS: реальные страницы портала ещё не проверены в браузере.
+
+На Debian 13 arm64 библиотеки распакованы без root через `apt-get download` и `dpkg-deb -x` в `$HOME/.cache/mmp-local/browser`: `libatk1.0-0t64 libatspi2.0-0t64 libgbm1 libxcomposite1 libxdamage1 libxfixes3 libxi6 libxkbcommon0 libxrandr2 libxrender1`. Для запуска Python с Playwright:
+
+```bash
+LD_LIBRARY_PATH="$HOME/.cache/mmp-local/browser/usr/lib/aarch64-linux-gnu" .venv/bin/python -c 'from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    page = browser.new_page(viewport={"width":360,"height":740}, offline=True)
+    page.set_content("<button onclick=\"this.textContent=1\">Test</button>")
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.tagName") == "BUTTON"
+    page.keyboard.press("Enter")
+    assert page.locator("button").inner_text() == "1"
+    assert page.evaluate("innerWidth===360 && document.documentElement.scrollWidth<=360")
+    browser.close()'
+```
 
 ## Смежный полный прогон
 

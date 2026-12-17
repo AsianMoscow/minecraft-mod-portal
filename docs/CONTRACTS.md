@@ -87,7 +87,7 @@
 - Публичные `base.html` страницы имеют skip-link на `#main-content`, `<main id="main-content" tabindex="-1">`, `:focus-visible`, `lang="ru"` и viewport; контраст CSS-переменных проверяется тестом по WCAG AA (>= 4.5:1).
 - `GET /catalog/` и `GET /servers/<slug>/` содержат `<link rel="canonical">` на канонический URL без query-параметров и meta description.
 - `GET /sitemap.xml` объединяет `ServerSitemap` (только опубликованные серверы) и `ArticleSitemap` (только опубликованные статьи); скрытые/архивные серверы и черновики не попадают.
-- Playwright 1.66.0/greenlet 3.5.6 установлены в `.venv`, Chromium 1259 — в пользовательский кэш; E2E keyboard/mobile не выполнялся из-за отсутствующих системных библиотек Chromium (список и варианты — в `docs/ACCESSIBILITY_SEO_REPORT.md`, задача T-054 остаётся BLOCKED).
+- LOCAL-05: Chromium 1259 запускается на Pi. E2E keyboard/mobile портала ещё не выполнены (см. `docs/ACCESSIBILITY_SEO_REPORT.md`, T-054 IN_PROGRESS).
 
 ### `accounts.Identity.v1`
 - `get_public_profile(user_id) -> PublicProfile | None`: только `id`, `username`, `date_joined`; отсутствующий или неактивный пользователь → `None`.
