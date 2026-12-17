@@ -549,12 +549,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-041 — Создать Article/Revision/Category с draft/published
 
-- **Статус:** TODO · **Модуль:** `knowledge` · **Зависит от:** 009
+- **Статус:** DONE · **Модуль:** `knowledge` · **Зависит от:** 009
 - **Действие:** Создать Article/Revision/Category с draft/published.
 - **Ожидаемый результат:** Модели, slug, revisions.
 - **Критерий приёмки / проверка:** Unit tests revision and published visibility.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** новая миграция `knowledge.0001_initial`; production не затрагивается, откат — revert миграции/коммита.
+- **Фактические тесты / коммит:** `bash scripts/check-local.sh apps/knowledge` — 10 passed, `check`, `makemigrations --check --dry-run`, Ruff — OK; `git diff --check`, secret scan — OK; коммит T-041 (см. HANDOFF).
 
 ### T-042 — Добавить безопасный markdown/rich-text render
 

@@ -52,9 +52,9 @@
 | `Review` (реализовано: `apps.community`, T-038) | server_id, user_id, rating 1–5, body (до 4000), moderation_state pending/approved/rejected/hidden, created_at, updated_at | один отзыв на пару `(server, user)` (unique); по умолчанию `pending`; автор и сервер после создания неизменяемы; индексы по `(server, moderation_state, -created_at)` и `(moderation_state, -created_at)` |
 | `Comment` (реализовано: `apps.community`, T-038) | article_id (положительный ID без FK до появления `knowledge.Article`), parent_id?, user_id, body (до 4000), moderation_state, created_at, updated_at | по умолчанию `pending`; родитель из той же статьи, не сам комментарий; автор/статья/родитель неизменяемы; индексы по `(article_id, moderation_state, created_at)` и `(moderation_state, created_at)` |
 | `Report` (реализовано: `apps.community`, T-038) | reporter_id, target_type review/comment, target_id, reason (до 1000), status open/reviewed/dismissed, reviewer_id?, reviewed_at?, created_at, updated_at | один открытый отчёт заявителя на цель (partial unique); для закрытого статуса обязательны reviewer и reviewed_at; заявитель и цель неизменяемы; индексы по `(status, -created_at)` и `(target_type, target_id, -created_at)` |
-| `Article` | slug, title, lead, body, category_id, author_id, state, published_at?, updated_at | редакции и safe rendering |
-| `ArticleRevision` | article_id, revision_number, author_id, content_snapshot, created_at | история, черновики/публикация |
-| `Category` | slug, name, parent_id? | уникальные иерархические пути |
+| `Article` (реализовано: `apps.knowledge`, T-041) | slug (unique), title, summary, body, category_id?, author_id, status draft/published/archived (default draft), published_at?, version, created_at, updated_at | `published` требует `published_at`; `ArticleQuerySet.published()`; индексы `(status, -published_at)` и `(category, status, -published_at)`; safe rendering — T-042 |
+| `ArticleRevision` (реализовано: `apps.knowledge`, T-041) | article_id, revision_number, author_id, content_snapshot JSON, reason, created_at | уникальный `(article, revision_number)`; снимок/номер проверяются; ревизия неизменяема и не удаляется; каскад со статьёй |
+| `Category` (реализовано: `apps.knowledge`, T-041) | slug (unique), name, parent_id?, created_at, updated_at | запрет self-parent и циклов; индекс `(parent_id, name)` |
 
 ## Audit & Backup
 

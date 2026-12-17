@@ -89,6 +89,7 @@
 ### `knowledge.ArticleReader.v1`
 - `get_published(slug) -> Article | NotFound`.
 - `search_published(query,page) -> Paged[Article]`.
+- T-041 реализует только модели и инварианты хранения (`Category`, `Article`, `ArticleRevision`, миграция `knowledge.0001_initial`); сервисы `ArticleReader`/`Editor` и публичные маршруты пока не реализованы. `Article.status`: `draft` (по умолчанию), `published`, `archived`; `published` требует timezone-aware `published_at`; только `ArticleQuerySet.published()` считается публичным. Поля владельца/категории и снимок ревизии защищены на уровне модели; ревизия неизменяема и не удаляется отдельно.
 
 ### `audit.AuditRecorder.v1`
 - `record_event(actor_id_or_system, verb, target_type, target_id, request_id, before_hash?, after_hash?, metadata_safe) -> EventId` (реализовано в T-044b).
