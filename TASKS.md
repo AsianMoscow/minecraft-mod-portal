@@ -441,12 +441,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-029 — Реализовать Scrapy adapter с robots, rate limiting, квотами
 
-- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 027
+- **Статус:** DONE · **Модуль:** `crawler` · **Зависит от:** 027
 - **Действие:** Реализовать Scrapy adapter с robots, rate limiting, квотами.
 - **Ожидаемый результат:** Безопасное извлечение страниц с журналом.
 - **Критерий приёмки / проверка:** Fixture tests robots deny, 429/Retry-After, oversized body.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** внешний сетевой адаптер с внедряемым транспортом; реальные запросы в тестах не выполняются; откат — удалить `apps/crawler/fetch.py` и тесты, production не затрагивается.
+- **Фактические тесты / коммит:** `apps/crawler/fetch.py`: `SafeFetcher` (robots.txt с выбором конкретного User-agent, Allow/Disallow и Crawl-delay, лимит страниц/байт, минимальный интервал, пиннинг проверенного IP для HTTP/HTTPS, повторная SSRF-проверка redirect, ограничение тела; `FetchError` с кодами и `retry_after` для 429) и `parse_robots_txt`/`parse_retry_after`; `test_fetch.py` — 12 tests (robots deny, разрешённый агент, 429/Retry-After, oversized body, квоты, redirect на private, задержки, timeout); `apps/crawler` — 90 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-029.
 
 ### T-030 — Добавить извлечение вайпов и ссылок на источники
 
