@@ -12,7 +12,9 @@ x-app: &app
   build:
     context: .
     target: dev
-  image: mmp-web:dev
+    labels:
+      org.opencontainers.image.revision: "${DEV_REVISION:-local}"
+  image: mmp-web:dev-${DEV_REVISION:-local}
   env_file:
     - .env.dev
   restart: unless-stopped

@@ -31,16 +31,21 @@
 
 ## Команды (фактические, проверенные 2026-12-17)
 
-**Тесты запускаются ТОЛЬКО в изолированном `portal-dev`** (свой `.env.dev`, своя сеть `portal-dev_default`, своя БД `mmp_dev`). Production `.env` и `portal-prod_default` для тестов не используются.
+Только изолированный dev или отдельный тестовый Compose-проект со своей сетью, БД, синтетическими данными и `.env.dev`. Запрещены production-файлы, сеть и БД.
 
-В каталоге приложения на сервере:
+Из чистого распакованного архива проверяемого коммита с отдельным `.env.dev` и полным SHA в `sha`:
 
 ```bash
-docker compose -p portal-dev -f compose.dev.yaml build web
-docker compose -p portal-dev -f compose.dev.yaml run --rm web pytest
-docker compose -p portal-dev -f compose.dev.yaml run --rm web ruff check .
-docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py check
-docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py makemigrations --check --dry-run
+set -euo pipefail
+[[ $sha =~ ^[0-9a-f]{40}$ ]]
+export DEV_REVISION="$sha"
+dc() { docker compose --env-file .env.dev -p portal-dev -f compose.dev.yaml "$@"; }
+docker build --target dev --label "org.opencontainers.image.revision=$sha" -t "mmp-web:dev-$sha" .
+dc up -d --wait db redis
+dc run --rm --no-deps web pytest
+dc run --rm --no-deps web ruff check .
+dc run --rm --no-deps web python manage.py check
+dc run --rm --no-deps web python manage.py makemigrations --check --dry-run
 ```
 
 Проверка health 503 (интеграционно, только dev): остановить `redis` в `portal-dev`, `curl http://localhost:<dev-port>/health/ready` → 503 `redis: false`; запустить обратно → 200.

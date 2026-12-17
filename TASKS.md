@@ -8,18 +8,18 @@
 
 | ID / модуль | После | Результат и критерий проверки | Статус |
 |---|---|---|---|
-| REV-01 Git | S14 | Включить отчёт 2dedd18 через PR; gh pr view MERGED, git show origin/develop:HANDOFF.md подтверждает S14 и блокировку S13 | IN_PROGRESS |
-| REV-02 Docker | — | Исключить приватные заметки и сжатые SQL из Git и сборки; git check-ignore и тест COPY с маркерами, примеры env отслеживаются | TODO |
-| REV-03 backup | REV-02 | Закрытый архив вне checkout, при umask 022 stat 600, gzip -t OK, отказ pg_dump не публикует файл и сохраняет старый | TODO |
-| REV-04 backup | REV-03 | Восстановить синтетическую схему Django под другой ролью; psql ON_ERROR_STOP, migrate --check, ORM, checksum, повреждённый архив отклонён | TODO |
-| REV-05 dev | — | Изолированная сборка SHA без prod env; config -q, inspect revision и сети, pytest, Ruff, check, makemigrations --check --dry-run | TODO |
-| REV-06 deploy | REV-05 | Комплект SHA из git archive без Git на целевой стороне; проверить checksum Compose, тег и ID трёх сервисов, отказ до переключения при подмене и отсутствии отката | TODO |
-| REV-07 Celery | REV-06 | Холодный старт при целевых лимитах up --wait --wait-timeout 300, поочерёдные STOP/CONT в test с обязательным восстановлением, inspect health | TODO |
-| REV-08 deploy | REV-06/07 | Проверить A→B→A с разными образами и Compose: inspect web/worker/beat, ready 200 и status ready, маркер БД сохранён; без прежнего Compose отказ до смены | TODO |
-| REV-09 accounts | REV-05 | Единое требование email для четырёх sync/async методов; pytest apps/accounts/tests/test_user_model.py: пустой/отсутствующий отклонён до записи, валидный принят | TODO |
-| REV-10 accounts | REV-05 + решение | Согласовать роль superuser и конфликт role=user; pytest apps/accounts: оба метода, флаги, полномочия, staff без повышения | BLOCKED |
-| REV-11 docs | REV-04/05/08 | Сверить TESTING, OPERATIONS, FIX-041/042, S08 с журналом и git show origin/develop:compose.prod.yaml; разделить prod и целевые проверки | TODO |
-| REV-12 nginx | решение | Один источник защитных заголовков; nginx -t и GET /, /login/, 404, статика, HSTS и редирект. Откат — прежний конфиг сайта после nginx -t | BLOCKED |
+| REV-01 Git | S14 | 2dedd18 и 04ffdc3: gh pr view 6 MERGED 458d806, 3 checks pass, git show origin/develop:HANDOFF.md и TASKS подтверждают S14 и блокировку S13 | DONE |
+| REV-02 Docker | — | git check-ignore и Docker COPY: .private и *.sql.gz в корне и вложенный архив исключены, контрольный файл есть, оба примера env в Git | DONE |
+| REV-03 backup | REV-02 | scripts/backup.sh: rev02 umask 022 stat 600, gzip -t OK, имитация частичного вывода с exit 9 сохраняет SHA256 старого архива | DONE |
+| REV-04 backup | REV-03 | rev02: восстановление Django под другой ролью psql ON_ERROR_STOP, migrate --check, ORM OK, SHA256 пользователей и миграций совпал, gzip -t отклонил обрезанный поток | DONE |
+| REV-05 dev | — | Код 59f48e5 без prod env; config -q, inspect revision, ps Networks rev02_default, pytest 49 passed, Ruff, check, makemigrations --check --dry-run OK | DONE |
+| REV-06 deploy | REV-05 | git archive 506d91a без Git на цели: SHA256 Compose fc63eea8 совпал, inspect web/worker/beat git-506d91a… ID 0b21488a; bash -n OK, при неверной сумме и отсутствии манифеста отказ до up | DONE |
+| REV-07 Celery | REV-06 | rev02 start_period 150s: up --force-recreate --wait --wait-timeout 300 OK; STOP 165с worker → unhealthy только worker, beat → оба (нет задач); после каждого CONT через 80с оба healthy | DONE |
+| REV-08 deploy | REV-06/07 | rev02 switch.sh 506d91a→3ed053d→506d91a с разными образами и Compose: inspect web/worker/beat, curl ready и status ready, ORM rev04 сохранён; без прежнего Compose отказ до смены | DONE |
+| REV-09 accounts | REV-05 | rev02 pytest apps/accounts/tests/test_user_model.py: 18 passed, четыре метода отклоняют отсутствующий, пустой и пробельный email до записи, валидный принят | DONE |
+| REV-10 accounts | REV-05 | rev02 pytest 66 passed, Ruff OK: superuser admin, конфликт до записи, оба метода, флаги, полномочия, staff без повышения | DONE |
+| REV-11 docs | REV-04/05/08 | TESTING, OPERATIONS, FIX-041/042, S08 сверены с журналом и origin/develop (20 с против целевых 150 с); bash -n, check и миграции OK | DONE |
+| REV-12 nginx | merge | Одобрен только nginx портала: один источник защитных заголовков; nginx -t и GET /, /login/, 404, статика, HSTS и редирект. Откат — прежний конфиг сайта после nginx -t | IN_PROGRESS |
 
 ## 0.2 — план повторной приёмки
 
@@ -123,8 +123,8 @@
 | FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
 | FIX-039 | Healthchecks worker/beat | S06: tick и исполнение задания, dev | DONE |
 | FIX-040 | Образ по Git | нет revision, S09/S13 | IN_PROGRESS |
-| FIX-041 | Deploy/rollback | S09–10 разные сборки web в dev | DONE |
-| FIX-042 | Backup/restore | S07: проверен синтетический SQL в dev | DONE |
+| FIX-041 | Deploy/rollback | REV-08: web/worker/beat A→B→A в test | DONE |
+| FIX-042 | Backup/restore | REV-04: синтетическая Django БД, другая роль, ORM и SHA256 | DONE |
 | FIX-043 | Сохранность данных | S08: recreate dev, маркер сохранён | DONE |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
 | FIX-045 | Итоговый аудит стабилизации | S14: результаты dev не перенесены на production, FIX-040 остаётся открытым | DONE |
