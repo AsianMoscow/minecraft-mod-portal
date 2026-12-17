@@ -430,6 +430,9 @@ def crawler_sources(request: HttpRequest) -> HttpResponse:
         extra={"sources": sources, "servers": servers, "errors": errors},
     )
 
+
+@permission_required("catalog.manage")
+@require_GET
 def server_list(request: HttpRequest) -> HttpResponse:
     servers = list(
         Server.objects.order_by("name", "pk").values(

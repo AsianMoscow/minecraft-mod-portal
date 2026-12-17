@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- AUD-09.6a (Security): список `/control/servers/` со скрытыми серверами снова доступен только администраторам и только по GET.
+
 - LOCAL-01: обе очереди разработки переведены на локальную Raspberry Pi; VPS выделен для production.
 
 - T-054 (частично): улучшены доступность и SEO публичных страниц (skip-link, main landmark, контраст WCAG AA, canonical/meta description каталога, ServerSitemap); добавлены Django-тесты структуры/контраста/sitemap. Playwright E2E keyboard/mobile не выполнен из-за отсутствия Playwright/Node/browser в окружении; задача BLOCKED до решения владельца. (установлены Playwright 1.66.0 и Chromium 1259, запуск блокирован отсутствием системных библиотек; см. docs/ACCESSIBILITY_SEO_REPORT.md).

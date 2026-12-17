@@ -118,6 +118,9 @@ def test_server_list_and_edit_get_admin_only(users):  # noqa: F811
     listing = client.get("/control/servers/")
     assert listing.status_code == 200
     assert server.name in listing.content.decode()
+    denied_method = client.post("/control/servers/")
+    assert denied_method.status_code == 405
+    assert denied_method.headers["Allow"] == "GET"
     edit = client.get(f"/control/servers/{server.pk}/edit/")
     body = edit.content.decode()
     assert edit.status_code == 200
@@ -126,7 +129,11 @@ def test_server_list_and_edit_get_admin_only(users):  # noqa: F811
     assert 'name="csrfmiddlewaretoken"' in body
     user_client = Client()
     user_client.force_login(user)
-    assert user_client.get("/control/servers/").status_code == 403
+    for visitor in (Client(), user_client):
+        response = visitor.get("/control/servers/")
+        assert response.status_code == 403
+        assert server.name not in response.content.decode()
+        assert server.slug not in response.content.decode()
     assert user_client.get(f"/control/servers/{server.pk}/edit/").status_code == 403
 
 
