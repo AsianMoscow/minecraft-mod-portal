@@ -52,3 +52,8 @@
 ## Смежный полный прогон
 
 - `bash scripts/check-local.sh apps/catalog apps/knowledge apps/core apps/community` — **431 passed** in 385.62s, `check`/`makemigrations --check`/`Ruff` OK.
+
+
+## Прогресс Playwright (2026-12-17)
+
+Playwright 1.66.0 и greenlet 3.5.6 установлены в `.venv`; Chromium 1259 (Chrome for Testing 160.0.8195.19) установлен в `/home/agent/.cache/ms-playwright`. Headless-запуск Chromium блокирован отсутствием системных библиотек: `libatk-1.0.so.0`, `libXcomposite.so.1`, `libXdamage.so.1`, `libXfixes.so.3`, `libXrandr.so.2`, `libgbm.so.1`, `libxkbcommon.so.0`, `libatspi.so.0`. Пользователь `agent` (uid 1002) без sudo (`sudo -n` запрещён no_new_privs); `apt-get` и `dpkg-deb` доступны. Следующий вариант — изолированная user-space установка библиотек (`apt-get download` + `dpkg-deb -x` и `LD_LIBRARY_PATH`) либо установка системных пакетов владельцем; после этого — Playwright-проверки T-054.

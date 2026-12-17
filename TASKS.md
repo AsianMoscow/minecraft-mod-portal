@@ -665,12 +665,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-054 — Проверить контраст, no-JS/HTMX, мобильность, SEO
 
-- **Статус:** BLOCKED (исправления и Django-проверки выполнены; Playwright/Node/browser отсутствуют — требуется решение владельца) · **Модуль:** `hardening` · **Зависит от:** 017,018,043,040,052
+- **Статус:** BLOCKED (исправления и Django-проверки выполнены и закоммичены в 1b2ca5d; Playwright 1.66.0 и Chromium 1259 установлены в dev/test-окружение, но headless-запуск блокирован отсутствием системных библиотек; требуется решение владельца).
 - **Действие:** Проверить контраст, no-JS/HTMX, мобильность, SEO.
 - **Ожидаемый результат:** Accessibility/SEO отчёт, исправления.
 - **Критерий приёмки / проверка:** Playwright keyboard/mobile, sitemap/canonical checks.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** `bash scripts/check-local.sh apps/catalog/tests/test_seo_accessibility.py` — 5 passed in 5.44s; отчёт `docs/ACCESSIBILITY_SEO_REPORT.md`; частичный коммит T-054; Playwright keyboard/mobile не выполнен (нет Node/Playwright/browser, установка не согласована).
+- **Фактические тесты / коммит:** focused `apps/catalog/tests/test_seo_accessibility.py` — 5 passed; `bash scripts/check-local.sh apps/catalog apps/knowledge apps/core apps/community` — 431 passed in 385.62s; ruff/check/makemigrations/diff --check/secret scan OK; коммит 1b2ca5d. Playwright-проверки keyboard/mobile ещё не выполнены: Playwright 1.66.0 и greenlet 3.5.6 установлены в `.venv`; Chromium 1259 (Chrome for Testing 160.0.8195.19) установлен в `/home/agent/.cache/ms-playwright`. Headless-запуск Chromium блокирован отсутствием системных библиотек: `libatk-1.0.so.0`, `libXcomposite.so.1`, `libXdamage.so.1`, `libXfixes.so.3`, `libXrandr.so.2`, `libgbm.so.1`, `libxkbcommon.so.0`, `libatspi.so.0`. Пользователь `agent` (uid 1002) без sudo (`sudo -n` запрещён no_new_privs); `apt-get` и `dpkg-deb` доступны. Следующий вариант — изолированная user-space установка библиотек (`apt-get download` + `dpkg-deb -x` и `LD_LIBRARY_PATH`) либо установка системных пакетов владельцем; после этого — Playwright-проверки T-054.
  Смежный прогон `apps/catalog apps/knowledge apps/core apps/community` — 431 passed in 385.62s, check/makemigrations/Ruff OK.
 ### T-055 — Выполнить cross-module regression и security checks
 
