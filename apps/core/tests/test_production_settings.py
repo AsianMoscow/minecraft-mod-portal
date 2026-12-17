@@ -11,6 +11,8 @@ def test_production_environment_sets_secure_cookie_flags():
             "DJANGO_SECRET_KEY": "test-secret-key-for-settings-check-only",
             "DJANGO_SECURE_COOKIES": "1",
             "DJANGO_SSL_REDIRECT": "1",
+            "DJANGO_HSTS_SECONDS": "31536000",
+            "DJANGO_HSTS_PRELOAD": "1",
             "DJANGO_ALLOWED_HOSTS": "mmp.big-black.store",
             "POSTGRES_PASSWORD": "test-only",
         }
@@ -24,6 +26,8 @@ def test_production_environment_sets_secure_cookie_flags():
         "assert settings.SESSION_COOKIE_SAMESITE == 'Lax'\n"
         "assert settings.CSRF_COOKIE_SAMESITE == 'Lax'\n"
         "assert settings.SECURE_SSL_REDIRECT is True\n"
+        "assert settings.SECURE_HSTS_SECONDS > 0\n"
+        "assert settings.SECURE_HSTS_PRELOAD is True\n"
         "print('ok')\n"
     )
     result = subprocess.run(
