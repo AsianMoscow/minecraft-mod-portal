@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.accounts.permissions import require_permission
@@ -90,28 +91,46 @@ def request_export(
         now = timezone.now()
     elif now.tzinfo is None or now.utcoffset() is None:
         raise ValidationError({"now": "Время должно быть timezone-aware."})
-    active = BackupJob.objects.filter(status__in=BackupJob.ACTIVE_STATUSES).order_by(
-        "-requested_at", "-pk"
-    ).first()
-    if active is not None:
-        return _job_info(active, created=False)
-    job = BackupJob.objects.create(
-        requester=user,
-        status=BackupJob.Status.QUEUED,
-        requested_at=now,
-        expires_at=now + DEFAULT_ARCHIVE_TTL,
-    )
-    AuditRecorder.record_event(
-        user.pk,
-        "backup.requested.v1",
-        "backup_job",
-        str(job.pk),
-        f"backup.request:{job.pk}:{uuid4().hex}",
-        None,
-        None,
-        {"status": job.status, "requester_id": user.pk},
-    )
-    (enqueue or default_enqueue)(job.pk)
+    try:
+        with transaction.atomic():
+            active = BackupJob.objects.filter(status__in=BackupJob.ACTIVE_STATUSES).order_by(
+                "-requested_at", "-pk"
+            ).first()
+            if active is not None:
+                return _job_info(active, created=False)
+            job = BackupJob.objects.create(
+                requester=user,
+                status=BackupJob.Status.QUEUED,
+                requested_at=now,
+                expires_at=now + DEFAULT_ARCHIVE_TTL,
+            )
+            AuditRecorder.record_event(
+                user.pk,
+                "backup.requested.v1",
+                "backup_job",
+                str(job.pk),
+                f"backup.request:{job.pk}:{uuid4().hex}",
+                None,
+                None,
+                {"status": job.status, "requester_id": user.pk},
+            )
+    except IntegrityError:
+        active = BackupJob.objects.filter(status__in=BackupJob.ACTIVE_STATUSES).order_by(
+            "-requested_at", "-pk"
+        ).first()
+        if active is not None:
+            return _job_info(active, created=False)
+        raise
+    try:
+        (enqueue or default_enqueue)(job.pk)
+    except Exception:  # noqa: BLE001 - не оставлять задание вечно queued
+        BackupJob.objects.filter(pk=job.pk, status=BackupJob.Status.QUEUED).update(
+            status=BackupJob.Status.FAILED,
+            finished_at=now,
+            error_code="enqueue_failed",
+        )
+        job.refresh_from_db()
+        return _job_info(job, created=True)
     return _job_info(job, created=True)
 
 

@@ -23,7 +23,7 @@
 | AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | IN_PROGRESS (штатный SafeFetcher-runner, DiscoveredFact, time_limit и тесты готовы: test_runs 25 passed; Scrapy-адаптер ещё не добавлен) |
 | AUD-05 | Модерация: реализовать propose_change/list_pending, передачу фактов crawler→moderation, дедупликацию и provenance. | DONE (propose_change/list_pending + handoff crawler, test_propose 2 passed, test_runs+test_propose 27 passed) |
 | AUD-06 | Применение/откат: mods, modpack, wipes, gameplay, links; частичное принятие, блокировки, массовые dry-run/execute. | TODO |
-| AUD-07 | Backup: pg_dump/psql в образе, общие private/media volumes web+worker, согласованный manifest, конкурентный экспорт, зависшие задания, очистка. | IN_PROGRESS (Dockerfile + Compose volumes, test_deployment_config 2 passed; manifest/race/jobs/cleanup pending) |
+| AUD-07 | Backup: pg_dump/psql в образе, общие private/media volumes web+worker, согласованный manifest, конкурентный экспорт, зависшие задания, очистка. | IN_PROGRESS (Dockerfile+Compose volumes; снимок media/дама для согласованного manifest, атомарное создание/уникальность активного задания, обработка ошибки enqueue; `apps/backup` 32 passed; зависшие задания/очистка требуют доработки) |
 | AUD-08 | Восстановление: отдельный Compose, сквозной экспорт worker→web, restore БД+media, повторный экспорт, инструкция. | TODO |
 | AUD-09 | Админка: создание серверов/endpoint/связей, управление источниками и одобрением, предложения, права/CSRF/HTTP. | TODO |
 | AUD-10 | Сообщество: модерация отзывов/жалоб, рейтинг только approved, Comments.v1 и UI, экранирование/rate limits. | TODO |

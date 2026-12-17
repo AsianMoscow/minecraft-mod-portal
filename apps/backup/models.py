@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q
+from django.db.models import Q, Value
 from django.utils import timezone
 
 
@@ -52,6 +52,11 @@ class BackupJob(models.Model):
         verbose_name_plural = "задания резервных копий"
         ordering = ("-requested_at", "-pk")
         constraints = [
+            models.UniqueConstraint(
+                Value(1),
+                condition=Q(status__in=["queued", "running"]),
+                name="backup_job_single_active",
+            ),
             models.CheckConstraint(
                 condition=Q(status__in=["queued", "running", "ready", "failed"]),
                 name="backup_job_status_valid",

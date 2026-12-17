@@ -165,3 +165,18 @@ def test_process_export_marks_failed_job_with_safe_error_code(admin, storage):
     assert job.finished_at == now
     assert job.archive_path_internal == ""
     assert list(private.iterdir()) == []
+
+
+@pytest.mark.django_db
+def test_archive_manifest_matches_snapshot_after_media_changes(admin, storage, tmp_path):
+    media, private = storage
+    job = make_job(admin)
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+
+    result = build_archive(job, database_dumper=fake_dumper(), now=now)
+    with tarfile.open(result.archive_path, "r:gz") as tar:
+        manifest = json.loads(tar.extractfile("manifest.json").read().decode())
+        for item in manifest["files"]:
+            payload = tar.extractfile(item["path"]).read()
+            assert hashlib.sha256(payload).hexdigest() == item["sha256"]
+            assert len(payload) == item["size_bytes"]

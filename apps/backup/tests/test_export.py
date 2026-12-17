@@ -159,3 +159,29 @@ def test_http_export_requires_csrf():
     response = client.post("/control/backup/export/")
     assert response.status_code == 403
     assert BackupJob.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_enqueue_failure_marks_job_failed_and_allows_retry():
+    admin = make_user("admin", role="admin")
+
+    def broken(_job_id):
+        raise ConnectionError("broker down")
+
+    failed = request_export(admin, enqueue=broken)
+    assert failed.status == "failed"
+    assert failed.error_code == "enqueue_failed"
+    assert failed.created is True
+
+    retried = request_export(admin, enqueue=lambda _job_id: None)
+    assert retried.created is True
+    assert retried.id != failed.id
+    assert retried.status == "queued"
+
+
+@pytest.mark.django_db
+def test_database_rejects_two_active_backup_jobs():
+    admin = make_user("admin", role="admin")
+    BackupJob.objects.create(requester=admin, status=BackupJob.Status.QUEUED)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        BackupJob.objects.create(requester=admin, status=BackupJob.Status.RUNNING)

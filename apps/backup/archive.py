@@ -144,8 +144,17 @@ def build_archive(
         if not dump_path.exists() or not dump_path.is_file():
             raise ArchiveError("dump_missing")
 
-        files: list[tuple[str, Path]] = [("database.sql", dump_path)]
-        files.extend(_media_entries(media))
+        # Снимок входных файлов: manifest и tar читают одни и те же байты.
+        snapshot = workdir / "snapshot"
+        snapshot.mkdir(mode=0o700)
+        snapshot_db = snapshot / "database.sql"
+        shutil.copyfile(dump_path, snapshot_db)
+        files: list[tuple[str, Path]] = [("database.sql", snapshot_db)]
+        for arcname, source in _media_entries(media):
+            target = snapshot / arcname
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            files.append((arcname, target))
         manifest_files = []
         for arcname, source in files:
             manifest_files.append(
