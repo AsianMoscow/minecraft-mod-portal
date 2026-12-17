@@ -20,11 +20,15 @@
 - DTO: `ServerSummary{id,slug,name,edition,minecraft_version,loader,status_display_fields,last_wipe?,website_url?}`; `EndpointInfo{id,server_id,hostname,port,edition,is_primary,last_validated_at?}`.
 - Читатель отдаёт только `visibility=published`; скрытый, архивный и отсутствующий сервер → `NotFound`. `None`/отсутствующее значение означает «неизвестно» (пустая версия Minecraft, нет единственного загрузчика, нет подтверждённого вайпа или официального сайта, статус мониторинга ещё не подключён), а не `""`, `{}`, `[]`, `0` или `False`. `last_validated_at=None` — endpoint ещё не проверялся.
 
-### `catalog.ServerEditor.v1` (admin only)
-- `create_server(actor_admin_id, payload) -> ServerSummary`.
-- `update_server(actor_admin_id, server_id, expected_version, patch) -> UpdatedServer | Conflict`.
-- `archive_server(actor_admin_id, server_id, expected_version)` — soft archive, физическое удаление только с отдельным approval.
-- `apply_approved_patch(context, server_id, expected_version, patch, proposal_id) -> UpdatedServer | Conflict` — **context** удостоверяет одобренную модерацию, не произвольный token из HTTP.
+### `catalog.ServerEditor.v1` (admin only; `create_server` реализован в T-015a)
+- `create_server(actor_admin_id, payload, *, request_id: str | None = None) -> ServerSummary`.
+  - Доступ только активному пользователю с ролью `admin` (`catalog.manage`); гость, обычный пользователь, inactive и неизвестный id получают `PermissionDenied` без записи.
+  - `payload` — mapping с полями `slug`, `name`, `edition` и необязательными `minecraft_version`, `description`, `logo`, `visibility` (по умолчанию `hidden`). Неизвестные поля, нестроковые значения и невалидные данные отклоняются `ValidationError`; `version` всегда начинается с 1.
+  - Сервер и одно событие `audit.AuditRecorder.v1.record_event` (actor — admin, verb `server.created.v1`, target `server`, metadata: slug/name/edition/visibility) создаются в одной транзакции; ошибка аудита откатывает запись. Если `request_id` не передан, генерируется уникальный `catalog.create_server:<uuid>`.
+  - Возвращает `ServerSummary` созданной записи (включая скрытую; публичное чтение по-прежнему доступно только для `published`).
+- `update_server(actor_admin_id, server_id, expected_version, patch) -> UpdatedServer | Conflict` — не реализовано.
+- `archive_server(actor_admin_id, server_id, expected_version)` — soft archive, физическое удаление только с отдельным approval; не реализовано.
+- `apply_approved_patch(context, server_id, expected_version, patch, proposal_id) -> UpdatedServer | Conflict` — **context** удостоверяет одобренную модерацию, не произвольный token из HTTP; не реализовано.
 - Все операции формируют audit event.
 
 ### `monitoring.StatusReader.v1`
