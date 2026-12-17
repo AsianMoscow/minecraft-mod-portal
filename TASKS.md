@@ -15,7 +15,7 @@
 | REV-05 dev | — | Код 59f48e5 без prod env; config -q, inspect revision, ps Networks rev02_default, pytest 49 passed, Ruff, check, makemigrations --check --dry-run OK | DONE |
 | REV-06 deploy | REV-05 | git archive 506d91a без Git на цели: SHA256 Compose fc63eea8 совпал, inspect web/worker/beat git-506d91a… ID 0b21488a; bash -n OK, при неверной сумме и отсутствии манифеста отказ до up | DONE |
 | REV-07 Celery | REV-06 | rev02 start_period 150s: up --force-recreate --wait --wait-timeout 300 OK; STOP 165с worker → unhealthy только worker, beat → оба (нет задач); после каждого CONT через 80с оба healthy | DONE |
-| REV-08 deploy | REV-06/07 | Проверить A→B→A с разными образами и Compose: inspect web/worker/beat, ready 200 и status ready, маркер БД сохранён; без прежнего Compose отказ до смены | TODO |
+| REV-08 deploy | REV-06/07 | rev02 switch.sh 506d91a→3ed053d→506d91a с разными образами и Compose: inspect web/worker/beat, curl ready и status ready, ORM rev04 сохранён; без прежнего Compose отказ до смены | DONE |
 | REV-09 accounts | REV-05 | Единое требование email для четырёх sync/async методов; pytest apps/accounts/tests/test_user_model.py: пустой/отсутствующий отклонён до записи, валидный принят | TODO |
 | REV-10 accounts | REV-05 | Одобрено: superuser admin, конфликт отклонить; pytest apps/accounts: оба метода, флаги, полномочия, staff без повышения | TODO |
 | REV-11 docs | REV-04/05/08 | Сверить TESTING, OPERATIONS, FIX-041/042, S08 с журналом и git show origin/develop:compose.prod.yaml; разделить prod и целевые проверки | TODO |
