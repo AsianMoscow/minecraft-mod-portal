@@ -14,7 +14,7 @@
 | S04 CI | bash .github/scripts/check_leaks.sh: чистый репозиторий 0, Markdown и удалённый из HEAD тестовый токен 1 без значения, вне Git 2. | DONE |
 | S05 accounts | pytest apps/accounts с обновлённым тестом в dev: 40 passed, Ruff OK, DTO сверен. | DONE |
 | S06 celery | dev: STOP 165с → оба unhealthy, CONT → оба healthy; Ruff OK. | DONE |
-| S07 backup | Восстановить синтетический дамп в отдельную dev-БД, psql ON_ERROR_STOP и сравнение данных. | TODO |
+| S07 backup | Две временные dev-БД: pg_dump → psql ON_ERROR_STOP, 100 строк и контрольная сумма совпали, БД удалены. | DONE |
 | S08 db | Пересоздать dev-контейнер БД с сохранением тома, сравнить ID и контрольную запись. | TODO |
 | S09 deploy | Исправить инструкцию и привязку сборки к SHA, проверить inspect и compose config --images. | TODO |
 | S10 deploy | В dev проверить A→B→A по разным ID и HTTP ready 200, сверить запущенный dev с тегом. | TODO |
@@ -83,7 +83,7 @@
 | FIX-039 | Healthchecks worker/beat | S06: tick и исполнение задания, dev | DONE |
 | FIX-040 | Образ по Git | нет revision, S09/S13 | IN_PROGRESS |
 | FIX-041 | Deploy/rollback | одинаковый ID, проверить разные S10 | IN_PROGRESS |
-| FIX-042 | Backup/restore | scratch в prod не подтверждает dev, S07 | IN_PROGRESS |
+| FIX-042 | Backup/restore | S07: проверен синтетический SQL в dev | DONE |
 | FIX-043 | Сохранность данных | restart вместо recreate, S08 | IN_PROGRESS |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
 | FIX-045 | Итоговый аудит стабилизации | отчёт после S14 | IN_PROGRESS |
