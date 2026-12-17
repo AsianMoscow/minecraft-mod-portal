@@ -1,0 +1,43 @@
+# secret files and local configuration
+.env
+.env.*
+!.env.example
+*secret*
+*.pem
+*.key
+*.p12
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# IDE/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# runtime and customer/user data
+media/
+staticfiles/
+volumes/
+db_data/
+redis_data/
+backups/
+*.dump
+*.sql
+*.sqlite3
+*.sqlite3-journal
+*.log
+
+# build artifacts and local archives
+.dist/
+build/
+dist/

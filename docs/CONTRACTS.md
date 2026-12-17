@@ -1,0 +1,91 @@
+# CONTRACTS.md — публичные контракты модулей
+
+**Статус:** проект контрактов v1; реализовать и подтвердить тестами. Контрактом считается документированный интерфейс сервиса/события и его семантика, а не случайный импорт функции.
+
+## Общие соглашения
+
+- Вход/выход сервисов — DTO с типами и версионированием (`v1`); ID — стабильный `UUID` или `bigint` по принятому решению, не смешивать типы. Внешние публичные URL используют `slug`.
+- Время UTC с timezone-aware значением. `null` означает «источник не сообщил / неизвестно», а не ноль или false.
+- Ошибки: `NotFound`, `PermissionDenied`, `Conflict`, `ValidationError`, `ExternalUnavailable`, `RateLimited`. Никаких silent failures.
+- Cross-app write только через владеющий модулем service. Допускаются документированные FK/ID для целостности и селекторы на чтение; нельзя мутировать чужую модель напрямую.
+- Любое **аддитивное** изменение описать и покрыть контрактным тестом. Удаление/переименование поля, изменение смысла, ужесточение ограничений — breaking: approval + новый version + migration + период совместимости + план отката.
+
+## Определение сервисов v1 (проект)
+
+### `catalog.ServerReader.v1`
+- `get_server(server_id) -> ServerSummary | NotFound`
+- `get_endpoint(server_id) -> EndpointInfo | NotFound`
+- `list_servers(filters, page) -> Paged[ServerSummary]`
+- `get_public_version(server_id) -> int` — версия для optimistic locking proposal.
+- DTO: `ServerSummary{id,slug,name,edition,minecraft_version,loader,status_display_fields,last_wipe?,website_url?}`.
+
+### `catalog.ServerEditor.v1` (admin only)
+- `create_server(actor_admin_id, payload) -> ServerSummary`.
+- `update_server(actor_admin_id, server_id, expected_version, patch) -> UpdatedServer | Conflict`.
+- `archive_server(actor_admin_id, server_id, expected_version)` — soft archive, физическое удаление только с отдельным approval.
+- `apply_approved_patch(context, server_id, expected_version, patch, proposal_id) -> UpdatedServer | Conflict` — **context** удостоверяет одобренную модерацию, не произвольный token из HTTP.
+- Все операции формируют audit event.
+
+### `monitoring.StatusReader.v1`
+- `latest(server_id) -> StatusSnapshot | Unknown`
+- `series(server_id, from_utc, to_utc, granularity) -> Points[]`
+- `StatusSnapshot{server_id,checked_at,availability,players_online?,players_max?,latency_ms?,error_code?}`. availability = `online|offline|unknown|error` — определить точную семантику в тестах.
+
+### `crawler.CrawlScheduler.v1`
+- `schedule_due(now_utc)` — распределённый планировщик idempotent.
+- `request_manual_crawl(actor_admin_id, source_id) -> JobHandle | RateLimited`.
+- `get_run(source_id, run_id) -> CrawlRunSummary`.
+- Выход discovery: `DiscoveredFact{server_id,field_key,value,source_url,fetched_at,extractor_version,evidence?,confidence?,fingerprint}`.
+- Нельзя публиковать `DiscoveredFact` напрямую.
+
+### `moderation.ProposalService.v1`
+- `propose_change(discovered_fact) -> ProposalRef | Duplicate`.
+- `list_pending(server_id?, filters) -> Paged[Proposal]`.
+- `decide_proposal(admin_actor, proposal_id, expected_server_version, accepted_field_paths[], decision_note?) -> DecisionResult | Conflict`.
+- `revert_decision(admin_actor, decision_id, reason) -> NewProposal/ChangeEvent`, не разрушительный rollback audit trail.
+- Предложения группируются, имеют typed diffs, источник, статусы `pending|accepted|partially_accepted|rejected|conflicted`.
+
+### `accounts.Identity.v1`
+- `get_public_profile(user_id) -> ProfileSummary`.
+- `require_permission(actor, permission) -> bool/PermissionDenied`.
+- Права редактирования сервера только `admin`.
+
+### `community.Reviews.v1`
+- `add_review(user_id, server_id, rating, text) -> Review`.
+- `list_approved_reviews(server_id,page) -> Paged[Review]`.
+- `report_content(user_id, object_ref, reason) -> Report`.
+- Данные отзывов/комментариев не меняют catalog.
+
+### `knowledge.ArticleReader.v1`
+- `get_published(slug) -> Article | NotFound`.
+- `search_published(query,page) -> Paged[Article]`.
+
+### `audit.AuditRecorder.v1`
+- `record_event(actor_id_or_system, verb, target_type, target_id, request_id, before_hash?, after_hash?, metadata_safe) -> EventId`.
+- Лог неизменяем на уровне UI. Секреты и избыточные персональные данные не писать.
+
+### `backup.Exporter.v1`
+- `request_export(actor_admin_id) -> BackupJobId`.
+- `status(actor_admin_id, job_id) -> {state,expires_at?,size_bytes?,error_safe?}`.
+- `download(actor_admin_id, job_id) -> streamed_archive` только если ready + authorization.
+
+## События (опционально, внутри монолита)
+
+`server.created.v1`, `server.updated.v1`, `monitoring.snapshot.v1`, `crawler.facts_found.v1`, `moderation.decision.v1`, `backup.ready.v1`. Событие не гарантирует доставку exactly-once — потребители должны быть idempotent. При необходимости применять transactional outbox; не обещать надёжность через «send после commit» без анализа отказов.
+
+## Матрица связей
+
+| Потребитель | Поставщик | Доступ |
+|---|---|---|
+| monitoring | catalog | endpoint read only |
+| crawler | catalog | approved website read only |
+| crawler | moderation | proposal create |
+| moderation | catalog | approved patch via service |
+| community | accounts, catalog | identity, server existence |
+| dashboard | все admin-service APIs | orchestration/read; без прямых записей |
+| backup | db/media/manifest adapters | read snapshot, создаёт BackupJob |
+| все мутирующие модули | audit | append event |
+
+## Правила версионирования
+
+До реализации DTO могут корректироваться с одобрением общего плана. После принятия v1 тестов менять только совместимо: новые optional-поля/методы, не меняющие семантику старых. Отмена/замена требует ADR, v2 и поддерживаемого миграционного окна.

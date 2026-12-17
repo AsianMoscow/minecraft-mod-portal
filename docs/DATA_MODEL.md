@@ -1,0 +1,63 @@
+# DATA_MODEL.md — предметная модель данных (проект)
+
+Это логическая спецификация, **не готовые Django-модели**. Поля и связи уточнять атомарными задачами; избегать преждевременного копирования всего документа в гигантскую миграцию.
+
+## Catalog
+
+| Entity | Поля (ключевые) | Ограничения/заметки |
+|---|---|---|
+| `Server` | id, slug, name, edition, minecraft_version, description, logo, visibility, version, created_at, updated_at | slug unique; version increment on curated edits; soft archive |
+| `Endpoint` | server_id, hostname, port, edition, is_primary, last_validated_at | DNS/name validation; нет секретов |
+| `Modpack` | id, server_id, name, loader, loader_version?, version?, download_url?, updated_at | ссылки валидируются |
+| `Mod` | id, canonical_name, aliases?, source_ref? | нормализация алиасов |
+| `ServerMod` | server_id, modpack_id?, mod_id, mod_version?, verified_at? | уникальность назначения |
+| `WipeEvent` | server_id, wipe_type?, occurred_at?, announced_for?, source_ref?, note, status | нельзя выдумывать будущие даты |
+| `GameFeature` | server_id, key, value | PvP, PvE, экономика, приват, квесты, донат, правила, сложность |
+| `ServerLink` | server_id, link_type, url, is_official | website/Discord/Telegram/VK, allowlist scheme |
+| `MediaAsset` | server_id, media_type, file_or_external_url, attribution?, sort_order | проверка лицензии, файла и EXIF |
+
+## Monitoring
+
+| Entity | Поля | Примечание |
+|---|---|---|
+| `StatusSample` | endpoint_id, checked_at, outcome, players_online?, players_max?, latency_ms?, error_code? | `(endpoint_id,checked_at)` индекс, UTC; unknown != zero |
+| `StatusAggregate` | endpoint_id, bucket_start, resolution, min?, max?, avg?, uptime_ratio?, samples_count | optional; графики 24ч/7д/30д |
+
+## Crawler & Moderation
+
+| Entity | Поля | Примечание |
+|---|---|---|
+| `CrawlSource` | server_id, url, enabled, robots_state, schedule_slot, next_due_at, last_checked_at | admin-approved, unique normalized URL |
+| `CrawlRun` | source_id, started_at, completed_at?, outcome, pages_count, error_class?, extractor_version | idempotent, audit |
+| `DiscoveredFact` | run_id, server_id, field_path, normalized_value, evidence_excerpt?, source_url, fingerprint, fetched_at, confidence? | proposed only, not public truth |
+| `ChangeProposal` | server_id, base_version, status, created_at, updated_at, source_run_id, reviewer_id? | optimistic lock against manual edits |
+| `FieldDiff` | proposal_id, field_path, before_value, after_value, accepted? | ordered list diffs for mods |
+| `ModerationDecision` | proposal_id, reviewer_id, decision_type, accepted_paths, reason?, decided_at | retained for history/rollback |
+
+## Accounts, Community, Knowledge
+
+| Entity | Поля | Примечание |
+|---|---|---|
+| `User` | id, email/login, password_hash, is_active, is_staff, date_joined | custom User **до** первой миграции |
+| `Profile` | user_id, display_name, avatar?, bio? | доступность/приватность |
+| `Review` | server_id, user_id, rating, body, moderation_state, created_at, updated_at | политика повторных отзывов определена в SPEC |
+| `Comment` | article_id?, parent_id?, user_id, body, state, created_at | деревья ограничить глубиной |
+| `Report` | reporter_id, target_type, target_id, reason, state, reviewed_by? | жалобы/модерация |
+| `Article` | slug, title, lead, body, category_id, author_id, state, published_at?, updated_at | редакции и safe rendering |
+| `ArticleRevision` | article_id, revision_number, author_id, content_snapshot, created_at | история, черновики/публикация |
+| `Category` | slug, name, parent_id? | уникальные иерархические пути |
+
+## Audit & Backup
+
+| Entity | Поля | Примечание |
+|---|---|---|
+| `AuditEvent` | actor_id?, actor_type, verb, target, request_id?, metadata_redacted, created_at | append only на уровне app |
+| `BackupJob` | id, requester_id, created_at, state, archive_path?, checksum?, size_bytes?, expires_at?, error_code? | локальный временный файл, admin only |
+
+## Принципы
+
+- Все временные метки timezone-aware UTC в БД; пользовательские интерфейсы локализуют.
+- Индексы по slug, server_id+timestamp, pending proposals, next_due_at, moderation status; реальные планы запросов проверять нагрузочным тестом.
+- Критичные операции версии каталога через optimistic locking.
+- Стратегия retention samples/raw HTML, веса архивов/пользовательских данных **не утверждена**, оценить объём/законность и согласовать отдельно. Нельзя бесконечно хранить полные копии внешних сайтов.
+- Персональные данные ограничивать необходимым минимумом и документировать условия удаления/экспорта.
