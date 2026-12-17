@@ -20,13 +20,18 @@
 - DTO: `ServerSummary{id,slug,name,edition,minecraft_version,loader,status_display_fields,last_wipe?,website_url?}`; `EndpointInfo{id,server_id,hostname,port,edition,is_primary,last_validated_at?}`.
 - Читатель отдаёт только `visibility=published`; скрытый, архивный и отсутствующий сервер → `NotFound`. `None`/отсутствующее значение означает «неизвестно» (пустая версия Minecraft, нет единственного загрузчика, нет подтверждённого вайпа или официального сайта, статус мониторинга ещё не подключён), а не `""`, `{}`, `[]`, `0` или `False`. `last_validated_at=None` — endpoint ещё не проверялся.
 
-### `catalog.ServerEditor.v1` (admin only; `create_server` реализован в T-015a)
+### `catalog.ServerEditor.v1` (admin only; `create_server`, `update_server` реализованы)
 - `create_server(actor_admin_id, payload, *, request_id: str | None = None) -> ServerSummary`.
   - Доступ только активному пользователю с ролью `admin` (`catalog.manage`); гость, обычный пользователь, inactive и неизвестный id получают `PermissionDenied` без записи.
   - `payload` — mapping с полями `slug`, `name`, `edition` и необязательными `minecraft_version`, `description`, `logo`, `visibility` (по умолчанию `hidden`). Неизвестные поля, нестроковые значения и невалидные данные отклоняются `ValidationError`; `version` всегда начинается с 1.
   - Сервер и одно событие `audit.AuditRecorder.v1.record_event` (actor — admin, verb `server.created.v1`, target `server`, metadata: slug/name/edition/visibility) создаются в одной транзакции; ошибка аудита откатывает запись. Если `request_id` не передан, генерируется уникальный `catalog.create_server:<uuid>`.
   - Возвращает `ServerSummary` созданной записи (включая скрытую; публичное чтение по-прежнему доступно только для `published`).
-- `update_server(actor_admin_id, server_id, expected_version, patch) -> UpdatedServer | Conflict` — не реализовано.
+- `update_server(actor_admin_id, server_id, expected_version, patch, *, request_id: str | None = None) -> UpdatedServer`.
+  - Доступ только активному `admin` (`catalog.manage`), иначе `PermissionDenied` без записи. Невалидные `server_id`/`expected_version`/`patch` отклоняются `ValidationError`; отсутствующий сервер → `NotFound`.
+  - `patch` — непустой mapping только из полей `slug`, `name`, `edition`, `minecraft_version`, `description`, `logo`, `visibility`; неизвестные поля, нестроковые или невалидные значения отклоняются до записи.
+  - `expected_version` сравнивается с текущей версией в транзакции через условный `UPDATE ... WHERE version=expected_version`; успешное изменение увеличивает `version` на 1. Устаревшая версия или проигранная гонка → исключение `Conflict(expected_version, current_version)` без перезаписи и без события.
+  - Успешное изменение пишет одно событие `AuditRecorder.v1.record_event` (actor — admin, verb `server.updated.v1`, target `server`, metadata: `changed_fields`, `slug`, `name`, `edition`, `visibility`, `version`) в той же транзакции; ошибка аудита откатывает изменение. `request_id` по умолчанию `catalog.update_server:<uuid>`.
+  - Возвращает `UpdatedServer{server: ServerSummary, version: int}` — сводку с новой версией (включая скрытые/архивные записи; публичное чтение по-прежнему только для `published`).
 - `archive_server(actor_admin_id, server_id, expected_version)` — soft archive, физическое удаление только с отдельным approval; не реализовано.
 - `apply_approved_patch(context, server_id, expected_version, patch, proposal_id) -> UpdatedServer | Conflict` — **context** удостоверяет одобренную модерацию, не произвольный token из HTTP; не реализовано.
 - Все операции формируют audit event.

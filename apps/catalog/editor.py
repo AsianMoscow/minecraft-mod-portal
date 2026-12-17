@@ -1,26 +1,49 @@
 """Сервис редактирования каталога ``catalog.ServerEditor.v1``.
 
-Создание сервера доступно только активному пользователю с ролью ``admin``.
-Запись сервера и событие аудита выполняются в одной транзакции: ошибка аудита
-откатывает создание.
+Создание и изменение сервера доступны только активному пользователю с ролью
+``admin``. Запись сервера и событие аудита выполняются в одной транзакции:
+ошибка аудита откатывает изменение.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.utils import timezone
 
 from apps.accounts.permissions import require_permission
 from apps.audit.recorder import AuditRecorder
-from apps.catalog.models import Server
-from apps.catalog.reader import ServerSummary
+from apps.catalog.models import Modpack, Server, ServerLink, WipeEvent
+from apps.catalog.reader import NotFound, ServerSummary
 
 CONTRACT_VERSION = "v1"
+
+
+@dataclass(frozen=True, slots=True)
+class UpdatedServer:
+    """Результат обновления сервера с новой версией для optimistic locking."""
+
+    server: ServerSummary
+    version: int
+
+
+class Conflict(Exception):
+    """Версия сервера уже изменена другим запросом."""
+
+    def __init__(self, expected_version: int, current_version: int) -> None:
+        self.expected_version = expected_version
+        self.current_version = current_version
+        super().__init__(
+            f"Конфликт версий сервера: ожидалась {expected_version}, "
+            f"текущая {current_version}."
+        )
 
 _CREATE_FIELDS = frozenset(
     {
@@ -67,17 +90,48 @@ def _clean_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _summary_for(server: Server) -> ServerSummary:
+    loaders = list(
+        Modpack.objects.filter(server_id=server.pk)
+        .values_list("loader", flat=True)
+        .distinct()
+        .order_by("loader")[:2]
+    )
+    last_wipe = (
+        WipeEvent.objects.filter(
+            server_id=server.pk,
+            status=WipeEvent.Status.OCCURRED,
+        )
+        .order_by("-occurred_at", "-pk")
+        .values_list("occurred_at", flat=True)
+        .first()
+    )
+    website_url = (
+        ServerLink.objects.filter(
+            server_id=server.pk,
+            link_type=ServerLink.LinkType.WEBSITE,
+            is_official=True,
+        )
+        .order_by("pk")
+        .values_list("url", flat=True)
+        .first()
+    )
     return ServerSummary(
         id=server.pk,
         slug=server.slug,
         name=server.name,
         edition=server.edition,
         minecraft_version=server.minecraft_version.strip() or None,
-        loader=None,
+        loader=loaders[0] if len(loaders) == 1 else None,
         status_display_fields=None,
-        last_wipe=None,
-        website_url=None,
+        last_wipe=last_wipe,
+        website_url=website_url,
     )
+
+
+def _require_positive_int(value: object, field: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise ValidationError({field: "Ожидается положительное целое число."})
+    return value
 
 
 def create_server(
@@ -118,8 +172,79 @@ def create_server(
     return _summary_for(server)
 
 
+def update_server(
+    actor_admin_id: int,
+    server_id: int,
+    expected_version: int,
+    patch: Mapping[str, Any],
+    *,
+    request_id: str | None = None,
+) -> UpdatedServer:
+    """Обновить сервер с optimistic lock и записать событие аудита."""
+    actor_id = _require_admin(actor_admin_id)
+    server_pk = _require_positive_int(server_id, "server_id")
+    expected = _require_positive_int(expected_version, "expected_version")
+    data = _clean_payload(patch)
+    if not data:
+        raise ValidationError({"patch": "Нужно изменить хотя бы одно поле."})
+    audit_request_id = request_id or f"catalog.update_server:{uuid4().hex}"
+
+    with transaction.atomic():
+        server = Server.objects.filter(pk=server_pk).first()
+        if server is None:
+            raise NotFound("Сервер не найден.")
+        if server.version != expected:
+            raise Conflict(expected_version=expected, current_version=server.version)
+
+        for field, value in data.items():
+            setattr(server, field, value)
+        server.full_clean()
+        try:
+            updated_rows = Server.objects.filter(
+                pk=server.pk,
+                version=expected,
+            ).update(
+                **data,
+                version=F("version") + 1,
+                updated_at=timezone.now(),
+            )
+        except IntegrityError as exc:
+            raise ValidationError({"slug": "Сервер с таким slug уже существует."}) from exc
+        if updated_rows != 1:
+            current_version = (
+                Server.objects.filter(pk=server.pk)
+                .values_list("version", flat=True)
+                .first()
+            )
+            if current_version is None:
+                raise NotFound("Сервер не найден.")
+            raise Conflict(expected_version=expected, current_version=current_version)
+
+        server.version = expected + 1
+        AuditRecorder.record_event(
+            actor_id,
+            "server.updated.v1",
+            "server",
+            str(server.pk),
+            audit_request_id,
+            None,
+            None,
+            {
+                "changed_fields": sorted(data),
+                "slug": server.slug,
+                "name": server.name,
+                "edition": server.edition,
+                "visibility": server.visibility,
+                "version": server.version,
+            },
+        )
+
+    return UpdatedServer(server=_summary_for(server), version=server.version)
+
+
 class ServerEditor:
     """Публичный сервис ``catalog.ServerEditor.v1``."""
 
     version = CONTRACT_VERSION
     create_server = staticmethod(create_server)
+    update_server = staticmethod(update_server)
