@@ -89,13 +89,12 @@
 
 ### T-008 — Настроить Git Flow protected-branch process и шаблоны MR
 
-- **Статус:** BLOCKED · **Модуль:** `foundation` · **Зависит от:** 001
-- **Блокер:** репозиторий `github.com/AsianMoscow/minecraft-mod-portal` создан (private), ветки `main`/`develop`/`feature/T-001-foundation` запушены; но GitHub API возвращает 403 на branch protection и rulesets для private-репозитория на бесплатном плане. Нужно решение владельца: GitHub Pro, публичный репозиторий или процессное правило.
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 001
 - **Действие:** Настроить Git Flow protected-branch process и шаблоны MR.
 - **Ожидаемый результат:** Договорённые правила и шаблон code-review.
 - **Критерий приёмки / проверка:** Проверить структуру веток и чек-лист на тестовом feature.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** репозиторий `github.com/AsianMoscow/minecraft-mod-portal` создан и по решению владельца переведён в public; ветки `main`, `develop`, `feature/T-001-foundation` запушены. Ruleset `protect-main-develop` (id 29773745): active, `refs/heads/main` и `refs/heads/develop`, правила `deletion`, `non_fast_forward`, `pull_request` (0 обязательных approvals, bypass_actors пуст, `current_user_can_bypass=never`). Добавлен `.github/pull_request_template.md`. Первый PR feature → develop — см. журнал GitHub.
 
 ### T-009 — Создать custom User до миграций других приложений
 

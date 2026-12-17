@@ -16,7 +16,7 @@
 
 ## Фактическое техническое состояние
 
-- **Рабочий Git-репозиторий:** создан локально (`C:\Users\ASUS\Projects27\minecraft-mod-portal-agent-kit`), remote `origin` → `https://github.com/AsianMoscow/minecraft-mod-portal.git` (private); ветки `main`, `develop`, `feature/T-001-foundation` запушены. Защита веток на GitHub через API недоступна на бесплатном private-плане (403: нужен GitHub Pro либо публичный репозиторий); правило «не пушить напрямую в main/develop» пока соблюдается процессно.
+- **Рабочий Git-репозиторий:** создан локально (`C:\Users\ASUS\Projects27\minecraft-mod-portal-agent-kit`), remote `origin` → `https://github.com/AsianMoscow/minecraft-mod-portal.git` (public по решению владельца); ветки `main`, `develop`, `feature/T-001-foundation` запушены. Ruleset `protect-main-develop` активен для `main`/`develop`: запрет deletion/force-push, изменения только через PR (0 обязательных approvals); bypass-акторов нет.
 - **Текущая ветка:** `feature/T-001-foundation` (от `develop`, initial docs commit `6f5be6c` в `main`/`develop`).
 - **Последний коммит:** см. `git log`; T-001 закоммичен отдельным шагом.
 - **VPS (`poland2`, 89.125.159.215, Ubuntu 24.04):** работают существующие сервисы (`govless`, `qi.blackcamel.ru` на nginx 80/8443, telemt, боты); Docker 29.1.3 + `docker compose` 2.40.3; swap 2G; ufw неактивен. `x-ui`/VLESS отключены (`disable --now`, файлы сохранены) по решению владельца — порт 443 свободен.
@@ -37,7 +37,6 @@
 
 - Название бренда, logo и окончательные дизайнерские токены ещё не утверждены.
 - Лимиты хранения raw monitoring history и пользовательской информации — определить по объёму/требованиям; не выдумывать.
-- Защита веток `main`/`develop` на GitHub недоступна: private-репозиторий на бесплатном плане возвращает 403 (нужен GitHub Pro или публичный репозиторий). Пока правило соблюдается процессно.
 - VPN-сервис x-ui/VLESS отключён по решению владельца; если понадобится вернуть — `systemctl enable --now x-ui` (порт 443 занят nginx, потребуется освободить).
 - В `.env` на VPS `DJANGO_SSL_REDIRECT=0` (редирект делает nginx), `DJANGO_ALLOWED_HOSTS=mmp.big-black.store,127.0.0.1,localhost`; при смене схемы/домена обновить.
 
