@@ -522,12 +522,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-038 — Создать Review/Report/Comment и статусы модерации
 
-- **Статус:** TODO · **Модуль:** `community` · **Зависит от:** 011,012
+- **Статус:** DONE · **Модуль:** `community` · **Зависит от:** 011,012
 - **Действие:** Создать Review/Report/Comment и статусы модерации.
 - **Ожидаемый результат:** Модели и индексы, безопасная валидация.
 - **Критерий приёмки / проверка:** Unit tests ownership, duplicate policy, moderation state.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** миграция `community.0001_initial` создаёт только новые таблицы; откат — revert коммита и удаление таблиц в dev; production не затрагивается.
+- **Фактические тесты / коммит:** создано приложение `apps.community` (зарегистрировано в INSTALLED_APPS): `ModerationState` pending/approved/rejected/hidden; `Review` (server FK CASCADE, user FK CASCADE, rating 1–5, body 1–4000, moderation_state default pending, unique `(server,user)`, immutable server/user, индексы `(server, moderation_state, -created_at)` и `(moderation_state, -created_at)`); `Comment` (article_id положительный без FK до knowledge.Article, parent self FK CASCADE из той же статьи, body 1–4000, moderation_state pending, immutable user/article/parent, индексы); `Report` (reporter FK, target_type review/comment, target_id, reason 1–1000, status open/reviewed/dismissed, reviewer/reviewed_at, partial unique открытого отчёта заявителя на цель, проверка reviewer/reviewed_at для закрытых, immutable reporter/target, индексы). Валидация нормализует текст (удаление NUL, CRLF→LF, trim), проверяет длину/оценку/состояния; ownership: `is_owned_by`/`assert_can_edit` для Review/Comment, `is_reported_by` для Report. Миграция `community.0001_initial`. `apps/community/tests/test_models.py` — 29 passed; `bash scripts/check-local.sh apps/community` — 29 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Обновлены DATA_MODEL, CONTRACTS, SPEC community, HANDOFF, CHANGELOG. Коммит T-038.
 
 ### T-039 — Реализовать отзывы/оценки с backend-проверкой
 

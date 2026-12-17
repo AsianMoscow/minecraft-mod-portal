@@ -85,6 +85,7 @@
 - `list_approved_reviews(server_id,page) -> Paged[Review]`.
 - `report_content(user_id, object_ref, reason) -> Report`.
 - Данные отзывов/комментариев не меняют catalog.
+- T-038 реализует только модели и инварианты хранения; сервисы `add_review`/`list_approved_reviews`/`report_content` появятся в T-039 и далее. `Review` — один отзыв на `(server, user)`, новый отзыв `pending`, оценка целое 1–5, текст 1–4000 символов; `Comment` — новый `pending`, `article_id` положительный, `parent` из той же статьи; `Report` — новый `open`, один открытый отчёт заявителя на `(target_type, target_id)`, причина 1–1000, закрытый статус требует `reviewer` и `reviewed_at`. Владение проверяется `is_owned_by`/`assert_can_edit` у Review/Comment и `is_reported_by` у Report; поля владельца/цели неизменяемы на уровне модели.
 
 ### `knowledge.ArticleReader.v1`
 - `get_published(slug) -> Article | NotFound`.

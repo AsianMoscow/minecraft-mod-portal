@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "apps.monitoring",
     "apps.crawler",
     "apps.moderation",
+    "apps.community",
     "apps.dashboard",
 ]
 

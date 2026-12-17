@@ -49,9 +49,9 @@
 |---|---|---|
 | `User` | id, email/login, password_hash, is_active, is_staff, date_joined | custom User **до** первой миграции |
 | `Profile` | user_id, display_name, avatar?, bio? | доступность/приватность |
-| `Review` | server_id, user_id, rating, body, moderation_state, created_at, updated_at | политика повторных отзывов определена в SPEC |
-| `Comment` | article_id?, parent_id?, user_id, body, state, created_at | деревья ограничить глубиной |
-| `Report` | reporter_id, target_type, target_id, reason, state, reviewed_by? | жалобы/модерация |
+| `Review` (реализовано: `apps.community`, T-038) | server_id, user_id, rating 1–5, body (до 4000), moderation_state pending/approved/rejected/hidden, created_at, updated_at | один отзыв на пару `(server, user)` (unique); по умолчанию `pending`; автор и сервер после создания неизменяемы; индексы по `(server, moderation_state, -created_at)` и `(moderation_state, -created_at)` |
+| `Comment` (реализовано: `apps.community`, T-038) | article_id (положительный ID без FK до появления `knowledge.Article`), parent_id?, user_id, body (до 4000), moderation_state, created_at, updated_at | по умолчанию `pending`; родитель из той же статьи, не сам комментарий; автор/статья/родитель неизменяемы; индексы по `(article_id, moderation_state, created_at)` и `(moderation_state, created_at)` |
+| `Report` (реализовано: `apps.community`, T-038) | reporter_id, target_type review/comment, target_id, reason (до 1000), status open/reviewed/dismissed, reviewer_id?, reviewed_at?, created_at, updated_at | один открытый отчёт заявителя на цель (partial unique); для закрытого статуса обязательны reviewer и reviewed_at; заявитель и цель неизменяемы; индексы по `(status, -created_at)` и `(target_type, target_id, -created_at)` |
 | `Article` | slug, title, lead, body, category_id, author_id, state, published_at?, updated_at | редакции и safe rendering |
 | `ArticleRevision` | article_id, revision_number, author_id, content_snapshot, created_at | история, черновики/публикация |
 | `Category` | slug, name, parent_id? | уникальные иерархические пути |
