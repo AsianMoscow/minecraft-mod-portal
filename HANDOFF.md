@@ -1,6 +1,6 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
-REV-10 после 5ac7065: rev02 pytest 66 passed, Ruff OK. Далее REV-11.
+REV-11 после a908928: rev02 pytest 66 passed, Ruff, check, миграции и bash -n OK. Далее REV-12 только nginx после merge; S13 заблокирован.
 
 REV-06 после REV-04 (506d91a): rev02 комплект A, тег и ID трёх сервисов совпали, отрицательные проверки до up успешны. Далее REV-07. REV-04: ORM и SHA256 OK. REV-05: 49 passed, Ruff/check/миграции OK.
 

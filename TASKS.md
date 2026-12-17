@@ -18,7 +18,7 @@
 | REV-08 deploy | REV-06/07 | rev02 switch.sh 506d91a→3ed053d→506d91a с разными образами и Compose: inspect web/worker/beat, curl ready и status ready, ORM rev04 сохранён; без прежнего Compose отказ до смены | DONE |
 | REV-09 accounts | REV-05 | rev02 pytest apps/accounts/tests/test_user_model.py: 18 passed, четыре метода отклоняют отсутствующий, пустой и пробельный email до записи, валидный принят | DONE |
 | REV-10 accounts | REV-05 | rev02 pytest 66 passed, Ruff OK: superuser admin, конфликт до записи, оба метода, флаги, полномочия, staff без повышения | DONE |
-| REV-11 docs | REV-04/05/08 | Сверить TESTING, OPERATIONS, FIX-041/042, S08 с журналом и git show origin/develop:compose.prod.yaml; разделить prod и целевые проверки | TODO |
+| REV-11 docs | REV-04/05/08 | TESTING, OPERATIONS, FIX-041/042, S08 сверены с журналом и origin/develop (20 с против целевых 150 с); bash -n, check и миграции OK | DONE |
 | REV-12 nginx | merge | Одобрен только nginx портала: один источник защитных заголовков; nginx -t и GET /, /login/, 404, статика, HSTS и редирект. Откат — прежний конфиг сайта после nginx -t | TODO |
 
 ## 0.2 — план повторной приёмки
@@ -123,8 +123,8 @@
 | FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
 | FIX-039 | Healthchecks worker/beat | S06: tick и исполнение задания, dev | DONE |
 | FIX-040 | Образ по Git | нет revision, S09/S13 | IN_PROGRESS |
-| FIX-041 | Deploy/rollback | S09–10 разные сборки web в dev | DONE |
-| FIX-042 | Backup/restore | S07: проверен синтетический SQL в dev | DONE |
+| FIX-041 | Deploy/rollback | REV-08: web/worker/beat A→B→A в test | DONE |
+| FIX-042 | Backup/restore | REV-04: синтетическая Django БД, другая роль, ORM и SHA256 | DONE |
 | FIX-043 | Сохранность данных | S08: recreate dev, маркер сохранён | DONE |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
 | FIX-045 | Итоговый аудит стабилизации | S14: результаты dev не перенесены на production, FIX-040 остаётся открытым | DONE |
