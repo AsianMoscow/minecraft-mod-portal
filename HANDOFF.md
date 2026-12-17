@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · AUD-03.4 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-03.4. Результатов LIGHT на приёмку нет.
+**18.12.2026 · AUD-03.5 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-03.5. AUD-03 закрыт полностью. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -13,13 +13,14 @@
 | AUD-03.2 · `fb9d2e2` | Конкурентный опрос одного endpoint в одном окне сериализуется advisory lock PostgreSQL. |
 | AUD-03.3 · `8bbffb2` | Экспоненциальный backoff при сбоях + rate-limit задач проверки. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
 | AUD-03.4 · `HEAD` | Мониторинг читает каталог только через контракт `catalog.ServerReader.v1` (`get_published_endpoint`/`list_published_endpoints`/`published_server_ids`); прямые импорты `catalog.models` из sampler/scheduler/reader убраны. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
+| AUD-03.5 · `HEAD` | Приёмка AUD-03: связанный прогон `apps/monitoring apps/catalog` — 387 passed in 156.32s, check/миграции/Ruff/diff/scan OK. AUD-03 закрыт. |
 
 Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-03.5 — тесты `apps/monitoring apps/catalog` (затем AUD-06 применение/откат связанных полей).
-- **Причина:** закрыть финальную приёмку AUD-03.
+- **Задача:** AUD-06 — применение/откат связанных полей (mods, modpack, wipes, gameplay, links), частичное принятие, блокировки, единые проверки batch preview/execute.
+- **Причина:** следующий по приоритету шаг после закрытия AUD-03.
 - **Можно начинать:** ДА.
 
 ### 🟢 LIGHT — ДОСТУПНА
