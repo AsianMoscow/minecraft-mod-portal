@@ -1,6 +1,6 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
-REV-02: Git и Docker COPY проверены на маркерах. Далее REV-05 для подготовки test.
+REV-05: после REV-02 (59f48e5) отдельный test rev02, 49 passed, Ruff/check/миграции OK. Далее REV-03.
 
 feature/rev-stabilization от 458d806: REV-01 PR #6 MERGED, S14 проверен. Далее REV-02. Разрешены временный test и очистка его ресурсов, REV-10 с отказом при конфликте, после merge только nginx портала с копией и откатом. S13 BLOCKED, T-012 не начинать.
 

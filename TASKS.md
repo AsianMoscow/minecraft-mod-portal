@@ -12,7 +12,7 @@
 | REV-02 Docker | — | git check-ignore и Docker COPY: .private и *.sql.gz в корне и вложенный архив исключены, контрольный файл есть, оба примера env в Git | DONE |
 | REV-03 backup | REV-02 | Закрытый архив вне checkout, при umask 022 stat 600, gzip -t OK, отказ pg_dump не публикует файл и сохраняет старый | TODO |
 | REV-04 backup | REV-03 | Восстановить синтетическую схему Django под другой ролью; psql ON_ERROR_STOP, migrate --check, ORM, checksum, повреждённый архив отклонён | TODO |
-| REV-05 dev | — | Изолированная сборка SHA без prod env; config -q, inspect revision и сети, pytest, Ruff, check, makemigrations --check --dry-run | TODO |
+| REV-05 dev | — | Код 59f48e5 без prod env; config -q, inspect revision, ps Networks rev02_default, pytest 49 passed, Ruff, check, makemigrations --check --dry-run OK | DONE |
 | REV-06 deploy | REV-05 | Комплект SHA из git archive без Git на целевой стороне; проверить checksum Compose, тег и ID трёх сервисов, отказ до переключения при подмене и отсутствии отката | TODO |
 | REV-07 Celery | REV-06 | Холодный старт при целевых лимитах up --wait --wait-timeout 300, поочерёдные STOP/CONT в test с обязательным восстановлением, inspect health | TODO |
 | REV-08 deploy | REV-06/07 | Проверить A→B→A с разными образами и Compose: inspect web/worker/beat, ready 200 и status ready, маркер БД сохранён; без прежнего Compose отказ до смены | TODO |
