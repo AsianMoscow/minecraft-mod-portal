@@ -59,8 +59,27 @@ class EndpointInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class ModpackInfo:
+    id: int
+    name: str
+    loader: str
+    loader_version: str | None
+    version: str | None
+    download_url: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ModInfo:
+    id: int
+    canonical_name: str
+    mod_version: str | None
+    modpack_id: int | None
+    modpack_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class ServerDetail:
-    """Публичные данные карточки сервера для блока «Основное» и следующих блоков."""
+    """Публичные данные карточки сервера по всем информационным блокам."""
 
     id: int
     slug: str
@@ -70,6 +89,8 @@ class ServerDetail:
     description: str | None
     logo_url: str | None
     endpoint: EndpointInfo | None
+    modpacks: tuple[ModpackInfo, ...]
+    mods: tuple[ModInfo, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +168,21 @@ def _safe_logo_url(value: str) -> str | None:
             return None
         return text
     return None
+
+
+def _safe_external_url(value: str | None) -> str | None:
+    """Вернуть безопасный внешний http(s)-URL без учётных данных."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text or any(ord(char) < 32 or char.isspace() or char == "\\" for char in text):
+        return None
+    parts = urlsplit(text)
+    if parts.scheme.lower() not in {"http", "https"}:
+        return None
+    if not parts.netloc or parts.username is not None or parts.password is not None:
+        return None
+    return text
 
 
 def _endpoint_info(server: Server) -> EndpointInfo | None:
@@ -347,6 +383,29 @@ def get_server_detail(slug: str) -> ServerDetail:
     ).first()
     if server is None:
         raise NotFound("Сервер не найден.")
+    modpacks = tuple(
+        ModpackInfo(
+            id=modpack.pk,
+            name=modpack.name,
+            loader=modpack.loader,
+            loader_version=modpack.loader_version,
+            version=modpack.version,
+            download_url=_safe_external_url(modpack.download_url),
+        )
+        for modpack in Modpack.objects.filter(server_id=server.pk).order_by("name", "pk")
+    )
+    mods = tuple(
+        ModInfo(
+            id=server_mod.pk,
+            canonical_name=server_mod.mod.canonical_name,
+            mod_version=server_mod.mod_version,
+            modpack_id=server_mod.modpack_id,
+            modpack_name=server_mod.modpack.name if server_mod.modpack is not None else None,
+        )
+        for server_mod in ServerMod.objects.filter(server_id=server.pk)
+        .select_related("mod", "modpack")
+        .order_by("mod__canonical_name", "pk")
+    )
     return ServerDetail(
         id=server.pk,
         slug=server.slug,
@@ -356,6 +415,8 @@ def get_server_detail(slug: str) -> ServerDetail:
         description=server.description.strip() or None,
         logo_url=_safe_logo_url(server.logo),
         endpoint=_endpoint_info(server),
+        modpacks=modpacks,
+        mods=mods,
     )
 
 

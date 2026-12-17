@@ -47,6 +47,48 @@
       </dl>
     </section>
 
+    <section class="server-section" id="modi-i-sborki" aria-labelledby="modi-i-sborki-title">
+      <h2 id="modi-i-sborki-title">Моды и сборки</h2>
+      <h3>Сборки модов</h3>
+      {% if server.modpacks %}
+        <ul class="server-list">
+          {% for pack in server.modpacks %}
+            <li>
+              <strong>{{ pack.name }}</strong>
+              <span><span class="badge">{{ pack.loader }}</span></span>
+              {% if pack.loader_version %}<span class="muted">Версия загрузчика: {{ pack.loader_version }}</span>{% endif %}
+              {% if pack.version %}<span class="muted">Версия сборки: {{ pack.version }}</span>{% endif %}
+              {% if pack.download_url %}
+                <span><a href="{{ pack.download_url }}" target="_blank" rel="noopener noreferrer">Скачать сборку</a></span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Сборки модов не указаны.</p>
+      {% endif %}
+      <h3>Моды</h3>
+      {% if server.mods %}
+        <ul class="server-list">
+          {% for mod in server.mods %}
+            <li>
+              <strong>{{ mod.canonical_name }}</strong>
+              {% if mod.mod_version %}<span class="muted">Версия: {{ mod.mod_version }}</span>{% endif %}
+              {% if mod.modpack_name %}
+                <span class="muted">Сборка: {{ mod.modpack_name }}</span>
+              {% else %}
+                <span class="muted">Без привязки к сборке</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% elif server.modpacks %}
+        <p class="muted">Список модов пуст.</p>
+      {% else %}
+        <p class="muted">Данные о модах не заполнены.</p>
+      {% endif %}
+    </section>
+
     <section class="server-section" id="opisanie" aria-labelledby="opisanie-title">
       <h2 id="opisanie-title">Описание</h2>
       {% if server.description %}
