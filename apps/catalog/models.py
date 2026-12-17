@@ -503,3 +503,76 @@ class WipeEvent(models.Model):
             self.occurred_at is not None or self.announced_for is not None
         ):
             raise ValidationError({"status": "У вайпа с неизвестной датой не должно быть дат."})
+
+
+def normalize_feature_key(value: str) -> str:
+    """Нормализовать ключ игровой особенности без изменения смысла."""
+    if not isinstance(value, str):
+        raise ValidationError("Ключ особенности должен быть строкой.")
+    key = " ".join(value.split()).casefold()
+    if not key or len(key) > 64:
+        raise ValidationError("Ключ особенности должен быть непустым, до 64 символов.")
+    if any(unicodedata.category(char).startswith("C") for char in key):
+        raise ValidationError("Ключ особенности содержит недопустимые символы.")
+    return key
+
+
+def validate_feature_key(value: str) -> None:
+    normalize_feature_key(value)
+
+
+class GameFeature(models.Model):
+    """Значение игровой особенности (PvP, экономика, квесты и т.п.) сервера."""
+
+    server = models.ForeignKey(
+        Server,
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="game_features",
+    )
+    key = models.CharField(
+        "ключ",
+        max_length=64,
+        validators=[validate_feature_key],
+    )
+    value = models.TextField("значение")
+
+    class Meta:
+        verbose_name = "игровая особенность"
+        verbose_name_plural = "игровые особенности"
+        ordering = ("server_id", "key", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("server", "key"),
+                name="catalog_gamefeature_unique_key",
+            ),
+            models.CheckConstraint(
+                condition=~Q(key=""),
+                name="catalog_gamefeature_key_not_empty",
+            ),
+            models.CheckConstraint(
+                condition=~Q(value=""),
+                name="catalog_gamefeature_value_not_empty",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.server_id}: {self.key}"
+
+    def save(self, *args, **kwargs):
+        self._normalize_fields()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        self._normalize_fields()
+        super().clean()
+
+    def _normalize_fields(self) -> None:
+        if isinstance(self.key, str):
+            self.key = normalize_feature_key(self.key)
+        if isinstance(self.value, str):
+            self.value = self.value.strip()
+            if not self.value:
+                raise ValidationError({"value": "Значение особенности не может быть пустым."})
+        elif self.value is None:
+            raise ValidationError({"value": "Значение особенности не может быть пустым."})
