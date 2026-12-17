@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef
@@ -55,6 +56,20 @@ class EndpointInfo:
     edition: str
     is_primary: bool
     last_validated_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class ServerDetail:
+    """Публичные данные карточки сервера для блока «Основное» и следующих блоков."""
+
+    id: int
+    slug: str
+    name: str
+    edition: str
+    minecraft_version: str | None
+    description: str | None
+    logo_url: str | None
+    endpoint: EndpointInfo | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +128,40 @@ def _get_published_server(server_id: int) -> Server:
     if server is None:
         raise NotFound("Сервер не найден.")
     return server
+
+
+def _safe_logo_url(value: str) -> str | None:
+    """Вернуть безопасный URL логотипа: только http(s) или абсолютный путь сайта."""
+    text = value.strip()
+    if not text or any(ord(char) < 32 or char.isspace() or char == "\\" for char in text):
+        return None
+    parts = urlsplit(text)
+    if parts.scheme:
+        if parts.scheme.lower() not in {"http", "https"}:
+            return None
+        if not parts.netloc or parts.username is not None or parts.password is not None:
+            return None
+        return text
+    if text.startswith("/") and not text.startswith("//"):
+        if any(segment == ".." for segment in parts.path.split("/")):
+            return None
+        return text
+    return None
+
+
+def _endpoint_info(server: Server) -> EndpointInfo | None:
+    endpoint = server.endpoints.order_by("-is_primary", "pk").first()
+    if endpoint is None:
+        return None
+    return EndpointInfo(
+        id=endpoint.pk,
+        server_id=server.pk,
+        hostname=endpoint.hostname,
+        port=endpoint.port,
+        edition=endpoint.edition,
+        is_primary=endpoint.is_primary,
+        last_validated_at=endpoint.last_validated_at,
+    )
 
 
 def get_server(server_id: int) -> ServerSummary:
@@ -288,21 +337,35 @@ def list_servers(
     )
 
 
+def get_server_detail(slug: str) -> ServerDetail:
+    """Вернуть публичную карточку опубликованного сервера по slug."""
+    if not isinstance(slug, str) or not slug.strip():
+        raise ValidationError({"slug": "Ожидается непустой slug."})
+    server = Server.objects.filter(
+        slug=slug.strip(),
+        visibility=Server.Visibility.PUBLISHED,
+    ).first()
+    if server is None:
+        raise NotFound("Сервер не найден.")
+    return ServerDetail(
+        id=server.pk,
+        slug=server.slug,
+        name=server.name,
+        edition=server.edition,
+        minecraft_version=server.minecraft_version.strip() or None,
+        description=server.description.strip() or None,
+        logo_url=_safe_logo_url(server.logo),
+        endpoint=_endpoint_info(server),
+    )
+
+
 def get_endpoint(server_id: int) -> EndpointInfo:
     """Вернуть основной (или первый по pk) адрес опубликованного сервера."""
     server = _get_published_server(server_id)
-    endpoint = server.endpoints.order_by("-is_primary", "pk").first()
+    endpoint = _endpoint_info(server)
     if endpoint is None:
         raise NotFound("У сервера не указан адрес.")
-    return EndpointInfo(
-        id=endpoint.pk,
-        server_id=server.pk,
-        hostname=endpoint.hostname,
-        port=endpoint.port,
-        edition=endpoint.edition,
-        is_primary=endpoint.is_primary,
-        last_validated_at=endpoint.last_validated_at,
-    )
+    return endpoint
 
 
 def get_public_version(server_id: int) -> int:
@@ -315,6 +378,7 @@ class ServerReader:
 
     version = CONTRACT_VERSION
     get_server = staticmethod(get_server)
+    get_server_detail = staticmethod(get_server_detail)
     list_servers = staticmethod(list_servers)
     get_endpoint = staticmethod(get_endpoint)
     get_public_version = staticmethod(get_public_version)

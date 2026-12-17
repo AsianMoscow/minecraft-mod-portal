@@ -5,11 +5,16 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
-from django.http import HttpRequest, HttpResponse, QueryDict
+from django.http import Http404, HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.catalog.reader import DEFAULT_PAGE_SIZE, ServerFilters, ServerReader
+from apps.catalog.reader import (
+    DEFAULT_PAGE_SIZE,
+    NotFound,
+    ServerFilters,
+    ServerReader,
+)
 
 _FILTER_FIELDS = (
     ("edition", "Издание"),
@@ -104,3 +109,12 @@ def server_list(request: HttpRequest) -> HttpResponse:
     response = render(request, template_name, context)
     response["Vary"] = "HX-Request"
     return response
+
+
+@require_GET
+def server_detail(request: HttpRequest, slug: str) -> HttpResponse:
+    try:
+        server = ServerReader.get_server_detail(slug)
+    except NotFound as exc:
+        raise Http404("Сервер не найден.") from exc
+    return render(request, "catalog/server_detail.html", {"server": server})

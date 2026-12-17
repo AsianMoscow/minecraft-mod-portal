@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}{{ server.name }} — Minecraft Mod Portal{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Навигация по разделу">
+    <ol>
+      <li><a href="{% url 'catalog:list' %}">Каталог серверов</a></li>
+      <li aria-current="page">{{ server.name }}</li>
+    </ol>
+  </nav>
+
+  <article class="card server-detail" data-server-id="{{ server.id }}">
+    <header class="server-hero">
+      <div>
+        <h1>{{ server.name }}</h1>
+        <p class="muted">Издание: <strong>{{ server.edition|capfirst }}</strong></p>
+      </div>
+      {% if server.logo_url %}
+        <img class="server-logo" src="{{ server.logo_url }}" alt="Логотип сервера {{ server.name }}" loading="lazy">
+      {% endif %}
+    </header>
+
+    <section class="server-section" id="osnovnoe" aria-labelledby="osnovnoe-title">
+      <h2 id="osnovnoe-title">Основное</h2>
+      <dl class="server-facts">
+        <div>
+          <dt>Адрес сервера</dt>
+          <dd>
+            {% if server.endpoint %}
+              {% if ":" in server.endpoint.hostname %}[{{ server.endpoint.hostname }}]:{{ server.endpoint.port }}{% else %}{{ server.endpoint.hostname }}:{{ server.endpoint.port }}{% endif %}
+            {% else %}
+              <span class="muted">не указано</span>
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Версия Minecraft</dt>
+          <dd>
+            {% if server.minecraft_version %}{{ server.minecraft_version }}{% else %}<span class="muted">не указано</span>{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Издание</dt>
+          <dd>{{ server.edition|capfirst }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="server-section" id="opisanie" aria-labelledby="opisanie-title">
+      <h2 id="opisanie-title">Описание</h2>
+      {% if server.description %}
+        <p class="server-description">{{ server.description }}</p>
+      {% else %}
+        <p class="muted">Описание не указано.</p>
+      {% endif %}
+    </section>
+  </article>
+{% endblock %}
