@@ -1,5 +1,7 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
+T-012a, feature/catalog-foundation (от T-012.0 fb0c6d4): зарегистрировано `apps.catalog`, создана модель `Server` (`slug`, `name`, `edition` java/bedrock, `minecraft_version`, `description`, `logo`, `visibility` hidden/published/archived, `version`, timestamps) с DB-ограничениями и миграцией `0001_create_server`. Проверено в изолированном portal-dev на PostgreSQL: `pytest apps/catalog` — 6 passed, `makemigrations --check --dry-run` — No changes detected, обратимость `catalog.0001` на пустой временной БД (zero → forward) успешна, Ruff OK, `git diff --check` OK. Следующий шаг — T-012b (`Endpoint`). Production 0.1.0 не менялся, S13 BLOCKED, T-012b и далее только dev/test.
+
 T-012.0, feature/catalog-foundation от origin/develop 5c187a3 (PR #8): согласованный план каталога и подшаги T-012..T-018/T-044 перенесены в TASKS.md, запрет T-012 заменён разрешением работать только в изолированном dev/test. `Endpoint.hostname` (DNS/IPv4/IPv6, порт отдельно) согласован в DATA_MODEL и catalog/SPEC. S13 BLOCKED, production не деплоить. Следующий шаг — T-012a (Server).
 
 REV-12, feature/rev12-report после PR #7 (a2d48b4): изменён только nginx портала, закрытая копия сохранена. nginx -t, reload, GET 200/200/404/200 и 301 OK, заголовки однократны, HSTS сохранён. REV завершены, стенд rev02 очищен. S13 заблокирован решением владельца, приложение production 0.1.0; остановка до нового поручения.

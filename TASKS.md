@@ -9,7 +9,7 @@
 | ID | После | Результат и критерий проверки | Статус |
 |---|---|---|---|
 | T-012.0 | T-009 | Ветка от `origin/develop`; карточки перенесены, запрет T-012 заменён разрешением только для dev/test; `hostname` согласован в SPEC, DATA_MODEL, TASKS. Проверка: `git merge-base --is-ancestor 5c187a3 HEAD`, `git diff --check`, согласованность документов, чистое дерево после коммита. | DONE |
-| T-012a | T-012.0 | Зарегистрировать `apps.catalog`, создать `Server` по DATA_MODEL со slug, `java`/`bedrock`, версией и видимостью. Проверить создание, отказ дубликату slug на уровне БД, невалидную edition, сохранение архивной записи. | TODO |
+| T-012a | T-012.0 | Зарегистрировать `apps.catalog`, создать `Server` по DATA_MODEL со slug, `java`/`bedrock`, версией и видимостью. Проверить создание, отказ дубликату slug на уровне БД, невалидную edition, сохранение архивной записи. Проверено на PostgreSQL в dev: `apps.catalog` 6 passed, `makemigrations --check --dry-run` — No changes detected, `migrate catalog zero` и повторный `migrate` на пустой временной БД успешны, Ruff OK. | DONE |
 | T-012b | T-012a | `Endpoint`: FK, `hostname`, порт, edition, `is_primary`. Проверить DNS, IPv4, IPv6; отклонить пустой адрес, URL, порты 0/65536; принять 1/65535. Повтор нормализованных `hostname`+`port` того же сервера запрещён, у другого разрешён; без сетевого опроса. | TODO |
 | T-013a | T-012b | `Modpack`: FK сервера, name, loader, необязательные version/loader_version и URL. Проверить связь, NULL-версию, отклонение опасной схемы URL. | TODO |
 | T-013b | T-013a | `Mod`: нормализованное имя, поиск по имени. Тест: дубль нормализованного имени отклонён, поиск находит ожидаемый мод. | TODO |
