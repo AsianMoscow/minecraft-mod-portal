@@ -4,10 +4,10 @@
 
 На одном Linux VPS работают два изолированных Compose-проекта:
 
-- `portal-prod` — production на `https://mmp.big-black.store` (`compose.prod.yaml`, `.env`, web на `127.0.0.1:8001`, образ `mmp-web:<MMP_IMAGE_TAG>`).
-- `portal-dev` — разработка и тесты (`compose.dev.yaml`, `.env.dev`, web на `127.0.0.1:8002`, образ `mmp-web:dev`, БД `mmp_dev`).
+- `portal-prod` — production на `https://portal.example.org` (`compose.prod.yaml`, `.env`, web на `localhost:<prod-port>`, образ `mmp-web:<MMP_IMAGE_TAG>`).
+- `portal-dev` — разработка и тесты (`compose.dev.yaml`, `.env.dev`, web на `localhost:<dev-port>`, образ `mmp-web:dev`, БД `mmp_dev`).
 
-У каждого проекта собственные сеть, volume PostgreSQL, файл окружения и тестовые данные. nginx на хосте терминирует HTTPS и проксирует запросы на loopback-порт web. Эксплуатационные реквизиты VPS и туннеля доступа хранятся в приватной ops-документации вне публичного репозитория.
+У каждого проекта собственные сеть, volume PostgreSQL, файл окружения и тестовые данные. nginx на хосте терминирует HTTPS и проксирует запросы на loopback-порт web. Эксплуатационные реквизиты VPS хранятся в приватной ops-документации вне публичного репозитория.
 
 ## Секреты и сеть
 
@@ -23,8 +23,8 @@
 |---|---|---|
 | `DJANGO_DEBUG` | Режим отладки; в production `0` | `0` |
 | `DJANGO_SECRET_KEY` | Секретный ключ Django (обязателен при `DJANGO_DEBUG=0`) | случайная строка |
-| `DJANGO_ALLOWED_HOSTS` | Разрешённые Host через запятую | `mmp.big-black.store,127.0.0.1,localhost` |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | Доверенные origins для CSRF | `https://mmp.big-black.store` |
+| `DJANGO_ALLOWED_HOSTS` | Разрешённые Host через запятую | `portal.example.org,127.0.0.1,localhost` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Доверенные origins для CSRF | `https://portal.example.org` |
 | `DJANGO_SECURE_COOKIES` | Secure-cookie для сессий/CSRF | `1` |
 | `DJANGO_SSL_REDIRECT` | HTTPS в production; nginx передаёт X-Forwarded-Proto | `1` |
 | `DJANGO_HSTS_SECONDS` | HSTS | `31536000` |
@@ -56,7 +56,7 @@ docker compose -p portal-prod -f compose.prod.yaml up -d --no-build
 docker compose -p portal-prod -f compose.prod.yaml exec -T web python manage.py migrate --noinput
 docker compose -p portal-prod -f compose.prod.yaml exec -T web python manage.py collectstatic --noinput
 docker compose -p portal-prod -f compose.prod.yaml ps
-curl -fsS https://mmp.big-black.store/health/ready
+curl -fsS "${PORTAL_URL:?set HTTPS origin}/health/ready"
 ```
 
 Перед обновлением фиксировать предыдущий `MMP_IMAGE_TAG` (он остаётся в локальном Docker-кэше как `mmp-web:<old-tag>`).
@@ -74,7 +74,7 @@ docker image inspect -f '{{.Id}}' "mmp-web:$tag"
 sed -i "s|^MMP_IMAGE_TAG=.*|MMP_IMAGE_TAG=$tag|" .env
 docker compose -p portal-prod -f compose.prod.yaml config --images | grep -Fx "mmp-web:$tag"
 docker compose -p portal-prod -f compose.prod.yaml up -d --no-build
-curl -fsS https://mmp.big-black.store/health/ready
+curl -fsS "${PORTAL_URL:?set HTTPS origin}/health/ready"
 ```
 
 Откат кода не откатывает миграции БД: миграции проектировать expand/contract; при рискованных изменениях схемы — отдельный согласованный план восстановления. Запрещены `docker compose down -v`, удаление volume и `--force` без согласования.

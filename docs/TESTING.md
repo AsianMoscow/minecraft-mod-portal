@@ -43,7 +43,7 @@ docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py c
 docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py makemigrations --check --dry-run
 ```
 
-Проверка health 503 (интеграционно, только dev): остановить `redis` в `portal-dev`, `curl http://127.0.0.1:8002/health/ready` → 503 `redis: false`; запустить обратно → 200.
+Проверка health 503 (интеграционно, только dev): остановить `redis` в `portal-dev`, `curl http://localhost:<dev-port>/health/ready` → 503 `redis: false`; запустить обратно → 200.
 
 Локально (Windows, Python 3.12 venv): `py -3.12 -m venv .venv`, `.venv\Scripts\python -m pip install -e ".[dev]"`, затем `.venv\Scripts\python -m pytest` (часть тестов требует PostgreSQL, поэтому полный прогон — в `portal-dev`), `manage.py check`, `.venv\Scripts\ruff check .`.
 
