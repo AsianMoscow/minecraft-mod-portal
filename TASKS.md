@@ -20,7 +20,7 @@
 | S10 deploy | Dev web f21fb572→ee0c95e2→f21fb572, inspect и ready 200 трижды. Web/worker/beat совпадают с тегом dev; после временного unhealthy при холодном старте все healthy. | DONE |
 | S10a dev | Стартовый период Celery 150s; совместный up --force-recreate --wait worker beat → оба Healthy. | DONE |
 | S11 docs | git grep без прежних маркеров, git log -G: пять исторических файлов, риск принят. TopologicalSorter: 57 карточек без циклов. | DONE |
-| S12 QA | pytest, ruff, migrations, review diff и PR с обязательными checks; merge только после успеха. | TODO |
+| S12 QA | dev 49 passed, Ruff, check, миграции, review diff, scan OK; PR #5 на 8c61b3e все три checks pass. Merge после повторного CI. | DONE |
 | S13 ops | Только с отдельным разрешением после merge: deploy, inspect SHA, check --deploy и HTTP; откат на предыдущий образ. | BLOCKED |
 | S14 QA | Сверить итоговую матрицу с фактом, HANDOFF и Git, отчёт и остановка. | TODO |
 
@@ -98,7 +98,7 @@
 | FIX-032 | CI: проверка утечек секретов | S04: fetch-depth 0, негативные проверки прошли | DONE |
 | FIX-033 | CI: аудит уязвимостей зависимостей | pip-audit job выполняется | DONE |
 | FIX-034 | Обязательные checks в ruleset | PR не мержится при красном CI | DONE |
-| FIX-035 | Git Flow/PR-шаблон | PR4 без чек-листа, повторить S12 | IN_PROGRESS |
+| FIX-035 | Git Flow/PR-шаблон | PR #5, gh pr view: 6 отметок | DONE |
 | FIX-036 | Аудит ресурсов VPS | CPU/RAM/swap/disk отчёт и выводы | DONE |
 | FIX-037 | Лимиты ресурсов контейнеров | mem/cpu limits в compose, стек healthy | DONE |
 | FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
@@ -159,7 +159,8 @@
 
 ### T-005 — Добавить env.example и документировать конфиг без секретов
 
-- **Статус:** IN_PROGRESS · **Модуль:** `foundation` · **Зависит от:** 003,004
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003,004
+- S09/S12: SSL_REDIRECT=1 в инструкции и примере, dev startup и check OK, scan OK.
 - **Действие:** Добавить env.example и документировать конфиг без секретов.
 - **Ожидаемый результат:** Полный список имен переменных и defaults для dev.
 - **Критерий приёмки / проверка:** `git grep` не находит реальные токены; startup с тестовыми env.
@@ -186,7 +187,8 @@
 
 ### T-008 — Настроить Git Flow protected-branch process и шаблоны MR
 
-- **Статус:** IN_PROGRESS · **Модуль:** `foundation` · **Зависит от:** 001
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 001
+- S12: feature/stabilization-02 → develop, PR #5 по шаблону, обязательные проверки прошли.
 - **Действие:** Настроить Git Flow protected-branch process и шаблоны MR.
 - **Ожидаемый результат:** Договорённые правила и шаблон code-review.
 - **Критерий приёмки / проверка:** Проверить структуру веток и чек-лист на тестовом feature.
