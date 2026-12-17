@@ -1,5 +1,6 @@
 import ipaddress
 import re
+from urllib.parse import urlsplit, urlunsplit
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -39,6 +40,46 @@ def normalize_hostname(value: str) -> str:
 
 def validate_hostname(value: str) -> None:
     normalize_hostname(value)
+
+
+def normalize_http_url(value: str) -> str:
+    """Проверить внешний HTTP(S)-URL и нормализовать схему и хост."""
+    if not isinstance(value, str):
+        raise ValidationError("URL должен быть строкой.")
+    raw = value.strip()
+    if (
+        not raw
+        or "\\" in raw
+        or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in raw)
+    ):
+        raise ValidationError("Укажите корректный URL http:// или https://.")
+    try:
+        parts = urlsplit(raw)
+        port = parts.port
+        host = parts.hostname
+    except ValueError as exc:
+        raise ValidationError("Укажите корректный URL http:// или https://.") from exc
+    scheme = parts.scheme.lower()
+    if (
+        scheme not in ("http", "https")
+        or not parts.netloc
+        or not host
+        or parts.username is not None
+        or parts.password is not None
+    ):
+        raise ValidationError("Допустимы только внешние URL http:// или https://.")
+    try:
+        host = normalize_hostname(host)
+    except ValidationError as exc:
+        raise ValidationError("Укажите корректный URL http:// или https://.") from exc
+    netloc = f"[{host}]" if ":" in host else host
+    if port is not None:
+        netloc = f"{netloc}:{port}"
+    return urlunsplit((scheme, netloc, parts.path or "/", parts.query, parts.fragment))
+
+
+def validate_http_url(value: str) -> None:
+    normalize_http_url(value)
 
 
 class Server(models.Model):
@@ -157,4 +198,73 @@ class Endpoint(models.Model):
     def clean(self) -> None:
         if self.hostname:
             self.hostname = normalize_hostname(self.hostname)
+        super().clean()
+
+
+class Modpack(models.Model):
+    """Сборка модов сервера; версии и ссылка на скачивание необязательны."""
+
+    server = models.ForeignKey(
+        Server,
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="modpacks",
+    )
+    name = models.CharField("название", max_length=150)
+    loader = models.CharField("загрузчик", max_length=32)
+    loader_version = models.CharField(  # noqa: DJ001 — отсутствие версии = NULL
+        "версия загрузчика", max_length=64, null=True, blank=True, default=None
+    )
+    version = models.CharField(  # noqa: DJ001 — отсутствие версии = NULL
+        "версия сборки", max_length=64, null=True, blank=True, default=None
+    )
+    download_url = models.CharField(  # noqa: DJ001 — отсутствие URL = NULL
+        "ссылка на скачивание",
+        max_length=500,
+        null=True,
+        blank=True,
+        default=None,
+        validators=[validate_http_url],
+    )
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "сборка модов"
+        verbose_name_plural = "сборки модов"
+        ordering = ("name", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(name=""),
+                name="catalog_modpack_name_not_empty",
+            ),
+            models.CheckConstraint(
+                condition=~Q(loader=""),
+                name="catalog_modpack_loader_not_empty",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(download_url__isnull=True)
+                    | Q(download_url="")
+                    | Q(download_url__startswith="http://")
+                    | Q(download_url__startswith="https://")
+                ),
+                name="catalog_modpack_download_url_scheme",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if self.download_url == "":
+            self.download_url = None
+        elif self.download_url is not None:
+            self.download_url = normalize_http_url(self.download_url)
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        if self.download_url == "":
+            self.download_url = None
+        elif self.download_url is not None:
+            self.download_url = normalize_http_url(self.download_url)
         super().clean()
