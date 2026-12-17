@@ -16,7 +16,7 @@
 
 ## Инфраструктура VPS (выполнено 2026-12-17, детали — в приватной ops-документации вне Git)
 
-- **I-001..I-004 (DONE):** постоянный SSH-туннель через согласованный роутер (исключение владельца), установка `docker compose`, swap 2G, отдельный nginx-сайт `mmp.big-black.store` с HTTPS Let's Encrypt, отключение стороннего VLESS по решению владельца. Публичные документы не содержат IP, адресов туннеля и сведений о чужих сервисах VPS.
+- **I-001..I-004 (DONE):** постоянный SSH-туннель через согласованный роутер (исключение владельца), установка `docker compose`, swap 2G, отдельный nginx-сайт `mmp.big-black.store` с HTTPS Let's Encrypt, отключение стороннего прокси-сервиса на 443 по решению владельца. Эксплуатационные детали — в приватной ops-документации вне Git.
 
 ## Этап 0.1 — стабилизация (FIX)
 
@@ -25,22 +25,22 @@
 | ID | Задача | Результат / проверка | Статус |
 |---|---|---|---|
 | FIX-001 | Аудит репозитория и истории Git на секреты | нет приватных ключей/токенов в истории; отчёт в HANDOFF | DONE |
-| FIX-002 | Очистить публичную документацию от инфраструктурных деталей | grep по IP/туннелям/чужим сервисам — пусто | TODO |
+| FIX-002 | Очистить публичную документацию от инфраструктурных деталей | grep по IP/туннелям/чужим сервисам — пусто | DONE |
 | FIX-003 | Приватная ops-документация вне Git | `.private/` в `.gitignore`, детали сохранены локально | DONE |
 | FIX-004 | Удалить устаревший API-ключ Tokenator | `~/.config/opencode/opencode.json` без провайдера и ключа | DONE |
 | FIX-006 | Проверить настройки Django production | чек-лист security settings, тесты secure-cookies | TODO |
 | FIX-007 | Проверить порты и изоляцию контейнеров | с хоста опубликованы только loopback-порты web; БД/Redis без публикации | TODO |
 | FIX-008 | Проверить nginx/HTTPS/сертификаты/заголовки | валидный сертификат, 301, HSTS/headers, renew dry-run | TODO |
-| FIX-009 | Ревизия всех задач TASKS | статусы и карточки соответствуют факту | TODO |
-| FIX-010 | Перепроверить критерии приёмки T-001–T-011 | таблица соответствия, остаток — в IN_PROGRESS | TODO |
-| FIX-011 | Вернуть незавершённые задачи из DONE | статусы исправлены | TODO |
-| FIX-012 | Исправить зависимости и порядок задач | T-015 зависит от T-044 (AuditEvent) | TODO |
-| FIX-013 | Декомпозировать крупные задачи | у крупных задач есть атомарные подшаги | TODO |
-| FIX-014 | Синхронизировать HANDOFF с фактом | ветка/коммит/статусы/тесты актуальны | TODO |
-| FIX-015 | Актуализировать README/PROJECT/ARCHITECTURE | статусные строки «код не создан» исправлены | TODO |
-| FIX-016 | Актуализировать SPEC/CONTRACTS/DATA_MODEL | accounts/spec, contracts, data model соответствуют коду | TODO |
-| FIX-017 | Зафиксировать согласованные исключения в ADR | ADR: prod-разработка на одном VPS, SSH-туннель, отключённый VLESS | TODO |
-| FIX-018 | Синхронизировать CHANGELOG | записи соответствуют коммитам | TODO |
+| FIX-009 | Ревизия всех задач TASKS | статусы и карточки соответствуют факту | DONE |
+| FIX-010 | Перепроверить критерии приёмки T-001–T-011 | таблица соответствия, остаток — в IN_PROGRESS | DONE |
+| FIX-011 | Вернуть незавершённые задачи из DONE | статусы исправлены | DONE |
+| FIX-012 | Исправить зависимости и порядок задач | T-015 зависит от T-044 (AuditEvent) | DONE |
+| FIX-013 | Декомпозировать крупные задачи | у крупных задач есть атомарные подшаги | DONE |
+| FIX-014 | Синхронизировать HANDOFF с фактом | ветка/коммит/статусы/тесты актуальны | DONE |
+| FIX-015 | Актуализировать README/PROJECT/ARCHITECTURE | статусные строки «код не создан» исправлены | DONE |
+| FIX-016 | Актуализировать SPEC/CONTRACTS/DATA_MODEL | accounts/spec, contracts, data model соответствуют коду | DONE |
+| FIX-017 | Зафиксировать согласованные исключения в ADR | ADR: prod-разработка на одном VPS, SSH-туннель, отключённый сторонний прокси | DONE |
+| FIX-018 | Синхронизировать CHANGELOG | записи соответствуют коммитам | DONE |
 | FIX-019 | Исключить production-реквизиты в тестах | тесты не используют prod `.env`/сеть | DONE |
 | FIX-020 | Отдельное тестовое окружение | `pytest` в `portal-dev` через dev-compose | DONE |
 | FIX-021 | Негативные CSRF-тесты | POST без токена → 403 | DONE |
@@ -50,20 +50,20 @@
 | FIX-026 | Health 503 интеграционно в dev | останов redis/dev → 503, запуск → 200 | DONE |
 | FIX-028 | Зафиксировать версии зависимостей | точные версии в `pyproject.toml`, полный `constraints.txt` (+`PIP_CONSTRAINT` в Dockerfile); образ собирается | DONE |
 | FIX-029 | Полный регрессионный прогон | `pytest`, `ruff`, `makemigrations --check` в dev | DONE |
-| FIX-030 | GitHub Actions CI | workflow запускается на PR | TODO |
-| FIX-031 | CI: pytest/ruff/migrations | job зелёный | TODO |
-| FIX-032 | CI: проверка утечек секретов | secret-scan job зелёный | TODO |
-| FIX-033 | CI: аудит уязвимостей зависимостей | pip-audit job выполняется | TODO |
-| FIX-034 | Обязательные checks в ruleset | PR не мержится при красном CI | TODO |
-| FIX-035 | Проверить Git Flow/PR-шаблон | PR проходит чек-лист | TODO |
-| FIX-036 | Аудит ресурсов VPS | CPU/RAM/swap/disk отчёт и выводы | TODO |
-| FIX-037 | Лимиты ресурсов контейнеров | mem/cpu limits в compose, стек healthy | TODO |
-| FIX-038 | Ротация Docker-логов | json-file max-size/max-file | TODO |
-| FIX-039 | Healthchecks worker/beat | оба сервиса healthy | TODO |
-| FIX-040 | Версионирование образов по Git | тег образа = commit, rollback описан | TODO |
+| FIX-030 | GitHub Actions CI | workflow запускается на PR | DONE |
+| FIX-031 | CI: pytest/ruff/migrations | job зелёный | DONE |
+| FIX-032 | CI: проверка утечек секретов | secret-scan job зелёный | DONE |
+| FIX-033 | CI: аудит уязвимостей зависимостей | pip-audit job выполняется | DONE |
+| FIX-034 | Обязательные checks в ruleset | PR не мержится при красном CI | DONE |
+| FIX-035 | Проверить Git Flow/PR-шаблон | PR проходит чек-лист | DONE |
+| FIX-036 | Аудит ресурсов VPS | CPU/RAM/swap/disk отчёт и выводы | DONE |
+| FIX-037 | Лимиты ресурсов контейнеров | mem/cpu limits в compose, стек healthy | DONE |
+| FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
+| FIX-039 | Healthchecks worker/beat | оба сервиса healthy | DONE |
+| FIX-040 | Версионирование образов по Git | тег образа = commit, rollback описан | DONE |
 | FIX-041 | Воспроизводимый deploy/rollback | пошаговая процедура проверена на dev | TODO |
-| FIX-042 | Backup/restore проверка | pg_dump → restore в изолированную dev-БД | TODO |
-| FIX-043 | Сохранность данных при пересоздании | тест пересоздания контейнеров без потери данных | TODO |
+| FIX-042 | Backup/restore проверка | pg_dump → restore в изолированную dev-БД | DONE |
+| FIX-043 | Сохранность данных при пересоздании | тест пересоздания контейнеров без потери данных | DONE |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
 | FIX-045 | Итоговый аудит стабилизации | чек-лист закрыт, отчёт владельцу | TODO |
 
@@ -88,7 +88,7 @@
 - **Ожидаемый результат:** Собираемый образ Django (`prod`/`dev` targets), пользователь `app` UID 10001.
 - **Критерий приёмки / проверка:** `docker build` успешен, процесс не root.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** на VPS (`/opt/mmp/app`): `docker build --target prod -t mmp-web:0.1.0 .` → Successfully built/tagged; `docker run --rm mmp-web:0.1.0 id` → `uid=10001(app) gid=10001(app)`; `docker run --rm mmp-web:0.1.0 python manage.py check` → no issues. Коммит: `feat(foundation): add multi-stage Dockerfile [T-002]`.
+- **Фактические тесты / коммит:** на VPS в каталоге приложения: `docker build --target prod -t mmp-web:0.1.0 .` → Successfully built/tagged; `docker run --rm mmp-web:0.1.0 id` → `uid=10001(app) gid=10001(app)`; `docker run --rm mmp-web:0.1.0 python manage.py check` → no issues. Коммит: `feat(foundation): add multi-stage Dockerfile [T-002]`.
 
 ### T-003 — Создать Compose development с web/db/redis/worker/beat
 
