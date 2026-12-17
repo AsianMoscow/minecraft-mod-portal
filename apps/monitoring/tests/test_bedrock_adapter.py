@@ -13,6 +13,8 @@ from apps.monitoring.bedrock import (
 )
 from apps.monitoring.models import StatusSample
 
+pytestmark = pytest.mark.usefixtures("public_dns")
+
 FIXED_NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 FIXED_PING_TIME = int(FIXED_NOW.timestamp() * 1000)
 
@@ -113,7 +115,7 @@ def test_ping_bedrock_online_parses_players_and_latency():
     assert sock.closed
     assert sock.timeout == 2.5
     data, address = sock.sent[0]
-    assert address == ("mc.example.com", 19132)
+    assert address == ("93.184.216.34", 19132)
     assert data[0] == 0x01
     assert data[9:25] == RAKNET_MAGIC
 

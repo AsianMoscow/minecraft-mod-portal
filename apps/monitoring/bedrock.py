@@ -162,10 +162,9 @@ def ping_bedrock(
     started = clock()
     sock: socket.socket | None = None
     try:
-        send_host = host
-        if socket_factory is socket.socket:
-            send_host = resolve_public_address(host, port, sock_type=socket.SOCK_DGRAM)
-        sock = socket_factory(socket.AF_INET, socket.SOCK_DGRAM)
+        send_host = resolve_public_address(host, port, sock_type=socket.SOCK_DGRAM)
+        family = socket.AF_INET6 if ":" in send_host else socket.AF_INET
+        sock = socket_factory(family, socket.SOCK_DGRAM)
         sock.settimeout(timeout)
         sock.sendto(request, (send_host, port))
         packet, _address = sock.recvfrom(MAX_PONG_SIZE)

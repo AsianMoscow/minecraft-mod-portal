@@ -131,7 +131,7 @@ def test_bedrock_endpoint_uses_bedrock_adapter():
 
 
 @pytest.mark.django_db
-def test_timeout_is_stored_as_error_with_null_counts():
+def test_timeout_is_stored_as_error_with_null_counts(public_dns):
     endpoint = make_endpoint()
     now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 
@@ -164,7 +164,7 @@ def test_timeout_is_stored_as_error_with_null_counts():
 
 
 @pytest.mark.django_db
-def test_invalid_response_is_stored_as_malformed_error():
+def test_invalid_response_is_stored_as_malformed_error(public_dns):
     endpoint = make_endpoint()
     now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 

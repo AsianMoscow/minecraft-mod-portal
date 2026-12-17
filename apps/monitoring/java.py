@@ -378,10 +378,8 @@ def ping_java(
 
     started = clock()
     sock: socket.socket | None = None
-    connect_host = target_host
     try:
-        if connector is socket.create_connection:
-            connect_host = resolve_public_address(target_host, target_port)
+        connect_host = resolve_public_address(target_host, target_port)
         sock = connector((connect_host, target_port), timeout=timeout)
         sock.settimeout(timeout)
         sock.sendall(build_handshake(target_host, target_port) + build_status_request())

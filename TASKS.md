@@ -62,6 +62,8 @@
 
 ### Первые независимые карточки
 
+- **AUD-03.1** · MODEL STRONG · PRIORITY P0 · DONE · monitoring после AUD-02, T-020/021. Проверены все IP конечной цели (Java после SRV), запрет CGNAT, mapped и смешанных ответов до транспорта; закрепление IP, сохранение handshake и DTO. `bash scripts/check-local.sh apps/monitoring --tb=short` с подменённым DNS — 77 passed, после исправления E501 повтор зелёный. При регрессии остановить опрос до исправления, не обходить проверку.
+
 - **AUD-05.5** · STRONG P0 · DONE · moderation после AUD-05.1–4. В очереди и карточке показать фактические URL обхода после редиректа через crawler.reader, несколько страниц обозначить как источники обхода, не приписывать конкретному факту. Проверено на штатном runner с локальным HTML: ссылка из очереди, время, источник, добавления, запрет гостю, каталог неизменён. `bash scripts/check-local.sh apps/crawler apps/moderation apps/dashboard --tb=short` — 203 passed, check/миграции/Ruff OK после исправления HTML фикстуры и E501. Без миграций, внешних запросов и применения изменений (AUD-06); риск неверной атрибуции, откат — revert шага.
 
 - **AUD-05.4** · STRONG P0 · DONE · moderation после AUD-05.1/3. Две одновременные отправки одного факта на PostgreSQL дают один ID, один набор diff и один Duplicate; новая версия допускает новое предложение. `bash scripts/check-local.sh apps/moderation apps/crawler --tb=short` — 175 passed, check/миграции/Ruff OK. Без изменения схемы и ключа; риск потери повторных изменений, откат — revert кода с сохранением истории.
@@ -98,7 +100,7 @@
 | AUD-00 | Сверить Git/документацию и зарегистрировать AUD-00–AUD-13 с декомпозицией; проверка: `git status`, `git log`, карточки в TASKS, diff --check. | DONE |
 | AUD-01 | Синхронизировать HANDOFF/TASKS/CONTRACTS/SPEC с фактом: Git ahead, Playwright, незавершённые интеграции; перепроверить DONE-статусы. | IN_PROGRESS (финальная сверка после AUD-13) |
 | AUD-02 | Полная изоляция тестов: `CELERY_BROKER_URL`/`CELERY_RESULT_BACKEND`/eager, temp media/backups, тесты изоляции, базовый полный прогон. | DONE (полный базовый `bash scripts/check-local.sh` — 836 passed in 610.32s; часть AUD-изменений внесена после старта прогона, финальный полный прогон — в AUD-13) |
-| AUD-03 | Мониторинг: DNS/IP/SRV, атомарный sampler и backoff. Ранее 73 passed. | IN_PROGRESS (CGNAT, межпроцессная блокировка и backoff не закрыты) |
+| AUD-03 | Мониторинг: DNS/IP/SRV, атомарный sampler и backoff. | IN_PROGRESS (AUD-03.1 проверен, остаются AUD-03.2–5) |
 | AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | IN_PROGRESS (штатный SafeFetcher-runner, DiscoveredFact, time_limit и тесты готовы: test_runs 25 passed; Scrapy-адаптер ещё не добавлен) |
 | AUD-05 | Модерация: propose_change/list_pending, crawler→moderation, дедупликация и provenance. | DONE (AUD-05.1–5, 203 passed; применение связанных полей отдельно в AUD-06) |
 | AUD-06 | Применение/откат: mods, modpack, wipes, gameplay, links; частичное принятие, блокировки, массовые dry-run/execute. | TODO |

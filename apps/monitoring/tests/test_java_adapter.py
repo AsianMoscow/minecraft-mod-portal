@@ -17,6 +17,8 @@ from apps.monitoring.java import (
 )
 from apps.monitoring.models import StatusSample
 
+pytestmark = pytest.mark.usefixtures("public_dns")
+
 FIXED_NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 
 
@@ -105,7 +107,7 @@ def test_ping_java_online_parses_players_and_latency():
     assert snapshot.players_max == 20
     assert snapshot.latency_ms == 45
     assert snapshot.error_code is None
-    assert calls == [(("mc.example.com", 25565), 2.5)]
+    assert calls == [(("93.184.216.34", 25565), 2.5)]
     assert sock.closed
     assert sock.timeout == 2.5
     assert sock.sent == build_handshake("mc.example.com", 25565) + build_status_request()
@@ -233,7 +235,7 @@ def test_ping_java_uses_srv_target_and_port():
     assert snapshot.players_online == 0
     assert snapshot.players_max == 10
     assert srv_calls == [("play.example.com", 3.0)]
-    assert addresses == [(("node.example.net", 25570), 3.0)]
+    assert addresses == [(("93.184.216.34", 25570), 3.0)]
     assert b"node.example.net" in sock.sent
     assert struct.pack(">H", 25570) in sock.sent
 

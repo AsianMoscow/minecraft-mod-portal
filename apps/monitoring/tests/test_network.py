@@ -1,6 +1,33 @@
+import socket
+
 import pytest
 
+from apps.monitoring.bedrock import ping_bedrock
+from apps.monitoring.java import ping_java
 from apps.monitoring.network import NetworkSafetyError, resolve_public_address
+
+
+@pytest.mark.parametrize("ip", ["100.64.0.0", "100.127.255.255", "::ffff:8.8.8.8", "fec0::1"])
+def test_mixed_target_rejected_before_transport(monkeypatch, ip):
+    calls = []
+
+    def resolve(host, port, *, type):
+        calls.append((host, port, type))
+        return [(2, type, 0, "", (address, port)) for address in ("93.184.216.34", ip)]
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Соединение с непроверенной целью")
+
+    monkeypatch.setattr("apps.monitoring.network.getaddrinfo", resolve)
+    java = ping_java(
+        1, "play.example", 25565, connector=forbidden, srv_lookup=lambda *_: ("srv.example", 25570)
+    )
+    bedrock = ping_bedrock(1, "udp.example", 19132, socket_factory=forbidden)
+    assert java.error_code == bedrock.error_code == "network_error"
+    assert calls == [
+        ("srv.example", 25570, socket.SOCK_STREAM),
+        ("udp.example", 19132, socket.SOCK_DGRAM),
+    ]
 
 
 def test_public_address_is_allowed():

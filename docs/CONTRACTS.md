@@ -43,6 +43,8 @@
 - Все операции формируют audit event.
 
 ### `monitoring.StatusReader.v1`
+
+- Java после выбора SRV и Bedrock проверяют все IP и закрепляют адрес до подключения. Непубличный адрес (включая CGNAT), mapped или scoped IPv6 → `network_error`; отсутствие ответа DNS → `dns_error`.
 - `latest(server_id) -> StatusSnapshot | Unknown`
 - `series(server_id, from_utc, to_utc, granularity) -> Points[]`
 - Реализовано в `apps.monitoring.reader`: `latest(server_id)` возвращает последний `StatusSnapshot` среди всех endpoint опубликованного сервера (или `None`, если замеров/публикации нет), `checked_at` в UTC. `series(server_id, from_utc, to_utc, granularity)` берёт полуинтервал `[from_utc, to_utc)` с timezone-aware аргументами, поддерживает гранулярность `5m`/`1h`/`6h`; downsampling оставляет последний реальный замер в каждой UTC-корзине и не достраивает пропуски и не заменяет `None` нулём. Пустой результат — `()`, некорректные аргументы — `ValueError`.

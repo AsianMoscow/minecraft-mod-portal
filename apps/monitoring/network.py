@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import socket
 from collections.abc import Callable
+from socket import getaddrinfo
 
 
 class NetworkSafetyError(Exception):
@@ -19,20 +20,22 @@ def resolve_public_address(
     host: str,
     port: int,
     *,
-    resolver: Callable[..., object] = socket.getaddrinfo,
+    resolver: Callable[..., object] | None = None,
     sock_type: int = socket.SOCK_STREAM,
 ) -> str:
     """Разрешить host и вернуть IP, убедившись, что все адреса публичные."""
+    if not host or not 1 <= port <= 65535:
+        raise NetworkSafetyError("network_error")
     try:
-        infos = resolver(host, port, type=sock_type)
+        infos = (resolver or getaddrinfo)(host, port, type=sock_type)
     except (socket.gaierror, UnicodeError, OSError) as exc:
         raise NetworkSafetyError("dns_error", "Не удалось разрешить hostname.") from exc
     addresses: list[str] = []
     for info in infos or ():
         try:
             address = info[4][0]
-        except (IndexError, TypeError):
-            continue
+        except (IndexError, TypeError) as exc:
+            raise NetworkSafetyError("dns_error") from exc
         if address not in addresses:
             addresses.append(address)
     if not addresses:
@@ -49,9 +52,11 @@ def resolve_public_address(
 
 
 def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    return not (
+    if isinstance(ip, ipaddress.IPv6Address) and (
+        ip.ipv4_mapped is not None or ip.scope_id or ip.is_site_local
+    ):
+        return False
+    return ip.is_global and not (
         ip.is_private
         or ip.is_loopback
         or ip.is_link_local
