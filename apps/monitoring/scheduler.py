@@ -9,21 +9,28 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.catalog.models import Endpoint, Server
-from apps.monitoring.models import CheckDispatch, StatusSample
+from apps.monitoring.models import CheckDispatch, PollBackoff, StatusSample
 from apps.monitoring.sampler import window_start_for
 
 
 def due_endpoints(now: datetime):
-    """Вернуть опубликованные endpoint без sample в текущем 5-минутном окне."""
+    """Вернуть опубликованные endpoint без sample в текущем 5-минутном окне.
+
+    Endpoint с активным backoff (``PollBackoff.retry_at`` в будущем) не
+    считается due, чтобы не опрашивать недоступный сервер слишком часто.
+    """
     window_start = window_start_for(now)
     sampled = StatusSample.objects.filter(
         endpoint_id=OuterRef("pk"), window_start=window_start
+    )
+    backed_off = PollBackoff.objects.filter(
+        endpoint_id=OuterRef("pk"), retry_at__gt=now
     )
     return (
         Endpoint.objects.filter(
             server__visibility=Server.Visibility.PUBLISHED
         )
-        .filter(~Exists(sampled))
+        .filter(~Exists(sampled), ~Exists(backed_off))
         .order_by("pk")
     )
 

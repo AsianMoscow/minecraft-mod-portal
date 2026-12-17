@@ -157,6 +157,14 @@ COMMUNITY_REPORT_RATE_WINDOW_SECONDS = int(
 )
 DASHBOARD_BATCH_MAX_ITEMS = int(os.environ.get("DASHBOARD_BATCH_MAX_ITEMS", "50"))
 
+# Мониторинг: экспоненциальный backoff при повторных сбоях опроса endpoint.
+MONITORING_BACKOFF_BASE_SECONDS = int(
+    os.environ.get("MONITORING_BACKOFF_BASE_SECONDS", "600")
+)
+MONITORING_BACKOFF_MAX_SECONDS = int(
+    os.environ.get("MONITORING_BACKOFF_MAX_SECONDS", "3600")
+)
+
 # HTTPS/безопасность включаются в production через окружение.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = _env_bool("DJANGO_SECURE_COOKIES", not DEBUG)

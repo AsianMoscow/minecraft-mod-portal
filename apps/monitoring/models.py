@@ -152,3 +152,33 @@ class CheckDispatch(models.Model):
 
     def __str__(self) -> str:
         return f"endpoint {self.endpoint_id} window {self.window_start}"
+
+
+class PollBackoff(models.Model):
+    """Состояние экспоненциального backoff для endpoint при повторных сбоях.
+
+    Создаётся и обновляется в ``sampler.check_endpoint`` под advisory lock,
+    читается планировщиком ``scheduler.due_endpoints``: пока ``retry_at`` в
+    будущем, endpoint не ставится в очередь нового опроса.
+    """
+
+    endpoint = models.OneToOneField(
+        "catalog.Endpoint",
+        verbose_name="endpoint",
+        on_delete=models.CASCADE,
+        related_name="poll_backoff",
+    )
+    consecutive_failures = models.PositiveIntegerField(
+        "подряд ошибок", default=0
+    )
+    retry_at = models.DateTimeField(
+        "повтор не ранее", null=True, blank=True, default=None
+    )
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "backoff опроса"
+        verbose_name_plural = "backoff опросов"
+
+    def __str__(self) -> str:
+        return f"endpoint {self.endpoint_id}: {self.consecutive_failures} ошибок"

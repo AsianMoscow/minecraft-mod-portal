@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.catalog.models import Endpoint
 from apps.monitoring.bedrock import ping_bedrock
 from apps.monitoring.java import StatusSnapshot, ping_java
-from apps.monitoring.models import StatusSample
+from apps.monitoring.models import PollBackoff, StatusSample
 
 CHECK_INTERVAL_MINUTES = 5
 
@@ -23,6 +24,21 @@ def window_start_for(moment: datetime) -> datetime:
     utc = moment.astimezone(UTC)
     minute = (utc.minute // CHECK_INTERVAL_MINUTES) * CHECK_INTERVAL_MINUTES
     return utc.replace(minute=minute, second=0, microsecond=0)
+
+
+def backoff_retry_at(consecutive_failures: int, now: datetime) -> datetime:
+    """Вернуть время следующей попытки по экспоненциальному backoff.
+
+    ``now + min(base * 2**(failures-1), max)``; при нуле ошибок возвращает
+    ``now``. Границы берутся из настроек ``MONITORING_BACKOFF_BASE_SECONDS``
+    и ``MONITORING_BACKOFF_MAX_SECONDS``.
+    """
+    if consecutive_failures <= 0:
+        return now
+    base = settings.MONITORING_BACKOFF_BASE_SECONDS
+    cap = settings.MONITORING_BACKOFF_MAX_SECONDS
+    seconds = min(base * (2 ** (consecutive_failures - 1)), cap)
+    return now + timedelta(seconds=seconds)
 
 
 def snapshot_from_sample(sample: StatusSample) -> StatusSnapshot:
@@ -104,4 +120,31 @@ def check_endpoint(
                 "error_code": snapshot.error_code,
             },
         )
+        _update_backoff(endpoint, snapshot.availability, current)
         return snapshot_from_sample(sample)
+
+
+def _update_backoff(
+    endpoint: Endpoint, availability: str, now: datetime
+) -> None:
+    """Обновить состояние backoff по результату опроса.
+
+    Успешный опрос сбрасывает накопленные ошибки; оффлайн или ошибка
+    увеличивает счётчик и откладывает следующую попытку. Вызывается внутри
+    advisory lock и транзакции ``check_endpoint``, поэтому гонки по одному
+    endpoint исключены.
+    """
+    online = availability == StatusSample.Availability.ONLINE
+    backoff = PollBackoff.objects.filter(endpoint=endpoint).first()
+    if online:
+        if backoff is not None:
+            backoff.delete()
+        return
+    failures = (backoff.consecutive_failures if backoff is not None else 0) + 1
+    PollBackoff.objects.update_or_create(
+        endpoint=endpoint,
+        defaults={
+            "consecutive_failures": failures,
+            "retry_at": backoff_retry_at(failures, now),
+        },
+    )
