@@ -86,17 +86,21 @@ def server_list(request: HttpRequest) -> HttpResponse:
     next_url = _page_url(query, result.page + 1) if result.has_next else None
     first_url = _page_url(query, 1) if result.total_pages and result.page > 1 else None
 
-    return render(
-        request,
-        "catalog/server_list.html",
-        {
-            "result": result,
-            "filters": filters,
-            "bound": bound,
-            "errors": errors,
-            "query_string": query,
-            "previous_url": previous_url,
-            "next_url": next_url,
-            "first_url": first_url,
-        },
+    context = {
+        "result": result,
+        "filters": filters,
+        "bound": bound,
+        "errors": errors,
+        "query_string": query,
+        "previous_url": previous_url,
+        "next_url": next_url,
+        "first_url": first_url,
+    }
+    template_name = (
+        "catalog/_server_results.html"
+        if request.headers.get("HX-Request") == "true"
+        else "catalog/server_list.html"
     )
+    response = render(request, template_name, context)
+    response["Vary"] = "HX-Request"
+    return response
