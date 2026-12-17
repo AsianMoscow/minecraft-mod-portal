@@ -105,6 +105,11 @@ def default_runner(run: CrawlRun) -> Mapping[str, object]:
         fetched_at=fetched_at,
         extractor_version=EXTRACTOR_VERSION,
     )
+    from django.core.exceptions import ValidationError
+
+    from apps.moderation.service import NotFound as ProposalNotFound
+    from apps.moderation.service import propose_change
+
     with transaction.atomic():
         for fact in facts:
             DiscoveredFact.objects.get_or_create(
@@ -125,6 +130,12 @@ def default_runner(run: CrawlRun) -> Mapping[str, object]:
             robots_state=CrawlSource.RobotsState.ALLOWED,
             last_checked_at=fetched_at,
         )
+    for stored in DiscoveredFact.objects.filter(run=run):
+        try:
+            propose_change(stored)
+        except (ValidationError, ProposalNotFound):
+            # Неизменённые или неподдерживаемые факты остаются в истории обхода.
+            pass
     return {
         "pages_count": max(1, fetcher.pages_fetched),
         "bytes_count": result.bytes_count,

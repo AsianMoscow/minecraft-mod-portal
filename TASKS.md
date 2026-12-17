@@ -20,8 +20,8 @@
 | AUD-01 | Синхронизировать HANDOFF/TASKS/CONTRACTS/SPEC с фактом: Git ahead, Playwright, незавершённые интеграции; перепроверить DONE-статусы. | TODO |
 | AUD-02 | Полная изоляция тестов: `CELERY_BROKER_URL`/`CELERY_RESULT_BACKEND`/eager, temp media/backups, тесты изоляции, базовый полный прогон. | IN_PROGRESS |
 | AUD-03 | Мониторинг: DNS/IP/SRV-проверка конечного адреса, закрепление адреса, атомарный sampler без повторного ping, backoff scheduler. Проверено: `bash scripts/check-local.sh apps/monitoring -q` — 73 passed; Ruff OK; сетевой helper отклоняет private/loopback/mixed DNS, sampler использует cache-lock на endpoint+window. | DONE |
-| AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | TODO |
-| AUD-05 | Модерация: реализовать propose_change/list_pending, передачу фактов crawler→moderation, дедупликацию и provenance. | TODO |
+| AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | IN_PROGRESS (штатный SafeFetcher-runner, DiscoveredFact, time_limit и тесты готовы: test_runs 25 passed; Scrapy-адаптер ещё не добавлен) |
+| AUD-05 | Модерация: реализовать propose_change/list_pending, передачу фактов crawler→moderation, дедупликацию и provenance. | DONE (propose_change/list_pending + handoff crawler, test_propose 2 passed, test_runs+test_propose 27 passed) |
 | AUD-06 | Применение/откат: mods, modpack, wipes, gameplay, links; частичное принятие, блокировки, массовые dry-run/execute. | TODO |
 | AUD-07 | Backup: pg_dump/psql в образе, общие private/media volumes web+worker, согласованный manifest, конкурентный экспорт, зависшие задания, очистка. | TODO |
 | AUD-08 | Восстановление: отдельный Compose, сквозной экспорт worker→web, restore БД+media, повторный экспорт, инструкция. | TODO |

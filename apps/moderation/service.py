@@ -501,3 +501,124 @@ class ProposalService:
     revert_decision = staticmethod(revert_decision)
     pending_count = staticmethod(pending_count)
     conflicted_count = staticmethod(conflicted_count)
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalRef:
+    """Ссылка на созданное предложение модерации."""
+
+    proposal_id: int
+    status: str
+
+
+@dataclass(frozen=True, slots=True)
+class Duplicate:
+    """Существующее предложение с тем же отпечатком."""
+
+    proposal_id: int
+
+
+def _fact_value(fact: Any, name: str, default: Any = None) -> Any:
+    if isinstance(fact, dict):
+        return fact.get(name, default)
+    return getattr(fact, name, default)
+
+
+def _server_current_value(server: Server, field_key: str) -> Any:
+    if field_key in PATCHABLE_SERVER_FIELDS:
+        return getattr(server, field_key)
+    if field_key == "mods.list":
+        return [
+            {"name": item.mod.name, "version": item.mod_version}
+            for item in server.server_mods.select_related("mod").order_by("pk")
+        ]
+    if field_key.startswith("wipe."):
+        return None
+    return None
+
+
+def _proposal_fingerprint(fact_fingerprint: str, base_version: int) -> str:
+    payload = json.dumps(
+        {"fact": fact_fingerprint, "base_version": base_version},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return sha256(payload.encode("utf-8")).hexdigest()
+
+
+def propose_change(discovered_fact: Any) -> ProposalRef | Duplicate:
+    """Создать предложение из обнаруженного факта, не меняя каталог."""
+    from apps.moderation.diff import DiffEntry, diff_field
+
+    server_id = _fact_value(discovered_fact, "server_id")
+    field_key = _fact_value(discovered_fact, "field_key")
+    value = _fact_value(discovered_fact, "value")
+    fact_fingerprint = _fact_value(discovered_fact, "fingerprint")
+    run_id = _fact_value(discovered_fact, "run_id") or _fact_value(discovered_fact, "run")
+    if not isinstance(server_id, int) or not isinstance(field_key, str):
+        raise ValidationError({"fact": "Некорректный обнаруженный факт."})
+    if not isinstance(fact_fingerprint, str) or not fact_fingerprint.strip():
+        raise ValidationError({"fact": "Отсутствует отпечаток факта."})
+
+    with transaction.atomic():
+        server = Server.objects.filter(pk=server_id).first()
+        if server is None:
+            raise NotFound("Сервер не найден.")
+        fingerprint = _proposal_fingerprint(fact_fingerprint.strip(), server.version)
+        existing = ChangeProposal.objects.filter(fingerprint=fingerprint).first()
+        if existing is not None:
+            return Duplicate(proposal_id=existing.pk)
+        before = _server_current_value(server, field_key)
+        kind = "mods" if field_key in ("mods.list", "mods") else (
+            "date" if field_key.startswith("wipe.") else "scalar"
+        )
+        try:
+            entry = diff_field(field_key, before, value, kind=kind)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError({"value": str(exc)}) from exc
+        if entry is None:
+            raise ValidationError({"value": "Факт не изменяет данные сервера."})
+        entries: tuple[DiffEntry, ...]
+        if isinstance(entry, DiffEntry):
+            entries = (entry,)
+        else:
+            entries = tuple(entry)
+        if not entries:
+            raise ValidationError({"value": "Факт не изменяет данные сервера."})
+        proposal = ChangeProposal(
+            server=server,
+            source_run_id=run_id if isinstance(run_id, int) else None,
+            base_version=server.version,
+            fingerprint=fingerprint,
+            status=ChangeProposal.Status.PENDING,
+        )
+        proposal.save()
+        for position, diff in enumerate(entries):
+            FieldDiff.objects.create(
+                proposal=proposal,
+                field_path=diff.field_path,
+                change_type=diff.change_type,
+                before_value=diff.before_value,
+                after_value=diff.after_value,
+                position=position,
+            )
+        return ProposalRef(proposal_id=proposal.pk, status=proposal.status)
+
+
+def list_pending(server_id: int | None = None, filters: dict[str, Any] | None = None):
+    """Вернуть ожидающие решения предложения с простой фильтрацией."""
+    queryset = ChangeProposal.objects.filter(
+        status__in=(ChangeProposal.Status.PENDING, ChangeProposal.Status.CONFLICTED)
+    ).select_related("server", "source_run")
+    if server_id is not None:
+        queryset = queryset.filter(server_id=server_id)
+    if filters:
+        if filters.get("field_path"):
+            queryset = queryset.filter(
+                diffs__field_path=filters["field_path"]
+            ).distinct()
+        if filters.get("source_url"):
+            queryset = queryset.filter(
+                server__crawled_facts__source_url=filters["source_url"]
+            ).distinct()
+    return queryset.order_by("-created_at", "-pk")
