@@ -26,7 +26,9 @@
   {% if source_run %}
   <p>
     Запуск обхода #{{ source_run.pk }} ({{ source_run.get_outcome_display }}),
-    {% if source_url %}URL источника: <span class="break">{{ source_url }}</span>{% else %}URL источника недоступен.{% endif %}
+    {% if source_urls %}Страницы обхода: <span class="break">{{ source_urls|join:", " }}</span>
+    {% elif source_run.source_id %}Адрес в настройках: <span class="break">{{ source_run.source.url }}</span>
+    {% else %}URL источника недоступен.{% endif %}
   </p>
   {% if source_run.completed_at %}<p class="muted">Завершён: {{ source_run.completed_at|date:"Y-m-d H:i:s" }} UTC</p>{% endif %}
   {% else %}

@@ -339,6 +339,58 @@ def test_default_runner_fetches_and_stores_facts(monkeypatch):
 
 
 @pytest.mark.django_db
+def test_redirected_crawl_reaches_admin_queue_without_changing_catalog(monkeypatch, client):
+    from django.contrib.auth import get_user_model
+    from django.urls import reverse
+
+    from apps.crawler.fetch import FetchResult
+    from apps.moderation.models import ChangeProposal
+
+    source = make_source()
+    version = source.server.version
+    page = "https://example.com/final-mods"
+    body = (
+        "<html><body><h2>Моды сервера</h2><ul><li>Create</li><li>JEI</li></ul></body></html>"
+    ).encode()
+
+    def fetch(self, url):
+        assert url == source.url
+        return FetchResult(
+            url=page, status=200, body=body, content_type="text/html", bytes_count=len(body)
+        )
+
+    monkeypatch.setattr("apps.crawler.fetch.SafeFetcher.fetch", fetch)
+    run, _ = enqueue_crawl(source.pk, enqueue=lambda pk: None)
+    done = process_crawl_run(run.pk)
+    assert done.outcome == CrawlRun.Outcome.SUCCEEDED
+    proposal = ChangeProposal.objects.get(source_run=done)
+    listing = reverse("moderation:proposal-list")
+    detail = reverse("moderation:proposal-detail", args=[proposal.pk])
+    for url in (listing, detail):
+        assert client.get(url).status_code == 403
+    client.force_login(get_user_model().objects.create_user(
+        username="reviewer", email="reviewer@example.com", role="admin"
+    ))
+    for url in (listing, detail):
+        response = client.get(url)
+        assert response.status_code == 200
+        html = response.content.decode()
+        assert html.count(page) == 1
+        assert source.url not in html
+        if url == listing:
+            assert f'href="{detail}"' in html
+        else:
+            assert f"Запуск обхода #{run.pk}" in html
+            assert done.completed_at.strftime("%Y-%m-%d %H:%M:%S UTC") in html
+            assert "Список модов" in html and "create" in html and "just enough items" in html
+    source.server.refresh_from_db()
+    assert source.server.version == version
+    assert not source.server.server_mods.exists()
+    proposal.refresh_from_db()
+    assert proposal.status == ChangeProposal.Status.PENDING
+
+
+@pytest.mark.django_db
 def test_celery_task_wrapper_returns_run_summary(monkeypatch):
     source = make_source()
     run, _ = enqueue_crawl(

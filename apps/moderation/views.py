@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.permissions import permission_required
 from apps.catalog.editor import Conflict
+from apps.crawler.reader import source_urls_by_run
 from apps.dashboard.views import render_control
 from apps.moderation.models import ChangeProposal, ManualFieldLock
 from apps.moderation.service import (
@@ -111,7 +112,9 @@ def _detail_context(
         "diff_rows": diff_rows,
         "decisions": decisions,
         "source_run": source_run,
-        "source_url": source_run.source.url if source_run and source_run.source_id else "",
+        "source_urls": (
+            source_urls_by_run([source_run.pk]).get(source_run.pk, []) if source_run else []
+        ),
         "version_mismatch": (
             proposal.server.version != proposal.base_version
             or proposal.status == ChangeProposal.Status.CONFLICTED
@@ -152,6 +155,9 @@ def proposal_list(request: HttpRequest) -> HttpResponse:
         )
         .order_by("created_at", "pk")
     )
+    urls = source_urls_by_run(p.source_run_id for p in actionable if p.source_run_id)
+    for proposal in actionable:
+        proposal.source_urls = urls.get(proposal.source_run_id, [])
     resolved = list(
         _proposal_queryset()
         .exclude(

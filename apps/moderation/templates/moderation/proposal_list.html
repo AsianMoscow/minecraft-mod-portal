@@ -18,8 +18,10 @@
         <span>Предложение #{{ proposal.pk }}</span>
         <span>Версия сервера при подготовке: {{ proposal.base_version }}</span>
         <span>Создано: {{ proposal.created_at|date:"Y-m-d H:i" }} UTC</span>
-        {% if proposal.source_run and proposal.source_run.source_id %}
-        <span>Источник: {{ proposal.source_run.source.url }}</span>
+        {% if proposal.source_urls %}
+        <span class="break">Страницы обхода: {{ proposal.source_urls|join:", " }}</span>
+        {% elif proposal.source_run and proposal.source_run.source_id %}
+        <span>Адрес в настройках: {{ proposal.source_run.source.url }}</span>
         {% else %}
         <span>Источник: нет данных</span>
         {% endif %}
