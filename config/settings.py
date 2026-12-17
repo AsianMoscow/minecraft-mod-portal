@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.monitoring",
     "apps.crawler",
+    "apps.moderation",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

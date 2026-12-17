@@ -38,9 +38,9 @@
 | `CrawlSource` | server_id, url, is_approved, enabled, robots_state, schedule_slot, next_due_at, last_checked_at, backoff_until, created_at, updated_at | admin-approved; unique `(server, normalized url)`; слот 0–287; URL только http(s) на портах 80/443 без учётных данных |
 | `CrawlRun` | source_id, started_at, completed_at?, outcome (`queued`/`running`/`succeeded`/`failed`/`blocked`), pages_count, bytes_count, error_code, extractor_version, created_at, updated_at | история запусков; partial unique на один активный (`queued`/`running`) запуск источника; DB check согласованности outcome/completed_at |
 | `DiscoveredFact` | run_id, server_id, field_key (контракт `crawler`, ранее field_path), value, evidence?, source_url, fingerprint, fetched_at, confidence? | proposed only, not public truth; DTO реализован в `apps.crawler.extract` (T-030), запись в БД и `run_id` подключаются на шаге handoff |
-| `ChangeProposal` | server_id, base_version, status, created_at, updated_at, source_run_id, reviewer_id? | optimistic lock against manual edits |
-| `FieldDiff` | proposal_id, field_path, before_value, after_value, accepted? | ordered list diffs for mods |
-| `ModerationDecision` | proposal_id, reviewer_id, decision_type, accepted_paths, reason?, decided_at | retained for history/rollback |
+| `ChangeProposal` (реализовано: `apps.moderation`, T-033) | server_id, base_version, fingerprint, status, created_at, updated_at, source_run_id?, reviewer_id? | optimistic lock against manual edits; статусы pending/accepted/partially_accepted/rejected/conflicted; уникальный SHA-256 fingerprint исключает replay |
+| `FieldDiff` (реализовано: `apps.moderation`, T-033) | proposal_id, field_path, change_type (add/remove/replace), before_value?, after_value?, accepted?, position | ordered list diffs for mods; unique `(proposal, position)`; add требует before=NULL, remove после=NULL |
+| `ModerationDecision` (реализовано: `apps.moderation`, T-033) | proposal_id, reviewer_id, decision_type, accepted_paths, reason, resulting_server_version?, decided_at | append-only история решений; принятые пути нормализуются и проверяются по типу решения |
 
 ## Accounts, Community, Knowledge
 

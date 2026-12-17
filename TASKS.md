@@ -477,12 +477,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-033 — Создать Proposal/FieldDiff/Decision модели
 
-- **Статус:** TODO · **Модуль:** `moderation` · **Зависит от:** 030,031
+- **Статус:** DONE · **Модуль:** `moderation` · **Зависит от:** 030,031
 - **Действие:** Создать Proposal/FieldDiff/Decision модели.
 - **Ожидаемый результат:** Миграция и version binding к catalog.
 - **Критерий приёмки / проверка:** Unit data diff add/remove и replay/dedup.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** создано приложение `apps.moderation` с моделями `ChangeProposal` (FK server, nullable FK source_run, `base_version` версии catalog.Server, уникальный SHA-256 `fingerprint`, статусы pending/accepted/partially_accepted/rejected/conflicted и ограниченные переходы), `FieldDiff` (add/remove/replace с before/after JSON и nullable accepted, уникальный position в proposal) и `ModerationDecision` (append-only решение с проверяемыми accepted_paths, reviewer, версией сервера после решения), миграция `moderation.0001_initial`; тесты `test_models.py` — 10 passed; `bash scripts/check-local.sh apps/moderation` — 10 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-033.
 
 ### T-034 — Реализовать сравнение «было/стало» со списками модов
 

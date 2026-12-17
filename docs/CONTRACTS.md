@@ -62,6 +62,7 @@
 - Нельзя публиковать `DiscoveredFact` напрямую.
 
 ### `moderation.ProposalService.v1`
+- Модели модерации (`apps.moderation`, T-033): `ChangeProposal` фиксирует `server`, `source_run?`, `base_version` (версию `catalog.Server` при подготовке), уникальный `fingerprint` и статус (`pending|accepted|partially_accepted|rejected|conflicted`); допустимые переходы из `pending` в решения/конфликт, из `conflicted` обратно в `pending` или решения, терминальные решения не меняются. `FieldDiff` хранит `field_path`, `change_type` (`add|remove|replace`), nullable `before_value`/`after_value` и `accepted?` в порядке `position` (unique в proposal); для `add` обязателен `after_value`, для `remove` — `before_value`. `ModerationDecision` append-only: `proposal`, `reviewer`, `decision_type` (`accepted|partially_accepted|rejected`), нормализованные уникальные `accepted_paths` (непустые для принятия, пустые для отклонения), `reason`, `resulting_server_version?`. Модели не изменяют каталог; сервис и решения реализуются в T-034/T-035.
 - `propose_change(discovered_fact) -> ProposalRef | Duplicate`.
 - `list_pending(server_id?, filters) -> Paged[Proposal]`.
 - `decide_proposal(admin_actor, proposal_id, expected_server_version, accepted_field_paths[], decision_note?) -> DecisionResult | Conflict`.
