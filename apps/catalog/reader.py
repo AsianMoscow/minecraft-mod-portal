@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -90,6 +91,45 @@ class WipeInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class StatusInfo:
+    """Текущий статус сервера из monitoring.StatusReader.v1.
+
+    ``None`` в необязательных полях означает «неизвестно», а не ноль.
+    """
+
+    server_id: int
+    checked_at: datetime
+    availability: str
+    players_online: int | None
+    players_max: int | None
+    latency_ms: int | None
+    error_code: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class StatusPoint:
+    """Точка истории онлайна для графика."""
+
+    checked_at: datetime
+    players_online: int | None
+    players_max: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class MonitoringInfo:
+    """Блок мониторинга сервера.
+
+    ``None`` у серии означает, что источник недоступен; пустой кортеж —
+    что источник доступен, но за окно данных нет.
+    """
+
+    status: StatusInfo | None
+    series_24h: tuple[StatusPoint, ...] | None
+    series_7d: tuple[StatusPoint, ...] | None
+    series_30d: tuple[StatusPoint, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
 class ServerDetail:
     """Публичные данные карточки сервера по всем информационным блокам."""
 
@@ -106,6 +146,7 @@ class ServerDetail:
     wipes: tuple[WipeInfo, ...]
     last_wipe: WipeInfo | None
     next_wipe: WipeInfo | None
+    monitoring: MonitoringInfo | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -401,8 +442,17 @@ def _wipe_info(wipe: WipeEvent) -> WipeInfo:
     )
 
 
-def get_server_detail(slug: str) -> ServerDetail:
-    """Вернуть публичную карточку опубликованного сервера по slug."""
+def get_server_detail(
+    slug: str,
+    *,
+    monitoring_reader: Callable[[int], MonitoringInfo | None] | None = None,
+) -> ServerDetail:
+    """Вернуть публичную карточку опубликованного сервера по slug.
+
+    ``monitoring_reader`` — необязательный read-only адаптер к
+    ``monitoring.StatusReader.v1``; без него блок мониторинга имеет значение
+    ``None`` («нет данных»).
+    """
     if not isinstance(slug, str) or not slug.strip():
         raise ValidationError({"slug": "Ожидается непустой slug."})
     server = Server.objects.filter(
@@ -450,6 +500,7 @@ def get_server_detail(slug: str) -> ServerDetail:
         if announced_wipes
         else None
     )
+    monitoring = monitoring_reader(server.pk) if monitoring_reader is not None else None
     return ServerDetail(
         id=server.pk,
         slug=server.slug,
@@ -464,6 +515,7 @@ def get_server_detail(slug: str) -> ServerDetail:
         wipes=wipes,
         last_wipe=last_wipe,
         next_wipe=next_wipe,
+        monitoring=monitoring,
     )
 
 

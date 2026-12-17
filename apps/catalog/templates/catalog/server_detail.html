@@ -139,6 +139,71 @@
       <p class="muted">Данные об изменениях модпака не заполнены.</p>
     </section>
 
+    <section class="server-section" id="monitoring" aria-labelledby="monitoring-title">
+      <h2 id="monitoring-title">Мониторинг</h2>
+      {% if server.monitoring %}
+        <h3>Текущий статус</h3>
+        {% if server.monitoring.status %}
+          <dl class="server-facts">
+            <div>
+              <dt>Статус</dt>
+              <dd>
+                {% if server.monitoring.status.availability == "online" %}
+                  <span class="badge">В сети</span>
+                {% elif server.monitoring.status.availability == "offline" %}
+                  <span class="badge">Не в сети</span>
+                {% elif server.monitoring.status.availability == "error" %}
+                  <span class="badge">Ошибка проверки</span>
+                {% else %}
+                  <span class="badge">Статус неизвестен</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt>Проверено</dt>
+              <dd><time datetime="{{ server.monitoring.status.checked_at|date:'c' }}">{{ server.monitoring.status.checked_at|date:"Y-m-d H:i" }} UTC</time></dd>
+            </div>
+            <div>
+              <dt>Игроки</dt>
+              <dd>
+                {% if server.monitoring.status.players_online is not None %}
+                  {{ server.monitoring.status.players_online }}{% if server.monitoring.status.players_max is not None %} / {{ server.monitoring.status.players_max }}{% endif %}
+                {% else %}
+                  <span class="muted">неизвестно</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt>Задержка</dt>
+              <dd>
+                {% if server.monitoring.status.latency_ms is not None %}
+                  {{ server.monitoring.status.latency_ms }} мс
+                {% else %}
+                  <span class="muted">неизвестно</span>
+                {% endif %}
+              </dd>
+            </div>
+          </dl>
+          {% if server.monitoring.status.error_code %}
+            <p class="muted">Код ошибки: {{ server.monitoring.status.error_code }}</p>
+          {% endif %}
+        {% else %}
+          <p class="muted">Текущий статус неизвестен.</p>
+        {% endif %}
+        {% include "catalog/_monitoring_series.html" with series=server.monitoring.series_24h title="Онлайн за 24 часа" %}
+        {% include "catalog/_monitoring_series.html" with series=server.monitoring.series_7d title="Онлайн за 7 дней" %}
+        {% include "catalog/_monitoring_series.html" with series=server.monitoring.series_30d title="Онлайн за 30 дней" %}
+      {% else %}
+        <p class="muted">Данные мониторинга недоступны: сервис опроса ещё не подключён.</p>
+        <h3>Онлайн за 24 часа</h3>
+        <p class="muted">Данные недоступны.</p>
+        <h3>Онлайн за 7 дней</h3>
+        <p class="muted">Данные недоступны.</p>
+        <h3>Онлайн за 30 дней</h3>
+        <p class="muted">Данные недоступны.</p>
+      {% endif %}
+    </section>
+
     <section class="server-section" id="opisanie" aria-labelledby="opisanie-title">
       <h2 id="opisanie-title">Описание</h2>
       {% if server.description %}

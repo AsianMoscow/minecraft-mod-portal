@@ -9,6 +9,7 @@ from django.http import Http404, HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
+from apps.catalog.monitoring import get_monitoring_info
 from apps.catalog.reader import (
     DEFAULT_PAGE_SIZE,
     NotFound,
@@ -114,7 +115,7 @@ def server_list(request: HttpRequest) -> HttpResponse:
 @require_GET
 def server_detail(request: HttpRequest, slug: str) -> HttpResponse:
     try:
-        server = ServerReader.get_server_detail(slug)
+        server = ServerReader.get_server_detail(slug, monitoring_reader=get_monitoring_info)
     except NotFound as exc:
         raise Http404("Сервер не найден.") from exc
     return render(request, "catalog/server_detail.html", {"server": server})

@@ -4,7 +4,13 @@ import pytest
 from django.test import Client
 
 from apps.catalog.models import Endpoint, Mod, Modpack, Server, ServerMod, WipeEvent
-from apps.catalog.reader import NotFound, ServerReader
+from apps.catalog.reader import (
+    MonitoringInfo,
+    NotFound,
+    ServerReader,
+    StatusInfo,
+    StatusPoint,
+)
 
 
 def make_server(slug, *, visibility=Server.Visibility.PUBLISHED, **overrides):
@@ -421,3 +427,107 @@ def test_server_detail_wipes_escape_fields_and_source(client):
     assert "&lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt;" in body
     assert "<img src=x" not in body
     assert "&lt;img src=x onerror=alert(1)&gt;" in body
+
+
+@pytest.mark.django_db
+def test_server_detail_monitoring_empty_state_is_honest(client):
+    make_server("no-monitoring")
+
+    response = client.get("/servers/no-monitoring/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert 'id="monitoring"' in body
+    assert "Мониторинг" in body
+    assert "Данные мониторинга недоступны: сервис опроса ещё не подключён." in body
+    assert "Онлайн за 24 часа" in body
+    assert "Онлайн за 7 дней" in body
+    assert "Онлайн за 30 дней" in body
+    assert "В сети" not in body
+    assert "Не в сети" not in body
+    assert "0 /" not in body
+
+    detail = ServerReader.get_server_detail("no-monitoring")
+    assert detail.monitoring is None
+
+
+@pytest.mark.django_db
+def test_server_detail_monitoring_filled_status_and_series(client, monkeypatch):
+    server = make_server("monitored")
+    checked = datetime(2026, 12, 17, 10, 0, tzinfo=UTC)
+    point = StatusPoint(
+        checked_at=datetime(2026, 12, 17, 9, 55, tzinfo=UTC),
+        players_online=12,
+        players_max=40,
+    )
+    monitoring = MonitoringInfo(
+        status=StatusInfo(
+            server_id=server.id,
+            checked_at=checked,
+            availability="online",
+            players_online=12,
+            players_max=40,
+            latency_ms=45,
+            error_code=None,
+        ),
+        series_24h=(point,),
+        series_7d=(),
+        series_30d=None,
+    )
+    calls = []
+
+    def fake_monitoring(server_id):
+        calls.append(server_id)
+        return monitoring
+
+    monkeypatch.setattr("apps.catalog.views.get_monitoring_info", fake_monitoring)
+
+    response = client.get("/servers/monitored/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert calls == [server.id]
+    assert "В сети" in body
+    assert "2026-12-17 10:00 UTC" in body
+    assert "12 / 40" in body
+    assert "45 мс" in body
+    assert "Онлайн за 24 часа: игроки онлайн" in body
+    assert "Онлайн за 7 дней: игроки онлайн" not in body
+    assert "Данных пока нет." in body
+    assert "Онлайн за 30 дней" in body
+    assert body.count("Данные недоступны.") == 1
+
+
+@pytest.mark.django_db
+def test_server_detail_monitoring_unknown_counts_and_escapes(client, monkeypatch):
+    server = make_server("monitoring-unsafe")
+    monitoring = MonitoringInfo(
+        status=StatusInfo(
+            server_id=server.id,
+            checked_at=datetime(2026, 12, 17, 10, 0, tzinfo=UTC),
+            availability="error<script>",
+            players_online=None,
+            players_max=None,
+            latency_ms=None,
+            error_code="<b>timeout</b>",
+        ),
+        series_24h=None,
+        series_7d=None,
+        series_30d=None,
+    )
+    monkeypatch.setattr(
+        "apps.catalog.views.get_monitoring_info",
+        lambda _server_id: monitoring,
+    )
+
+    response = client.get("/servers/monitoring-unsafe/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "Статус неизвестен" in body
+    assert "неизвестно" in body
+    assert "0 /" not in body
+    assert "<script>" not in body
+    assert "<b>timeout</b>" not in body
+    assert "&lt;b&gt;timeout&lt;/b&gt;" in body
+    assert body.count("Данные недоступны.") == 3
