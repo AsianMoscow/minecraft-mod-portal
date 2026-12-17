@@ -10,6 +10,17 @@
 - Зафиксированы Django + HTMX, PostgreSQL, Docker Compose, один Linux VPS, Git Flow, модульный монолит и правила безопасности.
 - Описаны каталог, мониторинг, веб-паук, diff-модерация, сообщество, база знаний, своя админка, аудит, аккаунты и ручной экспорт.
 
+### Foundation
+
+- T-001: заложен минимальный Django-проект (`config/`, `apps/core`, `pyproject.toml`, настройки из окружения, `pytest` и `ruff`), приложение `core` зарегистрировано; пользовательских функций пока нет.
+- T-002: добавлен многостадийный `Dockerfile` (`prod`/`dev`) с непривилегированным пользователем `app` (UID 10001).
+- T-005: добавлен `.env.example` и таблица переменных окружения в `docs/OPERATIONS.md` (без секретов).
+- T-006: добавлены `/health/live` и `/health/ready` (проверка PostgreSQL и Redis, 503 при сбое) и JSON-формат логов.
+- T-004: добавлен `compose.prod.yaml` (web, db, redis, worker, beat; БД/Redis без внешних портов, healthchecks, volume `pgdata`) и `config/celery.py`. Стек запущен на VPS под проектом `portal-prod`: миграции применены, статика собрана, `https://mmp.big-black.store/health/live` и `/health/ready` отвечают 200, `/django-admin/login/` доступен. Пользовательских страниц пока нет.
+- T-007: подтверждён quality gate в `dev`-образе (`pytest` 8 passed, `ruff` ok, `makemigrations --check --dry-run` — No changes detected), команды описаны в `docs/TESTING.md`.
+- T-009: добавлено приложение `accounts` с custom-моделью `User` (`AUTH_USER_MODEL=accounts.User`, уникальные `username` и `email`) и миграцией `0001_initial`. На VPS образ пересобран, пустая БД `mmp` пересоздана по согласованию, миграции применены, стек healthy.
+- Инфраструктура VPS: установлен `docker-compose-v2`, swap увеличена до 2G, для `mmp.big-black.store` настроен nginx с HTTPS Let's Encrypt (HTTP→HTTPS, proxy на `127.0.0.1:8001`), по решению владельца отключён `x-ui`/VLESS на 443; SSH-доступ идёт через постоянный туннель роутера `openwrt-one`.
+
 ### Product
 
 - **Нет реализованной функциональности.** Записи о продукте появятся только после реально выполненных задач и проверок.

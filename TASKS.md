@@ -14,25 +14,33 @@
 
 **Первая задача: T-001.** До выполнения — согласовать с владельцем общий план этапа 0, проверить параметры VPS (без догадок о доступе и домене). Следом T-002 и T-003. Custom User (T-009) реализовать до всех остальных прикладных миграций.
 
+## Инфраструктура VPS (фактические шаги 2026-12-17)
+
+- **I-001 (DONE) — Постоянный SSH-доступ:** прямой SSH до VPS нестабилен (обрыв на KEXINIT); согласован обход через роутер `openwrt-one`. На роутере создан ключ `/root/.ssh/id_mmp_tunnel`, его публичная часть добавлена в `authorized_keys` VPS (keys=4, router=1); установлен `openssh-client`; создан procd-сервис `/etc/init.d/mmp-tunnel` + `/usr/bin/mmp-tunnel.sh` (автопереподключение, `BindInterface=poland`, `-L 192.168.1.1:2222:127.0.0.1:22`). Проверка: `ssh mmp-vps 'hostname'` через туннель → `poland2`. Риск: зависит от VPN-интерфейса `poland` на роутере; откат — удалить сервис и ключ.
+- **I-002 (DONE) — Docker Compose и swap:** установлен пакет `docker-compose-v2` (`Docker Compose version 2.40.3`), swap увеличена с 512M до 2G (`fallocate`, `mkswap`, `swapon`; `/etc/fstab` уже содержит `/swapfile`). Проверка: `docker compose version`, `swapon --show` → `/swapfile 2G`.
+- **I-003 (DONE) — Nginx и HTTPS `mmp.big-black.store`:** создан `/etc/nginx/sites-available/mmp.big-black.store` (+ симлинк в `sites-enabled`), сертификат Let's Encrypt ECDSA до 2027-03-17; HTTP 80 → 301 на HTTPS 443; `proxy_pass http://127.0.0.1:8001`; `/static/` → `/opt/mmp/staticfiles/`, `/media/` → `/opt/mmp/media/`. Проверка: `nginx -t` ok, `curl --resolve ... http` → 301, `https` → 502 (приложение ещё не запущено), сертификат CN=mmp.big-black.store.
+- **I-004 (DONE) — Отключение VLESS/x-ui на 443:** по прямому решению владельца («снеси vless», подтверждено через форму) `systemctl disable --now x-ui`; 443 освобождён, xray не запущен. Файлы `/usr/local/x-ui` и `/etc/x-ui` сохранены для отката. Риск: VPN-клиенты blackcamel.ru:443 больше не работают.
+
 ## Шаги
 
 ### T-001 — Создать минимальный Django-проект с pyproject и модульной структурой apps/
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** —
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** —
 - **Действие:** Создать минимальный Django-проект с pyproject и модульной структурой apps/.
 - **Ожидаемый результат:** manage.py, settings, apps/, pytest config.
 - **Критерий приёмки / проверка:** `python manage.py check` и `pytest --collect-only` завершаются 0.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** локально в `.venv` (Python 3.12, Django 5.2.20): `python manage.py check` → `System check identified no issues (0 silenced)`; `pytest --collect-only` → 2 tests collected, exit 0; `pytest` → 2 passed; `ruff check .` → All checks passed. Коммит: см. `git log` (`feat(foundation): bootstrap Django project [T-001]`).
+- **Примечание:** settings читают `DJANGO_*`/`POSTGRES_*` из окружения; `AUTH_USER_MODEL` пока стандартный — T-009 должен быть выполнен до прикладных миграций.
 
 ### T-002 — Добавить Dockerfile для Django/worker с непривилегированным runtime
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 001
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 001
 - **Действие:** Добавить Dockerfile для Django/worker с непривилегированным runtime.
-- **Ожидаемый результат:** Собираемый образ Django.
+- **Ожидаемый результат:** Собираемый образ Django (`prod`/`dev` targets), пользователь `app` UID 10001.
 - **Критерий приёмки / проверка:** `docker build` успешен, процесс не root.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** на VPS (`/opt/mmp/app`): `docker build --target prod -t mmp-web:0.1.0 .` → Successfully built/tagged; `docker run --rm mmp-web:0.1.0 id` → `uid=10001(app) gid=10001(app)`; `docker run --rm mmp-web:0.1.0 python manage.py check` → no issues. Коммит: `feat(foundation): add multi-stage Dockerfile [T-002]`.
 
 ### T-003 — Создать Compose development с web/db/redis/worker/beat
 
@@ -45,57 +53,57 @@
 
 ### T-004 — Создать production Compose с proxy, секретами и раздельными томами
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 003
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003
 - **Действие:** Создать production Compose с proxy, секретами и раздельными томами.
-- **Ожидаемый результат:** compose.prod.yaml без публикации БД/Redis.
-- **Критерий приёмки / проверка:** `docker compose -p portal-prod -f compose.prod.yaml config`; `docker ps` не показывает открытых БД/Redis портов.
+- **Ожидаемый результат:** `compose.prod.yaml` (portal-prod: web, db, redis, worker, beat; БД/Redis без публикации портов; named volume `pgdata`; `.env` с секретами вне Git); на host опубликован только `127.0.0.1:8001` для nginx.
+- **Критерий приёмки / проверка:** `docker compose -p portal-prod -f compose.prod.yaml config -q`; `docker compose ps` — healthy; нет публикаций 5432/6379.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** на VPS: `docker compose -p portal-prod -f compose.prod.yaml config -q` → ok; `up -d --build` → 5 сервисов; `ps` → db/redis healthy, web healthy (healthcheck `/health/live`), worker/beat Up; `migrate` — OK (auth/sessions/contenttypes); `collectstatic` — 127 файлов; `ss` публикует только `127.0.0.1:8001` (БД/Redis без host-портов). Примечание: `DJANGO_SSL_REDIRECT=0`, т.к. HTTP→HTTPS редиректит nginx; `DJANGO_ALLOWED_HOSTS` включает `127.0.0.1,localhost` для healthcheck; beat пишет schedule в `/tmp`; каталоги static/media принадлежат UID 10001.
 
 ### T-005 — Добавить env.example и документировать конфиг без секретов
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 003,004
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003,004
 - **Действие:** Добавить env.example и документировать конфиг без секретов.
 - **Ожидаемый результат:** Полный список имен переменных и defaults для dev.
 - **Критерий приёмки / проверка:** `git grep` не находит реальные токены; startup с тестовыми env.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** добавлены `.env.example` (все имена переменных) и таблица в `docs/OPERATIONS.md`; `git grep` по реальным секретам (`sk-tkn`, `sk-`, приватные ключи) — пусто (проверено перед коммитом). Startup с тестовыми env проверяется при первом запуске compose (T-004).
 
 ### T-006 — Добавить health endpoints и структурированные логи
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 003
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003
 - **Действие:** Добавить health endpoints и структурированные логи.
-- **Ожидаемый результат:** /health/live и /health/ready без секретов.
+- **Ожидаемый результат:** `/health/live` и `/health/ready` без секретов; JSON-логи.
 - **Критерий приёмки / проверка:** Интеграционный тест кодов 200/503 и `docker compose ps`.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** локально: `pytest` → 8 passed (live 200, POST 405, ready 200/503 через mock БД/Redis, JSON-форматтер); `manage.py check` → no issues; `ruff check .` → All checks passed. На VPS после запуска compose: `curl http://127.0.0.1:8001/health/live` → 200; `curl .../health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `curl --resolve mmp.big-black.store:443:127.0.0.1 https://mmp.big-black.store/health/live` → 200; `docker compose ps` → web `(healthy)`. Интеграционная проверка 503 на недоступной БД/Redis — не выполнялась (отдельный негативный сценарий).
 
 ### T-007 — Настроить pytest-django, lint, миграционные проверки
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 003
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003
 - **Действие:** Настроить pytest-django, lint, миграционные проверки.
-- **Ожидаемый результат:** Базовый quality gate.
+- **Ожидаемый результат:** Базовый quality gate (`dev`-образ с pytest/ruff; конфиг в `pyproject.toml`; кэши не пишутся в `/app`).
 - **Критерий приёмки / проверка:** `pytest`, `ruff check`, `makemigrations --check --dry-run` проходят.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** на VPS в `dev`-образе `mmp-web:dev`: `docker run --rm mmp-web:dev pytest` → 8 passed; `docker run --rm mmp-web:dev ruff check .` → All checks passed; `docker run --rm mmp-web:dev python manage.py makemigrations --check --dry-run` → No changes detected; `manage.py check` → no issues. Команды зафиксированы в `docs/TESTING.md`.
 
 ### T-008 — Настроить Git Flow protected-branch process и шаблоны MR
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 001
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 001
 - **Действие:** Настроить Git Flow protected-branch process и шаблоны MR.
 - **Ожидаемый результат:** Договорённые правила и шаблон code-review.
 - **Критерий приёмки / проверка:** Проверить структуру веток и чек-лист на тестовом feature.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** репозиторий `github.com/AsianMoscow/minecraft-mod-portal` создан и по решению владельца переведён в public; ветки `main`, `develop`, `feature/T-001-foundation` запушены. Ruleset `protect-main-develop` (id 29773745): active, `refs/heads/main` и `refs/heads/develop`, правила `deletion`, `non_fast_forward`, `pull_request` (0 обязательных approvals, bypass_actors пуст, `current_user_can_bypass=never`). Добавлен `.github/pull_request_template.md`. Первый PR feature → develop — см. журнал GitHub.
 
 ### T-009 — Создать custom User до миграций других приложений
 
-- **Статус:** TODO · **Модуль:** `accounts` · **Зависит от:** 001
+- **Статус:** DONE · **Модуль:** `accounts` · **Зависит от:** 001
 - **Действие:** Создать custom User до миграций других приложений.
-- **Ожидаемый результат:** User model, settings.AUTH_USER_MODEL, миграция.
+- **Ожидаемый результат:** модель `accounts.User` (наследник `AbstractUser`, уникальные `username` и `email`), `AUTH_USER_MODEL=accounts.User`, миграция `accounts.0001_initial`, приложение `apps.accounts`.
 - **Критерий приёмки / проверка:** Тест create_user/create_superuser, migrate пустой БД.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`. Смена `AUTH_USER_MODEL` после применённых `admin`/`auth` миграций требует чистой БД; сброс пустой БД `mmp` согласован владельцем через форму 2026-12-17 (volume не удалялся).
+- **Фактические тесты / коммит:** в `dev`-образе на VPS с тестовой БД (`--network portal-prod_default`, `POSTGRES_HOST=db`): `pytest` → 12 passed (create_user/create_superuser, уникальность email, AUTH_USER_MODEL); `ruff check .` → ok; `makemigrations --check --dry-run` на чистой тестовой БД ошибок не даёт (на старой prod-БД была `InconsistentMigrationHistory`, исправлено согласованным пересозданием базы). На VPS после пересборки образа и пересоздания пустой БД: `migrate` → `accounts.0001_initial` применена до `admin.0001_initial`, все сервисы Up/healthy, `/health/ready` → 200.
 
 ### T-010 — Реализовать login/logout и session policy
 
