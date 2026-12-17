@@ -1,6 +1,6 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
-**Состояние на 2026-12-17 (этап 0.1 — стабилизация):** базовый этап 0 завершён и развёрнут; идёт устранение замечаний аудита (FIX-*). Новые функции сайта (T-012+) не начинать до закрытия этапа 0.1.
+**Состояние на 2026-12-17 (этап 0.1 — стабилизация завершена):** замечания аудита FIX-001–FIX-045 устранены (FIX-005, FIX-025, FIX-027 исключены владельцем); изменения готовы к PR/merge из `feature/T-020-stabilization` в `develop`. Новые функции сайта (T-012+) начинать после merge и итогового отчёта владельцу.
 
 ## Последнее подтверждённое
 
@@ -16,21 +16,19 @@
 - **Код:** `apps/core` (главная, health, JSON-логи), `apps/accounts` (custom `User`, роль `user`/`admin`, вход/выход, матрица полномочий, `PublicProfile`), `config/` (settings из env, Celery, JSON-логи), `Dockerfile` (prod/dev, UID 10001, `PIP_CONSTRAINT=constraints.txt`), `compose.prod.yaml`, `compose.dev.yaml`, `.env.example`, `.env.dev.example`, `constraints.txt`.
 - **Production:** стек `portal-prod` (web, db, redis, worker, beat) — все healthy; миграции `accounts.0001`–`0002`, `admin`, `auth`, `contenttypes`, `sessions` применены; `collectstatic` выполнен; образ `mmp-web:0.1.0`; публично: `/` → 200, `/login/` → 200, `/health/live`/`ready` → 200, `/django-admin/login/` и статика → 200, HTTP → 301 HTTPS.
 - **Dev:** стек `portal-dev` — все healthy; миграции применены; `127.0.0.1:8002` health → 200. Тесты запускаются через `docker compose -p portal-dev -f compose.dev.yaml run --rm web pytest`.
-- **Проверки (2026-12-17):** в `portal-dev` — `pytest` → **35 passed**, `ruff check .` → All checks passed, `makemigrations --check --dry-run` → No changes detected; `pip-audit -r constraints.txt` → No known vulnerabilities (после обновления pytest 8.4.2 → 9.0.3); GitHub Actions CI — все 3 job зелёные; health 503 при остановленном Redis в dev → 503, после запуска → 200; перезапуск БД dev сохраняет данные; `pg_dump` prod восстановлен в изолированную scratch-БД (20 миграций) и удалён.
+- **Проверки (2026-12-17, финальный прогон):** в `portal-dev` — `pytest` → **35 passed** (~114 с на 1 CPU), `ruff check .` → All checks passed, `makemigrations --check --dry-run` → No changes detected; `pip-audit -r constraints.txt` → No known vulnerabilities (pytest 9.0.3); GitHub Actions CI — `lint-test`, `secret-scan`, `dependency-audit` зелёные; `check --deploy` в production → `System check identified no issues`; health 503 при остановленном Redis в dev → 503, после запуска → 200; перезапуск БД dev сохраняет данные; `pg_dump` prod восстановлен в изолированную scratch-БД (20 миграций) и удалён; `certbot renew --dry-run --cert-name mmp.big-black.store` → success; тест отката: `mmp-web:git-bd824bc` → `mmp-web:0.1.0` через `MMP_IMAGE_TAG` + `up -d --no-build`, health 200; публично: `/` → 200, `/login/` → 200, `/health/ready` → 200, HTTP → 301 HTTPS, сертификат валиден.
 - **Инфраструктура:** контейнеры с лимитами CPU/RAM, ротацией логов json-file, healthchecks (включая worker/beat); образ версионируется через `MMP_IMAGE_TAG`; диск после очистки dangling-образов ~65%; нагрузка на VPS высокая (1 CPU, swap используется) — следить за ресурсами.
 - **Аккаунты:** суперпользователь/админ в production пока не создан.
+- **Наблюдение вне зоны проекта:** `certbot renew --dry-run` для существующего стороннего сайта на том же nginx завершился ошибкой (не `mmp.big-black.store`); конфигурацию чужого сайта не меняли — сообщить владельцу при необходимости.
 
 ## Открытые задачи этапа 0.1
 
-- FIX-002/014/015/016/017/018: синхронизация публичной документации (sanitize, README/PROJECT/ARCHITECTURE, SPEC/CONTRACTS/DATA_MODEL, ADR исключений, CHANGELOG).
-- FIX-009/010/011/012/013: ревизия TASKS, критериев приёмки и зависимостей, декомпозиция крупных задач.
-- FIX-036/041/042/043: оформить отчёты по ресурсам, deploy/rollback, backup/restore, сохранности данных в документации.
-- FIX-045: итоговый аудит стабилизации и отчёт владельцу.
+- Нет; все FIX-* закрыты или исключены владельцем (FIX-005, FIX-025, FIX-027). Осталось смержить PR стабилизации в `develop`.
 
 ## Следующее действие
 
-1. Завершить документационные и процессные FIX (см. выше), затем финальный аудит FIX-045.
-2. После закрытия этапа 0.1 — ветка от `develop`, задача T-012 (Server/Endpoint), затем T-013/T-014, T-044 (AuditEvent), T-015/T-016.
+1. Смержить `feature/T-020-stabilization` в `develop` через PR с зелёным CI, удалить feature-ветку.
+2. Новая feature-ветка от `develop`: T-012 (Server/Endpoint), затем T-013/T-014, T-044 (AuditEvent), T-015/T-016.
 
 ## Блокеры / вопросы к владельцу
 
