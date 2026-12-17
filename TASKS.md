@@ -594,12 +594,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-046 — Создать собственную admin layout и навигацию
 
-- **Статус:** TODO · **Модуль:** `dashboard` · **Зависит от:** 011,015
+- **Статус:** DONE · **Модуль:** `dashboard` · **Зависит от:** 011,015
 - **Действие:** Создать собственную admin layout и навигацию.
 - **Ожидаемый результат:** Доступный sidebar, страницы, permission guard.
 - **Критерий приёмки / проверка:** E2E admin user vs standard user.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** создано приложение `apps.dashboard` (зарегистрировано в `INSTALLED_APPS`): собственный светлый layout `dashboard/base_control.html` с skip-link, доступным sidebar (`<nav aria-label="Разделы администрирования">`, `aria-current="page"`), мобильной одноколоночной сеткой, шапкой администратора и выходом; `/control/` (обзор) и разделы `/control/servers/`, `/control/moderation/`, `/control/crawler/`, `/control/audit/`, `/control/backup/`, `/control/users/` — честные заглушки «Раздел ещё не подключён.»; все маршруты защищены `permission_required("catalog.manage")` и `require_GET` (POST → 405). Тесты `apps/dashboard/tests/test_control_layout.py` — 5 passed; `bash scripts/check-local.sh apps/dashboard` — 5 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-046.
 
 ### T-047 — Создать dashboard KPI из агрегатов/ошибок
 

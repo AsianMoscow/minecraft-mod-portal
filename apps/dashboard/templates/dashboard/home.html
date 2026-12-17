@@ -1,0 +1,15 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Обзор администрирования — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Администрирование портала</h1>
+  <p class="muted">Сводные показатели и быстрые действия появятся в следующих шагах панели. Выберите раздел в навигации.</p>
+  <ul class="control-section-list">
+    {% for item in nav_items %}
+    {% if item.key != "home" %}
+    <li><a href="{{ item.url }}">{{ item.label }}</a></li>
+    {% endif %}
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

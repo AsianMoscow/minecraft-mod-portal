@@ -71,6 +71,9 @@
 - `apps.moderation.service.revert_decision(admin_actor, decision_id, reason) -> RevertResult{original_decision_id, proposal_id, decision_id, restored_fields, resulting_server_version}` (T-036): только активный admin (`moderation.decide`), только принятое/частично принятое решение, сервер должен быть на `resulting_server_version` (иначе `Conflict`), заблокированные поля дают `FieldLocked`; создаёт новое `ChangeProposal` с обратными `FieldDiff` и новое `ModerationDecision`, восстанавливает прежние значения полей через `apply_approved_patch` с optimistic lock, пишет `server.updated.v1` и `moderation.decision.reverted.v1`; исходные предложение/решение и история не удаляются.
 - Предложения группируются, имеют typed diffs, источник, статусы `pending|accepted|partially_accepted|rejected|conflicted`.
 
+### `dashboard.ControlLayout.v1`
+- `/control/` и разделы `/control/<section>/` — только активный admin (`catalog.manage`), иначе 403; GET-страницы (POST → 405). Layout `dashboard/base_control.html` содержит skip-link, доступный sidebar с `aria-current="page"` и адаптивную вёрстку; незаполненные разделы показывают «Раздел ещё не подключён.» без выдуманных данных. Реализовано в T-046.
+
 ### `accounts.Identity.v1`
 - `get_public_profile(user_id) -> PublicProfile | None`: только `id`, `username`, `date_joined`; отсутствующий или неактивный пользователь → `None`.
 - `require_permission(actor, permission) -> bool/PermissionDenied`.

@@ -1,7 +1,7 @@
 # Модуль `dashboard` — Полностью собственная административная панель
 
-**Статус:** техническое задание v0.1 (проект), программная реализация отсутствует.  
-**Дата:** 2026-12-17.  
+**Статус:** техническое задание v0.1 (проект); DASHBOARD-01 (собственный layout/nav) реализован в T-046, остальные пункты в TODO.
+**Дата:** 2026-12-17.
 **Приоритет:** AGENTS.md → ARCHITECTURE.md → CONTRACTS.md → это ТЗ.
 
 ## 1. Назначение и бизнес-цель
@@ -70,41 +70,41 @@ E2E admin-only/CSRF, keyboard/mobile layout, быстрые paginated views, м�
 
 ## 13. Пошаговый план реализации (обязательная декомпозиция)
 
-Каждый пункт ниже — **не больше одного малого проверяемого Git-коммита**. При увеличении объёма — **дробить дальше** в TASKS.md. Статус всех пунктов: `TODO`; проверка ещё не проводилась.
+Каждый пункт ниже — **не больше одного малого проверяемого Git-коммита**. При увеличении объёма — **дробить дальше** в TASKS.md. DASHBOARD-01 выполнен (T-046); остальные пункты — `TODO`.
 
-**DASHBOARD-01 — Сделать собственный admin layout/nav.**  
-Ожидаемый результат: /control/ layout + role middleware/decorators.  
-Критерий/проверка: HTTP admin 200/user 403, mobile nav.  
+**DASHBOARD-01 — Сделать собственный admin layout/nav.**
+Ожидаемый результат: /control/ layout + role middleware/decorators.
+Критерий/проверка: HTTP admin 200/user 403, mobile nav.
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-046): `/control/`, `apps.dashboard`, sidebar, permission guard, тесты admin 200/user 403.**
+
+**DASHBOARD-02 — Добавить dashboard read-only KPI.**
+Ожидаемый результат: Cards online/stale/queue/pending.
+Критерий/проверка: View query count + unknown tests.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
-**DASHBOARD-02 — Добавить dashboard read-only KPI.**  
-Ожидаемый результат: Cards online/stale/queue/pending.  
-Критерий/проверка: View query count + unknown tests.  
+**DASHBOARD-03 — Интегрировать Git Diff UI.**
+Ожидаемый результат: Queue/decision pages.
+Критерий/проверка: E2E от pending до decision.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
-**DASHBOARD-03 — Интегрировать Git Diff UI.**  
-Ожидаемый результат: Queue/decision pages.  
-Критерий/проверка: E2E от pending до decision.  
+**DASHBOARD-04 — Интегрировать каталог/модерацию контента.**
+Ожидаемый результат: Admin server edit/reviews/users.
+Критерий/проверка: Permissions and CSRF tests.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
-**DASHBOARD-04 — Интегрировать каталог/модерацию контента.**  
-Ожидаемый результат: Admin server edit/reviews/users.  
-Критерий/проверка: Permissions and CSRF tests.  
+**DASHBOARD-05 — Реализовать mass-action dry-run/confirm.**
+Ожидаемый результат: Batch executor/report with audit.
+Критерий/проверка: Integration tests partial success/fail + rate limit.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
-**DASHBOARD-05 — Реализовать mass-action dry-run/confirm.**  
-Ожидаемый результат: Batch executor/report with audit.  
-Критерий/проверка: Integration tests partial success/fail + rate limit.  
+**DASHBOARD-06 — Подключить audit log и backup UI.**
+Ожидаемый результат: History/export tabs.
+Критерий/проверка: E2E access and download, responsive.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
-**DASHBOARD-06 — Подключить audit log и backup UI.**  
-Ожидаемый результат: History/export tabs.  
-Критерий/проверка: E2E access and download, responsive.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
-
-**DASHBOARD-07 — Проверить модульность и интерфейсные регрессии.**  
-Ожидаемый результат: No-cross-write audit, contract tests.  
-Критерий/проверка: Smoke admin sections and dependency graph.  
+**DASHBOARD-07 — Проверить модульность и интерфейсные регрессии.**
+Ожидаемый результат: No-cross-write audit, contract tests.
+Критерий/проверка: Smoke admin sections and dependency graph.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
 
