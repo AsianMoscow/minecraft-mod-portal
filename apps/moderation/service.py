@@ -21,6 +21,8 @@ from apps.catalog.editor import (
     apply_approved_patch,
 )
 from apps.catalog.models import Server
+from apps.catalog.reader import get_server_mods_snapshot
+from apps.crawler.reader import run_ids_for_source_url
 from apps.moderation.models import (
     ChangeProposal,
     FieldDiff,
@@ -542,10 +544,10 @@ def _fact_value(fact: Any, name: str, default: Any = None) -> Any:
 def _server_current_value(server: Server, field_key: str) -> Any:
     if field_key in PATCHABLE_SERVER_FIELDS:
         return getattr(server, field_key)
-    if field_key == "mods.list":
+    if field_key in ("mods.list", "mods"):
         return [
-            {"name": item.mod.name, "version": item.mod_version}
-            for item in server.server_mods.select_related("mod").order_by("pk")
+            {"name": item.canonical_name, "version": item.mod_version}
+            for item in get_server_mods_snapshot(server.pk)
         ]
     if field_key.startswith("wipe."):
         return None
@@ -634,6 +636,6 @@ def list_pending(server_id: int | None = None, filters: dict[str, Any] | None = 
             ).distinct()
         if filters.get("source_url"):
             queryset = queryset.filter(
-                server__crawled_facts__source_url=filters["source_url"]
-            ).distinct()
+                source_run_id__in=run_ids_for_source_url(filters["source_url"])
+            )
     return queryset.order_by("-created_at", "-pk")

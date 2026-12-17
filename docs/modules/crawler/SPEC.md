@@ -32,6 +32,8 @@
 
 `CrawlScheduler.v1.schedule_due(now)`, `request_manual_crawl(actor_admin,source_id)`, `get_run`; `DiscoveredFact.v1` направляется `moderation.propose_change`. `crawler` не вызывает catalog.ServerEditor.
 
+`reader.run_ids_for_source_url` отбирает обходы по фактическому URL сохранённых фактов для фильтра модерации.
+
 **Совместимость:** v1, типизированные DTO, явные ошибки и nullable semantics по `docs/CONTRACTS.md`. Совместимые поля добавляются с тестами; breaking changes — отдельно согласовать с ADR, миграциями и fallback.
 
 ## 7. Зависимости и границы владения

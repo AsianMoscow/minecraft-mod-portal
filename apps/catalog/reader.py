@@ -473,6 +473,22 @@ def _wipe_info(wipe: WipeEvent) -> WipeInfo:
     )
 
 
+def get_server_mods_snapshot(server_id: int) -> tuple[ModInfo, ...]:
+    """Внутренний снимок для сравнения; публичная выдача отдельно проверяет видимость."""
+    return tuple(
+        ModInfo(
+            id=server_mod.pk,
+            canonical_name=server_mod.mod.canonical_name,
+            mod_version=server_mod.mod_version,
+            modpack_id=server_mod.modpack_id,
+            modpack_name=server_mod.modpack.name if server_mod.modpack is not None else None,
+        )
+        for server_mod in ServerMod.objects.filter(server_id=server_id)
+        .select_related("mod", "modpack")
+        .order_by("mod__canonical_name", "pk")
+    )
+
+
 def get_server_detail(
     slug: str,
     *,
@@ -503,18 +519,7 @@ def get_server_detail(
         )
         for modpack in Modpack.objects.filter(server_id=server.pk).order_by("name", "pk")
     )
-    mods = tuple(
-        ModInfo(
-            id=server_mod.pk,
-            canonical_name=server_mod.mod.canonical_name,
-            mod_version=server_mod.mod_version,
-            modpack_id=server_mod.modpack_id,
-            modpack_name=server_mod.modpack.name if server_mod.modpack is not None else None,
-        )
-        for server_mod in ServerMod.objects.filter(server_id=server.pk)
-        .select_related("mod", "modpack")
-        .order_by("mod__canonical_name", "pk")
-    )
+    mods = get_server_mods_snapshot(server.pk)
     media_items: list[MediaInfo] = []
     for asset in MediaAsset.objects.filter(server_id=server.pk).order_by("sort_order", "pk"):
         url = _safe_external_url(asset.file_or_external_url)

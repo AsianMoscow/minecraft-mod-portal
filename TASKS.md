@@ -62,6 +62,8 @@
 
 ### Первые независимые карточки
 
+- **AUD-05.2** · STRONG P0 · DONE · moderation после LOCAL-06, T-034. Сравнение полного списка модов через внутренний reader каталога, связь с обходом, фильтр URL по нему. Проверены replace/add/remove, отсутствие изменений и изоляция двух источников одного сервера: `bash scripts/check-local.sh apps/moderation apps/crawler apps/catalog/tests/test_server_detail_views.py --tb=short` — 197 passed, затем Ruff E501 в тесте; после переноса строки `bash scripts/check-local.sh apps/moderation/tests/test_propose.py --tb=short` — 3 passed, Ruff/check/миграции OK. Без записи в каталог и изменения публичной видимости; группировка одиночных фактов — AUD-05.3. Риск ложных изменений, откат — revert шага.
+
 Проверка AUD-09.6a на Pi: `test_audit_users_edit.py` — 6 passed, Ruff OK; `apps/dashboard` — 25 passed, 1 failed только на старом тексте заглушки (`test_control_layout.py:78`). Повтор с AUD-09.6: 226 passed (200,93 с) в dashboard, backup, moderation, crawler; 19 маршрутов, check, миграции, Ruff, diff и scan OK. Защита — `ab697ef`.
 
 - **AUD-09.6** · MODEL STRONG · PRIORITY P0 · DONE · dashboard · после восстановления защиты AUD-09.6a. Проверить GET для гостя, пользователя и администратора, запрет неподдерживаемых методов и POST без CSRF; вместо заглушки проверить форму источников и активную навигацию. `bash scripts/check-local.sh apps/dashboard apps/backup apps/moderation apps/crawler --tb=short`; не менять контракты и роли. При сбое оставить открытым, откат только тестового коммита.
@@ -90,7 +92,7 @@
 | AUD-02 | Полная изоляция тестов: `CELERY_BROKER_URL`/`CELERY_RESULT_BACKEND`/eager, temp media/backups, тесты изоляции, базовый полный прогон. | DONE (полный базовый `bash scripts/check-local.sh` — 836 passed in 610.32s; часть AUD-изменений внесена после старта прогона, финальный полный прогон — в AUD-13) |
 | AUD-03 | Мониторинг: DNS/IP/SRV, атомарный sampler и backoff. Ранее 73 passed. | IN_PROGRESS (CGNAT, межпроцессная блокировка и backoff не закрыты) |
 | AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | IN_PROGRESS (штатный SafeFetcher-runner, DiscoveredFact, time_limit и тесты готовы: test_runs 25 passed; Scrapy-адаптер ещё не добавлен) |
-| AUD-05 | Модерация: propose_change/list_pending, crawler→moderation, дедупликация и provenance. | IN_PROGRESS (27 passed ранее; несовместимые типы mods.list и неверный атрибут Mod.name) |
+| AUD-05 | Модерация: propose_change/list_pending, crawler→moderation, дедупликация и provenance. | IN_PROGRESS (сравнение полного списка исправлено; остались группировка отдельных фактов, пагинация, дедупликация и UI) |
 | AUD-06 | Применение/откат: mods, modpack, wipes, gameplay, links; частичное принятие, блокировки, массовые dry-run/execute. | TODO |
 | AUD-07 | Backup: pg_dump/psql в образе, общие private/media volumes web+worker, согласованный manifest, конкурентный экспорт, зависшие задания, очистка. | IN_PROGRESS (Dockerfile+Compose volumes; снимок media/дама для согласованного manifest, атомарное создание/уникальность активного задания, обработка ошибки enqueue; `apps/backup` 32 passed; зависшие задания/очистка требуют доработки) |
 | AUD-08 | Восстановление: отдельный Compose, сквозной экспорт worker→web, restore БД+media, повторный экспорт, инструкция. | TODO |
