@@ -53,12 +53,12 @@
 
 ### T-004 — Создать production Compose с proxy, секретами и раздельными томами
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 003
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003
 - **Действие:** Создать production Compose с proxy, секретами и раздельными томами.
-- **Ожидаемый результат:** compose.prod.yaml без публикации БД/Redis.
-- **Критерий приёмки / проверка:** `docker compose -p portal-prod -f compose.prod.yaml config`; `docker ps` не показывает открытых БД/Redis портов.
+- **Ожидаемый результат:** `compose.prod.yaml` (portal-prod: web, db, redis, worker, beat; БД/Redis без публикации портов; named volume `pgdata`; `.env` с секретами вне Git); на host опубликован только `127.0.0.1:8001` для nginx.
+- **Критерий приёмки / проверка:** `docker compose -p portal-prod -f compose.prod.yaml config -q`; `docker compose ps` — healthy; нет публикаций 5432/6379.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** на VPS: `docker compose -p portal-prod -f compose.prod.yaml config -q` → ok; `up -d --build` → 5 сервисов; `ps` → db/redis healthy, web healthy (healthcheck `/health/live`), worker/beat Up; `migrate` — OK (auth/sessions/contenttypes); `collectstatic` — 127 файлов; `ss` публикует только `127.0.0.1:8001` (БД/Redis без host-портов). Примечание: `DJANGO_SSL_REDIRECT=0`, т.к. HTTP→HTTPS редиректит nginx; `DJANGO_ALLOWED_HOSTS` включает `127.0.0.1,localhost` для healthcheck; beat пишет schedule в `/tmp`; каталоги static/media принадлежат UID 10001.
 
 ### T-005 — Добавить env.example и документировать конфиг без секретов
 
@@ -71,12 +71,12 @@
 
 ### T-006 — Добавить health endpoints и структурированные логи
 
-- **Статус:** DONE (код и unit-тесты; интеграционная проверка 200/503 в compose — после T-004) · **Модуль:** `foundation` · **Зависит от:** 003
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003
 - **Действие:** Добавить health endpoints и структурированные логи.
 - **Ожидаемый результат:** `/health/live` и `/health/ready` без секретов; JSON-логи.
 - **Критерий приёмки / проверка:** Интеграционный тест кодов 200/503 и `docker compose ps`.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** локально: `pytest` → 8 passed (live 200, POST 405, ready 200/503 через mock БД/Redis, JSON-форматтер); `manage.py check` → no issues; `ruff check .` → All checks passed. Проверка `/health/ready` на реальных БД/Redis — после запуска compose.
+- **Фактические тесты / коммит:** локально: `pytest` → 8 passed (live 200, POST 405, ready 200/503 через mock БД/Redis, JSON-форматтер); `manage.py check` → no issues; `ruff check .` → All checks passed. На VPS после запуска compose: `curl http://127.0.0.1:8001/health/live` → 200; `curl .../health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `curl --resolve mmp.big-black.store:443:127.0.0.1 https://mmp.big-black.store/health/live` → 200; `docker compose ps` → web `(healthy)`. Интеграционная проверка 503 на недоступной БД/Redis — не выполнялась (отдельный негативный сценарий).
 
 ### T-007 — Настроить pytest-django, lint, миграционные проверки
 

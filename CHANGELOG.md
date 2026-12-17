@@ -16,6 +16,7 @@
 - T-002: добавлен многостадийный `Dockerfile` (`prod`/`dev`) с непривилегированным пользователем `app` (UID 10001).
 - T-005: добавлен `.env.example` и таблица переменных окружения в `docs/OPERATIONS.md` (без секретов).
 - T-006: добавлены `/health/live` и `/health/ready` (проверка PostgreSQL и Redis, 503 при сбое) и JSON-формат логов.
+- T-004: добавлен `compose.prod.yaml` (web, db, redis, worker, beat; БД/Redis без внешних портов, healthchecks, volume `pgdata`) и `config/celery.py`. Стек запущен на VPS под проектом `portal-prod`: миграции применены, статика собрана, `https://mmp.big-black.store/health/live` и `/health/ready` отвечают 200, `/django-admin/login/` доступен. Пользовательских страниц пока нет.
 - Инфраструктура VPS: установлен `docker-compose-v2`, swap увеличена до 2G, для `mmp.big-black.store` настроен nginx с HTTPS Let's Encrypt (HTTP→HTTPS, proxy на `127.0.0.1:8001`), по решению владельца отключён `x-ui`/VLESS на 443; SSH-доступ идёт через постоянный туннель роутера `openwrt-one`.
 
 ### Product
