@@ -495,12 +495,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-035 — Реализовать принять/отклонить/частично принять
 
-- **Статус:** TODO · **Модуль:** `moderation` · **Зависит от:** 034,015
+- **Статус:** DONE · **Модуль:** `moderation` · **Зависит от:** 034,015
 - **Действие:** Реализовать принять/отклонить/частично принять.
 - **Ожидаемый результат:** ModerationService.v1, patch только одобренных полей.
 - **Критерий приёмки / проверка:** Integration tests partial, rejection, permission.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** `apps/moderation/service.py` — `ModerationService`/`ProposalService.v1` и `decide_proposal`: admin (`moderation.decide`), `NotFound`, проверка путей и статуса, `Conflict` при устаревшей версии, `ModerationDecision` append-only, частичное принятие применяет только одобренные поля; `apps/catalog/editor.py` — `ApprovedPatchContext` и `apply_approved_patch` с optimistic lock и аудитом `server.updated.v1` (proposal_id/decision_id). Тесты `apps/moderation/tests/test_decide.py` — 11 tests (accept, partial, reject, permission, admin id, unknown/duplicate/unsupported paths, conflict, terminal, context); `bash scripts/check-local.sh apps/moderation` — 29 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-035.
 
 ### T-036 — Обработать optimistic conflict, ручные блокировки, rollback proposal
 

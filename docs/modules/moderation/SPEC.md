@@ -90,7 +90,7 @@ Typed diff scalar/sets/modversions, same fingerprint dedup, idempotency, admin p
 **MODERATION-04 — Реализовать accept/reject/partial accept.**  
 Ожидаемый результат: Admin-only service + optimistic lock.  
 Критерий/проверка: Integration patch only accepted paths.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-035).**
 
 **MODERATION-05 — Добавить conflicts и поле ручной блокировки.**  
 Ожидаемый результат: Сохраняются manual edits.  

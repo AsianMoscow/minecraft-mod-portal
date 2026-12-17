@@ -34,6 +34,16 @@ class UpdatedServer:
     version: int
 
 
+@dataclass(frozen=True, slots=True)
+class ApprovedPatchContext:
+    """Внутренний контекст одобренного модерацией изменения полей сервера."""
+
+    proposal_id: int
+    reviewer_id: int
+    accepted_paths: frozenset[str]
+    decision_id: int | None = None
+
+
 class Conflict(Exception):
     """Версия сервера уже изменена другим запросом."""
 
@@ -302,6 +312,93 @@ def archive_server(
     return UpdatedServer(server=_summary_for(server), version=server.version)
 
 
+def apply_approved_patch(
+    context: ApprovedPatchContext,
+    server_id: int,
+    expected_version: int,
+    patch: Mapping[str, Any],
+    proposal_id: int,
+) -> UpdatedServer:
+    """Применить только одобренные модерацией поля с optimistic lock."""
+    if not isinstance(context, ApprovedPatchContext):
+        raise PermissionDenied("Нет подтверждённого контекста модерации.")
+    context_proposal_id = _require_positive_int(context.proposal_id, "proposal_id")
+    context_reviewer_id = _require_positive_int(context.reviewer_id, "reviewer_id")
+    target_proposal_id = _require_positive_int(proposal_id, "proposal_id")
+    if context_proposal_id != target_proposal_id:
+        raise PermissionDenied("Контекст модерации относится к другому предложению.")
+    server_pk = _require_positive_int(server_id, "server_id")
+    expected = _require_positive_int(expected_version, "expected_version")
+    if not isinstance(patch, Mapping) or not patch:
+        raise ValidationError({"patch": "Нужно изменить хотя бы одно поле."})
+    data = _clean_payload(patch)
+    if not data:
+        raise ValidationError({"patch": "Нужно изменить хотя бы одно поле."})
+    allowed_paths = frozenset(
+        path for path in context.accepted_paths if isinstance(path, str)
+    )
+    if not set(data).issubset(allowed_paths):
+        raise PermissionDenied("Патч содержит поля, не одобренные модерацией.")
+    audit_request_id = (
+        f"catalog.apply_approved_patch:{target_proposal_id}:"
+        f"{context.decision_id or uuid4().hex}"
+    )
+
+    with transaction.atomic():
+        server = Server.objects.filter(pk=server_pk).first()
+        if server is None:
+            raise NotFound("Сервер не найден.")
+        if server.version != expected:
+            raise Conflict(expected_version=expected, current_version=server.version)
+
+        for field, value in data.items():
+            setattr(server, field, value)
+        server.full_clean()
+        try:
+            updated_rows = Server.objects.filter(
+                pk=server.pk,
+                version=expected,
+            ).update(
+                **data,
+                version=F("version") + 1,
+                updated_at=timezone.now(),
+            )
+        except IntegrityError as exc:
+            raise ValidationError({"slug": "Сервер с таким slug уже существует."}) from exc
+        if updated_rows != 1:
+            current_version = (
+                Server.objects.filter(pk=server.pk)
+                .values_list("version", flat=True)
+                .first()
+            )
+            if current_version is None:
+                raise NotFound("Сервер не найден.")
+            raise Conflict(expected_version=expected, current_version=current_version)
+
+        server.version = expected + 1
+        AuditRecorder.record_event(
+            context_reviewer_id,
+            "server.updated.v1",
+            "server",
+            str(server.pk),
+            audit_request_id,
+            None,
+            None,
+            {
+                "changed_fields": sorted(data),
+                "slug": server.slug,
+                "name": server.name,
+                "edition": server.edition,
+                "visibility": server.visibility,
+                "version": server.version,
+                "proposal_id": target_proposal_id,
+                "decision_id": context.decision_id,
+            },
+        )
+
+    return UpdatedServer(server=_summary_for(server), version=server.version)
+
+
 class ServerEditor:
     """Публичный сервис ``catalog.ServerEditor.v1``."""
 
@@ -309,3 +406,4 @@ class ServerEditor:
     create_server = staticmethod(create_server)
     update_server = staticmethod(update_server)
     archive_server = staticmethod(archive_server)
+    apply_approved_patch = staticmethod(apply_approved_patch)
