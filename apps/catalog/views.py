@@ -16,6 +16,11 @@ from apps.catalog.reader import (
     ServerFilters,
     ServerReader,
 )
+from apps.community.services import NotFound as CommunityNotFound
+from apps.community.services import (
+    get_review_for_user,
+    list_approved_reviews,
+)
 
 _FILTER_FIELDS = (
     ("edition", "Издание"),
@@ -112,10 +117,62 @@ def server_list(request: HttpRequest) -> HttpResponse:
     return response
 
 
-@require_GET
-def server_detail(request: HttpRequest, slug: str) -> HttpResponse:
+def _parse_reviews_page(raw: object) -> tuple[int, str | None]:
+    value = raw.strip() if isinstance(raw, str) else ""
+    if not value:
+        return 1, None
+    if not (value.isascii() and value.isdigit()):
+        return 1, "Страница отзывов: укажите целое положительное число."
+    page = int(value)
+    if page < 1:
+        return 1, "Страница отзывов: номер должен быть положительным."
+    return page, None
+
+
+def build_server_detail_context(
+    request: HttpRequest,
+    slug: str,
+    *,
+    reviews_page_raw: object = None,
+    review_error: str = "",
+    report_error: str = "",
+    review_form: dict[str, object] | None = None,
+) -> dict[str, object]:
     try:
         server = ServerReader.get_server_detail(slug, monitoring_reader=get_monitoring_info)
     except NotFound as exc:
         raise Http404("Сервер не найден.") from exc
-    return render(request, "catalog/server_detail.html", {"server": server})
+
+    if reviews_page_raw is None:
+        reviews_page_raw = request.GET.get("reviews_page", "")
+    reviews_page_number, reviews_page_error = _parse_reviews_page(reviews_page_raw)
+    try:
+        reviews_page = list_approved_reviews(server.id, reviews_page_number)
+    except CommunityNotFound as exc:
+        raise Http404("Сервер не найден.") from exc
+
+    own_review = None
+    if getattr(request.user, "is_authenticated", False):
+        own_review = get_review_for_user(request.user, server.id)
+
+    if review_form is None:
+        review_form = {
+            "rating": own_review.rating if own_review is not None else "",
+            "body": own_review.body if own_review is not None else "",
+        }
+
+    return {
+        "server": server,
+        "reviews_page": reviews_page,
+        "reviews_page_error": reviews_page_error,
+        "own_review": own_review,
+        "review_form": review_form,
+        "review_error": review_error,
+        "report_error": report_error,
+    }
+
+
+@require_GET
+def server_detail(request: HttpRequest, slug: str) -> HttpResponse:
+    context = build_server_detail_context(request, slug)
+    return render(request, "catalog/server_detail.html", context)

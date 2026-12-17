@@ -95,6 +95,19 @@
     .server-media-item { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); overflow-wrap: anywhere; }
     .server-media-item img { max-width: 100%; height: auto; border-radius: var(--radius-control); border: 1px solid var(--border); }
     .server-media-item figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); font: inherit; background: #fff; color: var(--text); resize: vertical; }
+    .review-summary { margin: 0 0 12px; }
+    .review-list { display: grid; gap: 12px; margin: 0 0 18px; }
+    .review-item { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); overflow-wrap: anywhere; }
+    .review-meta h4 { margin: 0 0 4px; font-size: 1rem; }
+    .review-meta p { margin: 0; font-size: .9rem; }
+    .review-body { margin: 0; white-space: pre-line; }
+    .review-form { margin: 0 0 18px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+    .review-report { margin-top: 4px; }
+    .review-report summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+    .review-report form { margin-top: 10px; }
+    .moderation-history { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+    .moderation-history p { margin: 0 0 6px; }
     @media (max-width: 760px) {
       .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -131,6 +144,13 @@
     </div>
   </header>
   <main class="container">
+    {% if messages %}
+      <ul class="messages" role="status">
+        {% for message in messages %}
+          <li class="card">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
   {% block scripts %}{% endblock %}

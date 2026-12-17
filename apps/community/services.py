@@ -281,6 +281,24 @@ def update_review(
     return _to_review_info(review)
 
 
+def get_review_for_user(actor: object, server_id: object) -> ReviewInfo | None:
+    """Вернуть собственный отзыв пользователя о сервере (любой статус).
+
+    Для гостя или неактивного пользователя возвращает ``None``; сервер должен
+    быть опубликованным.
+    """
+    server_id = _require_published_server(server_id)
+    if not (
+        actor is not None
+        and getattr(actor, "is_authenticated", False)
+        and getattr(actor, "is_active", False)
+        and getattr(actor, "pk", None)
+    ):
+        return None
+    review = Review.objects.filter(server_id=server_id, user_id=actor.pk).first()
+    return _to_review_info(review) if review is not None else None
+
+
 def rating_summary(server_id: object) -> RatingSummary:
     """Агрегат только по опубликованным (``approved``) отзывам сервера."""
     server_id = _require_published_server(server_id)
@@ -412,5 +430,6 @@ class ReviewsService:
     add_review = staticmethod(add_review)
     update_review = staticmethod(update_review)
     list_approved_reviews = staticmethod(list_approved_reviews)
+    get_review_for_user = staticmethod(get_review_for_user)
     rating_summary = staticmethod(rating_summary)
     report_content = staticmethod(report_content)

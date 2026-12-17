@@ -620,7 +620,7 @@ def test_server_detail_hides_unsafe_media_and_links(client):
 
 
 @pytest.mark.django_db
-def test_server_detail_community_block_is_honest_placeholder(client):
+def test_server_detail_community_empty_state(client):
     make_server("community")
 
     response = client.get("/servers/community/")
@@ -629,16 +629,13 @@ def test_server_detail_community_block_is_honest_placeholder(client):
     assert response.status_code == 200
     assert 'id="soobshchestvo"' in body
     assert "Сообщество" in body
-    assert "Раздел ещё не подключён: данные сообщества отсутствуют." in body
-    for heading in ("Оценки и отзывы", "Комментарии", "Жалобы", "История модерации"):
-        assert heading in body
-    assert "Отзывов пока нет" in body
-    assert "Комментариев пока нет" in body
-    assert "Жалоб пока нет" in body
-    assert "История модерации отсутствует" in body
-    assert "★" not in body
+    assert "Отзывов пока нет." in body
+    assert "Опубликованных отзывов пока нет." in body
+    assert "Войдите" in body
+    assert "Комментарии" in body
+    assert "История модерации" in body
     assert "0 / 5" not in body
-    assert "рейтинг" not in body.lower()
+    assert "★" not in body
 
 
 @pytest.mark.django_db

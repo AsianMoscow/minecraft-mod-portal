@@ -12,6 +12,7 @@ urlpatterns = [
     path("control/", include("apps.dashboard.urls")),
     path("manage/crawler/", include("apps.crawler.urls")),
     path("servers/<slug:slug>/", catalog_views.server_detail, name="server-detail"),
+    path("servers/<slug:slug>/", include("apps.community.urls")),
     path(
         "login/",
         auth_views.LoginView.as_view(redirect_authenticated_user=True),
