@@ -11,7 +11,7 @@
 | LOCAL-03 | LOCAL-01 | infra: локальный Compose и отдельный dev env, доступ к локальному engine | `docker compose --env-file .env.dev -f compose.dev.yaml config -q` OK, `.env.dev` 600; `docker -H unix:///var/run/docker.sock info` — нет локального daemon | BLOCKED |
 | LOCAL-04 | LOCAL-03 | dev: миграции, web только loopback, db/redis/worker/beat здоровы | После доступа к engine: `docker compose --env-file .env.dev -f compose.dev.yaml ps`, `curl -f http://127.0.0.1:8002/health/live`, Celery inspect ping | BLOCKED |
 | LOCAL-05 | LOCAL-01 | browser: локальные библиотеки без root, Chromium открывает синтетическую страницу; не закрывает T-054 | Playwright headless 160.0.8195.19: Tab, Enter, viewport 360px offline OK; см. docs/ACCESSIBILITY_SEO_REPORT.md | DONE |
-| LOCAL-06 | LOCAL-02 | test: базовый регресс обеих очередей на Pi, ошибки передать в AUD без ослабления тестов | `bash scripts/check-local.sh --tb=short` — 848 passed, 2 failed за 617,75 с; check и миграции OK. AUD-09.6a и AUD-09.6 прошли; повторить целиком, DONE только при успехе | IN_PROGRESS |
+| LOCAL-06 | LOCAL-02 | test: базовый регресс обеих очередей на Pi, ошибки передать в AUD без ослабления тестов | `bash scripts/check-local.sh --tb=short` — сначала 848 passed, 2 failed; после AUD-09.6a и AUD-09.6 на `db7d3d3` — 851 passed за 619,34 с; check, миграции, Ruff OK, временный кластер удалён | DONE |
 
 ## Очереди разработки — организация текущего backlog `feature/catalog-foundation`
 
