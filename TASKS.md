@@ -14,6 +14,13 @@
 
 **Первая задача: T-001.** До выполнения — согласовать с владельцем общий план этапа 0, проверить параметры VPS (без догадок о доступе и домене). Следом T-002 и T-003. Custom User (T-009) реализовать до всех остальных прикладных миграций.
 
+## Инфраструктура VPS (фактические шаги 2026-12-17)
+
+- **I-001 (DONE) — Постоянный SSH-доступ:** прямой SSH до VPS нестабилен (обрыв на KEXINIT); согласован обход через роутер `openwrt-one`. На роутере создан ключ `/root/.ssh/id_mmp_tunnel`, его публичная часть добавлена в `authorized_keys` VPS (keys=4, router=1); установлен `openssh-client`; создан procd-сервис `/etc/init.d/mmp-tunnel` + `/usr/bin/mmp-tunnel.sh` (автопереподключение, `BindInterface=poland`, `-L 192.168.1.1:2222:127.0.0.1:22`). Проверка: `ssh mmp-vps 'hostname'` через туннель → `poland2`. Риск: зависит от VPN-интерфейса `poland` на роутере; откат — удалить сервис и ключ.
+- **I-002 (DONE) — Docker Compose и swap:** установлен пакет `docker-compose-v2` (`Docker Compose version 2.40.3`), swap увеличена с 512M до 2G (`fallocate`, `mkswap`, `swapon`; `/etc/fstab` уже содержит `/swapfile`). Проверка: `docker compose version`, `swapon --show` → `/swapfile 2G`.
+- **I-003 (DONE) — Nginx и HTTPS `mmp.big-black.store`:** создан `/etc/nginx/sites-available/mmp.big-black.store` (+ симлинк в `sites-enabled`), сертификат Let's Encrypt ECDSA до 2027-03-17; HTTP 80 → 301 на HTTPS 443; `proxy_pass http://127.0.0.1:8001`; `/static/` → `/opt/mmp/staticfiles/`, `/media/` → `/opt/mmp/media/`. Проверка: `nginx -t` ok, `curl --resolve ... http` → 301, `https` → 502 (приложение ещё не запущено), сертификат CN=mmp.big-black.store.
+- **I-004 (DONE) — Отключение VLESS/x-ui на 443:** по прямому решению владельца («снеси vless», подтверждено через форму) `systemctl disable --now x-ui`; 443 освобождён, xray не запущен. Файлы `/usr/local/x-ui` и `/etc/x-ui` сохранены для отката. Риск: VPN-клиенты blackcamel.ru:443 больше не работают.
+
 ## Шаги
 
 ### T-001 — Создать минимальный Django-проект с pyproject и модульной структурой apps/
@@ -28,12 +35,12 @@
 
 ### T-002 — Добавить Dockerfile для Django/worker с непривилегированным runtime
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 001
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 001
 - **Действие:** Добавить Dockerfile для Django/worker с непривилегированным runtime.
-- **Ожидаемый результат:** Собираемый образ Django.
+- **Ожидаемый результат:** Собираемый образ Django (`prod`/`dev` targets), пользователь `app` UID 10001.
 - **Критерий приёмки / проверка:** `docker build` успешен, процесс не root.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** на VPS (`/opt/mmp/app`): `docker build --target prod -t mmp-web:0.1.0 .` → Successfully built/tagged; `docker run --rm mmp-web:0.1.0 id` → `uid=10001(app) gid=10001(app)`; `docker run --rm mmp-web:0.1.0 python manage.py check` → no issues. Коммит: `feat(foundation): add multi-stage Dockerfile [T-002]`.
 
 ### T-003 — Создать Compose development с web/db/redis/worker/beat
 
