@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from apps.monitoring.sampler import check_endpoint
+from apps.monitoring.scheduler import dispatch_due_endpoints
 from celery import shared_task
 
 
@@ -24,3 +25,10 @@ def check_endpoint_task(endpoint_id: int, now_iso: str | None = None):
         "latency_ms": snapshot.latency_ms,
         "error_code": snapshot.error_code,
     }
+
+
+@shared_task(name="monitoring.dispatch_due_endpoints")
+def dispatch_due_endpoints_task(now_iso: str | None = None):
+    """Поставить проверки для endpoint без sample в текущем 5-минутном окне."""
+    now = datetime.fromisoformat(now_iso) if now_iso else None
+    return dispatch_due_endpoints(now)

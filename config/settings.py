@@ -169,4 +169,9 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 15,
         "options": {"expires": 25},
     },
+    "monitoring-dispatch-due": {
+        "task": "monitoring.dispatch_due_endpoints",
+        "schedule": 300,
+        "options": {"expires": 240},
+    },
 }

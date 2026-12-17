@@ -119,3 +119,36 @@ class StatusSample(models.Model):
             raise ValidationError(
                 {"availability": "Для не-онлайн замера количество игроков должно быть неизвестно."}
             )
+
+
+class CheckDispatch(models.Model):
+    """Отметка о постановке задачи проверки endpoint на 5-минутное окно."""
+
+    endpoint = models.ForeignKey(
+        "catalog.Endpoint",
+        verbose_name="endpoint",
+        on_delete=models.CASCADE,
+        related_name="check_dispatches",
+    )
+    window_start = models.DateTimeField("начало окна")
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "постановка проверки"
+        verbose_name_plural = "постановки проверок"
+        ordering = ("-window_start", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("endpoint", "window_start"),
+                name="monitoring_dispatch_unique_window",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("window_start", "endpoint"),
+                name="mon_disp_win_ep_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"endpoint {self.endpoint_id} window {self.window_start}"

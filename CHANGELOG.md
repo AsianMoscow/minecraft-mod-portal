@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- T-023: настроено расписание мониторинга каждые 5 минут: Celery beat запускает `monitoring.dispatch_due_endpoints`, который ставит отдельные задачи проверки для опубликованных endpoint без замера в текущем окне; уникальная отметка постановки не допускает дублей задач при рестарте и параллельном запуске.
 - T-022: добавлена idempotent-проверка endpoint (`apps.monitoring.sampler.check_endpoint` и Celery task `monitoring.check_endpoint`): один `StatusSample` на 5-минутное окно, повторный запуск не дублирует замер и сетевой запрос, ошибки таймаута/некорректного ответа сохраняются с кодом и `None`-счётчиками.
 - T-021: добавлен адаптер Bedrock UDP ping (`apps.monitoring.bedrock.ping_bedrock`) с DTO `StatusSnapshot`, таймаутом и измерением задержки; корректный RakNet pong с `players` даёт online, таймаут/некорректный пакет — error с `None` вместо нулевого онлайна.
 - T-020: добавлен адаптер Java status ping (`apps.monitoring.java.ping_java`) с DTO `StatusSnapshot`, таймаутом, измерением задержки и поддержкой SRV; ошибки DNS/SRV/таймаута/протокола не превращаются в online с нулевыми игроками.

@@ -1,0 +1,64 @@
+"""Планировщик опроса активных endpoint раз в 5 минут."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+
+from django.db.models import Exists, OuterRef
+from django.utils import timezone
+
+from apps.catalog.models import Endpoint, Server
+from apps.monitoring.models import CheckDispatch, StatusSample
+from apps.monitoring.sampler import window_start_for
+
+
+def due_endpoints(now: datetime):
+    """Вернуть опубликованные endpoint без sample в текущем 5-минутном окне."""
+    window_start = window_start_for(now)
+    sampled = StatusSample.objects.filter(
+        endpoint_id=OuterRef("pk"), window_start=window_start
+    )
+    return (
+        Endpoint.objects.filter(
+            server__visibility=Server.Visibility.PUBLISHED
+        )
+        .filter(~Exists(sampled))
+        .order_by("pk")
+    )
+
+
+def dispatch_due_endpoints(
+    now: datetime | None = None,
+    *,
+    enqueue: Callable[[int], object] | None = None,
+) -> list[int]:
+    """Поставить задачи проверки для due endpoint без дублей в том же окне.
+
+    Уникальная отметка ``CheckDispatch(endpoint, window_start)`` защищает от
+    повторной постановки при рестарте или параллельном запуске планировщика.
+    Если постановка задачи завершилась ошибкой, отметка удаляется для retry.
+    """
+    current = now if now is not None else timezone.now()
+    window_start = window_start_for(current)
+    endpoint_ids = list(due_endpoints(current).values_list("pk", flat=True))
+    if enqueue is None:
+        from apps.monitoring.tasks import check_endpoint_task
+
+        enqueue = lambda endpoint_id: check_endpoint_task.delay(  # noqa: E731
+            endpoint_id, current.isoformat()
+        )
+    dispatched: list[int] = []
+    for endpoint_id in endpoint_ids:
+        dispatch, created = CheckDispatch.objects.get_or_create(
+            endpoint_id=endpoint_id, window_start=window_start
+        )
+        if not created:
+            continue
+        try:
+            enqueue(endpoint_id)
+        except Exception:
+            dispatch.delete()
+            raise
+        dispatched.append(endpoint_id)
+    return dispatched
