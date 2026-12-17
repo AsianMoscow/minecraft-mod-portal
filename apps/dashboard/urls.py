@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("batch/", views.batch, name="batch"),
     path("servers/", views.server_list, name="servers"),
+    path("servers/new/", views.server_create, name="server-create"),
     path("servers/<int:server_id>/edit/", views.server_edit, name="server-edit"),
     path("community/", views.community, name="community"),
     path(

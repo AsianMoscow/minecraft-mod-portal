@@ -3,6 +3,7 @@
 {% block content %}
 <section class="card">
   <h1>Серверы</h1>
+  <p><a class="btn btn-primary" href="{% url 'dashboard:server-create' %}">Создать сервер</a></p>
   {% if servers %}
   <div class="table-scroll"><table class="data-table">
     <caption>Все карточки серверов</caption>

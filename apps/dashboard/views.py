@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.accounts.permissions import permission_required
 from apps.audit.reader import AuditFilters, query_events
 from apps.audit.reader import NotFound as AuditNotFound
-from apps.catalog.editor import Conflict, update_server
+from apps.catalog.editor import Conflict, create_server, update_server
 from apps.catalog.editor import NotFound as CatalogNotFound
 from apps.catalog.models import Server
 from apps.community.moderation import overview as community_overview
@@ -387,6 +387,41 @@ def server_list(request: HttpRequest) -> HttpResponse:
         "dashboard/server_list.html",
         active_section="servers",
         extra={"servers": servers},
+    )
+
+
+@permission_required("catalog.manage")
+@require_http_methods(["GET", "POST"])
+def server_create(request: HttpRequest) -> HttpResponse:
+    values = {field: "" for field in SERVER_EDIT_FIELDS}
+    values["visibility"] = Server.Visibility.HIDDEN
+    errors: list[str] = []
+    status = 200
+    if request.method == "POST":
+        values = {field: request.POST.get(field, "").strip() for field in SERVER_EDIT_FIELDS}
+        try:
+            created = create_server(
+                request.user.pk,
+                values,
+                request_id=f"dashboard.server_create:{request.user.pk}",
+            )
+        except ValidationError as exc:
+            errors = exc.messages
+            status = 400
+        else:
+            messages.success(request, f"Сервер «{created.name}» создан.")
+            return redirect("dashboard:server-edit", server_id=created.id)
+    return render_control(
+        request,
+        "dashboard/server_create.html",
+        active_section="servers",
+        extra={
+            "values": values,
+            "errors": errors,
+            "edition_choices": Server.Edition.choices,
+            "visibility_choices": Server.Visibility.choices,
+        },
+        status=status,
     )
 
 
