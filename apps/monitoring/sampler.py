@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from django.core.cache import cache
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.catalog.models import Endpoint
@@ -48,9 +48,12 @@ def check_endpoint(
     """Проверить endpoint не более одного раза за 5-минутное окно.
 
     Повторный вызов в том же окне возвращает существующий sample и не
-    выполняет сетевой запрос. Уникальный индекс по ``(endpoint, window_start)``
-    защищает от дублей при параллельных задачах. Удалённый endpoint даёт
-    ``None``.
+    выполняет сетевой запрос. Конкурентные вызовы из разных процессов Celery
+    сериализуются advisory lock PostgreSQL по ключу ``(endpoint, window_start)``:
+    локальный кэш ``LocMemCache`` синхронизируется только в пределах процесса,
+    поэтому для исключения повторного сетевого опроса блокировка берётся на
+    уровне базы данных. Уникальный индекс по ``(endpoint, window_start)``
+    дополнительно защищает от дублей. Удалённый endpoint даёт ``None``.
     """
     endpoint = (
         Endpoint.objects.select_related("server").filter(pk=endpoint_id).first()
@@ -66,13 +69,13 @@ def check_endpoint(
     if existing is not None:
         return snapshot_from_sample(existing)
 
-    lock_key = f"monitoring:sample-lock:{endpoint.pk}:{window_start.isoformat()}"
-    if not cache.add(lock_key, 1, timeout=180):
-        existing = StatusSample.objects.filter(
-            endpoint=endpoint, window_start=window_start
-        ).first()
-        return snapshot_from_sample(existing) if existing is not None else None
-    try:
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                [f"monitoring:sample:{endpoint.pk}:{window_start.isoformat()}"],
+            )
+
         existing = StatusSample.objects.filter(
             endpoint=endpoint, window_start=window_start
         ).first()
@@ -102,5 +105,3 @@ def check_endpoint(
             },
         )
         return snapshot_from_sample(sample)
-    finally:
-        cache.delete(lock_key)

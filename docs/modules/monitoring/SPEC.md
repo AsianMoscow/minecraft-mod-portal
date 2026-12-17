@@ -91,8 +91,8 @@ Unit parser TCP/UDP на fake transports, тайм-ауты, SRV; model timestam
 
 **MONITORING-04 — Реализовать единый sampler и status DTO.**  
 Ожидаемый результат: IDempotent StatusSnapshot writes.  
-Критерий/проверка: Integration repeated job → один snapshot на окно.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Критерий/проверка: Integration repeated job → один snapshot на окно, в том числе при конкурентных вызовах из разных процессов (advisory lock PostgreSQL по `(endpoint, window_start)`).
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (AUD-03.2, 78 passed).**
 
 **MONITORING-05 — Сделать Celery schedule каждые 5 минут.**  
 Ожидаемый результат: due jobs без дублирования.  

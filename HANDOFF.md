@@ -2,12 +2,22 @@
 
 ## 🚦 Следующий запуск агента
 
-Обновлено: 2026-12-18 · ветка `feature/catalog-foundation` · AUD-03.1 DONE от `a750be7`: DNS/SRV и закрепление IP, 77 passed, check/миграции/Ruff OK. LOCAL-06: 851 passed на `db7d3d3` до изменений модерации и мониторинга. Результатов LIGHT на приёмку нет.
+**18.12.2026 · AUD-03.2 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `ed081f0` (AUD-03.1) + незакоммиченный AUD-03.2 (advisory lock). Результатов LIGHT на приёмку нет.
+
+| Завершено | Что проверено на Raspberry Pi |
+|---|---|
+| AUD-09.6a / AUD-09.6 · `db7d3d3` | Доступ к списку серверов закрыт для гостей и обычных пользователей. Матрица прав, методов и CSRF для 19 маршрутов; 226 тестов прошли. |
+| LOCAL-06 · `db7d3d3` | `bash scripts/check-local.sh --tb=short` — 851 тест прошёл **до** последующих изменений модерации и мониторинга. |
+| AUD-05 · `a750be7` | Обход → предложения → интерфейс: группировка модов, защита от дублей, страницы очереди и источники. `bash scripts/check-local.sh apps/crawler apps/moderation apps/dashboard --tb=short` — 203 теста прошли. |
+| AUD-03.1 · `ed081f0` | Java/Bedrock: проверка всех адресов цели и закрепление IP. `bash scripts/check-local.sh apps/monitoring --tb=short` — 77 тестов прошли, Django check, миграции и Ruff — OK. |
+| AUD-03.2 · (в работе) | Конкурентный опрос одного endpoint в одном окне сериализуется advisory lock PostgreSQL; `apps/monitoring` — 78 passed. |
+
+Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-03.2 — исключить повторные опросы в одном окне.
-- **Причина:** локальный кэш не синхронизирует разные процессы Celery.
+- **Задача:** AUD-03.3 — backoff и ограничение конкурентности опроса.
+- **Причина:** нет контролируемого backoff при недоступности серверов и лимита параллельных проверок.
 - **Можно начинать:** ДА.
 
 ### 🟢 LIGHT — ДОСТУПНА
@@ -31,7 +41,9 @@
 
 ---
 
-**18.12.2026 · feature/catalog-foundation · LOCAL-06 STRONG BLOCKED** от `2510df6`. На Pi `bash scripts/check-local.sh --tb=short`: 848 passed, 2 failed за 617,75 с; Django check и проверка миграций OK. Временный кластер удалён. STRONG P0: AUD-09.6a — `test_audit_users_edit.py:129`, обычный пользователь получает 200 вместо 403 на `/control/servers/`; затем AUD-09.6 — `test_control_layout.py:78` ожидает заглушку вместо страницы источников, сохранить проверки доступа и активной навигации. После исправлений повторить весь LOCAL-06. LIGHT независимо: AUD-01.2a. LOCAL-03/04 ждут локального Docker Engine.
+## История сессий (прежние статусы)
+
+**18.12.2026 · LOCAL-06 · первый прогон:** 848 passed, 2 failed. Обе ошибки устранены в AUD-09.6a и AUD-09.6, повторный прогон успешен.
 
 **18.12.2026 · feature/catalog-foundation · LOCAL-05 STRONG DONE** от `1c1fa79`. Chromium 160.0.8195.19 offline Tab/Enter/360 OK, запуск см. `docs/ACCESSIBILITY_SEO_REPORT.md`. T-054 IN_PROGRESS до E2E портала. Далее LOCAL-06 (запущен), STRONG AUD-09.6a, LIGHT AUD-01.2a. LOCAL-03/04 ждут Engine на Pi.
 

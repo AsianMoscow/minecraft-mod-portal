@@ -1,7 +1,10 @@
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connections, transaction
 
 from apps.catalog.models import Endpoint, Server
 from apps.monitoring import sampler
@@ -62,6 +65,43 @@ def test_repeated_job_same_window_writes_one_sample_and_does_not_ping_twice():
     assert sample.checked_at == now
     assert sample.availability == StatusSample.Availability.ONLINE
     assert sample.players_online == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_poll_same_window_pings_once():
+    endpoint = make_endpoint()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    pings = []
+    a_in_ping = threading.Event()
+    release_a = threading.Event()
+
+    def fake_ping(server_id, host, port, *, now):
+        pings.append((server_id, host, port))
+        a_in_ping.set()
+        release_a.wait(timeout=10)
+        return snapshot(server_id, now())
+
+    def run():
+        try:
+            return sampler.check_endpoint(
+                endpoint.pk, now=now, ping_java_func=fake_ping
+            )
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(run)
+        assert a_in_ping.wait(timeout=10), "первый поток не вошёл в ping"
+        second = pool.submit(run)
+        time.sleep(0.5)
+        release_a.set()
+        first_result = first.result(timeout=10)
+        second_result = second.result(timeout=10)
+
+    assert len(pings) == 1
+    assert StatusSample.objects.filter(endpoint=endpoint).count() == 1
+    assert first_result.availability == StatusSample.Availability.ONLINE
+    assert second_result == first_result
 
 
 @pytest.mark.django_db
