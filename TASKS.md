@@ -17,7 +17,8 @@
 | S07 backup | Две временные dev-БД: pg_dump → psql ON_ERROR_STOP, 100 строк и контрольная сумма совпали, БД удалены. | DONE |
 | S08 db | up --wait --force-recreate --no-deps db: 9a6996f922cc → d54e282cd8ee, тот же portal-dev_pgdata, маркер совпал, тестовая таблица удалена. | DONE |
 | S09 deploy | Исправлены SSL, приоритет env, сборка git archive с OCI revision. Dev inspect 2b029f3, config --images: три совпадения. | DONE |
-| S10 deploy | В dev проверить A→B→A по разным ID и HTTP ready 200, сверить запущенный dev с тегом. | TODO |
+| S10 deploy | Dev web f21fb572→ee0c95e2→f21fb572, inspect и ready 200 трижды. Web/worker/beat совпадают с тегом dev; после временного unhealthy при холодном старте все healthy. | DONE |
+| S10a dev | Увеличить стартовый период Celery; одновременный up --force-recreate --wait worker beat должен пройти без ложной ошибки. | TODO |
 | S11 docs | Сверить публичные документы и историю по git grep, зафиксировать остатки и решения владельца. | TODO |
 | S12 QA | pytest, ruff, migrations, review diff и PR с обязательными checks; merge только после успеха. | TODO |
 | S13 ops | Только с отдельным разрешением после merge: deploy, inspect SHA, check --deploy и HTTP; откат на предыдущий образ. | BLOCKED |
@@ -82,7 +83,7 @@
 | FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
 | FIX-039 | Healthchecks worker/beat | S06: tick и исполнение задания, dev | DONE |
 | FIX-040 | Образ по Git | нет revision, S09/S13 | IN_PROGRESS |
-| FIX-041 | Deploy/rollback | одинаковый ID, проверить разные S10 | IN_PROGRESS |
+| FIX-041 | Deploy/rollback | S09–10 разные сборки web в dev | DONE |
 | FIX-042 | Backup/restore | S07: проверен синтетический SQL в dev | DONE |
 | FIX-043 | Сохранность данных | S08: recreate dev, маркер сохранён | DONE |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
