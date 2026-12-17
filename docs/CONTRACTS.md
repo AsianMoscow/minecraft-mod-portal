@@ -12,10 +12,10 @@
 
 ## Определение сервисов v1 (проект)
 
-### `catalog.ServerReader.v1` (get/endpoint/version реализованы: T-016a)
+### `catalog.ServerReader.v1` (get/list/endpoint/version реализованы: T-016a/T-016b)
 - `get_server(server_id) -> ServerSummary | NotFound`
 - `get_endpoint(server_id) -> EndpointInfo | NotFound`
-- `list_servers(filters, page) -> Paged[ServerSummary]` (T-016b)
+- `list_servers(filters: ServerFilters | None, page: int = 1, *, page_size: int = 20) -> Paged[ServerSummary]` — только `visibility=published`, порядок `(name, pk)`. `ServerFilters{edition?, minecraft_version?, loader?, mod?}`: `edition` — `java`/`bedrock`; `minecraft_version` — точное значение без крайних пробелов; `loader` — без учёта регистра по модпакам сервера; `mod` — подстрока нормализованного канонического имени мода среди `ServerMod`. Пустые строки означают отсутствие фильтра; неизвестный `edition`, невалидный фильтр, `page < 1`, `page_size < 1` или `> 100` → `ValidationError`. `Paged{items,page,page_size,total,total_pages,has_previous,has_next}`; страница за пределами данных возвращает пустой `items` и `has_next=false`. Число SQL-запросов не зависит от размера страницы.
 - `get_public_version(server_id) -> int` — версия для optimistic locking proposal.
 - DTO: `ServerSummary{id,slug,name,edition,minecraft_version,loader,status_display_fields,last_wipe?,website_url?}`; `EndpointInfo{id,server_id,hostname,port,edition,is_primary,last_validated_at?}`.
 - Читатель отдаёт только `visibility=published`; скрытый, архивный и отсутствующий сервер → `NotFound`. `None`/отсутствующее значение означает «неизвестно» (пустая версия Minecraft, нет единственного загрузчика, нет подтверждённого вайпа или официального сайта, статус мониторинга ещё не подключён), а не `""`, `{}`, `[]`, `0` или `False`. `last_validated_at=None` — endpoint ещё не проверялся.

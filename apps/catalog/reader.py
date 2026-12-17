@@ -11,9 +11,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from apps.catalog.models import Modpack, Server, ServerLink, WipeEvent
+from django.core.exceptions import ValidationError
+from django.db.models import Exists, OuterRef
+from django.db.models.functions import Trim
+
+from apps.catalog.models import (
+    Modpack,
+    Server,
+    ServerLink,
+    ServerMod,
+    WipeEvent,
+    normalize_mod_name,
+)
 
 CONTRACT_VERSION = "v1"
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
 
 
 class NotFound(LookupError):
@@ -42,6 +55,54 @@ class EndpointInfo:
     edition: str
     is_primary: bool
     last_validated_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class Paged[T]:
+    items: tuple[T, ...]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+    has_previous: bool
+    has_next: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ServerFilters:
+    """Разрешённые публичные фильтры списка серверов."""
+
+    edition: str | None = None
+    minecraft_version: str | None = None
+    loader: str | None = None
+    mod: str | None = None
+
+    def __post_init__(self) -> None:
+        edition = self._clean_optional(self.edition)
+        if edition is not None:
+            edition = edition.lower()
+            if edition not in Server.Edition.values:
+                raise ValidationError({"edition": "Неизвестное издание."})
+        minecraft_version = self._clean_optional(self.minecraft_version)
+        loader = self._clean_optional(self.loader)
+        if loader is not None and len(loader) > 32:
+            raise ValidationError({"loader": "Слишком длинное имя загрузчика."})
+        mod = self._clean_optional(self.mod)
+        if mod is not None:
+            mod = normalize_mod_name(mod)
+        object.__setattr__(self, "edition", edition)
+        object.__setattr__(self, "minecraft_version", minecraft_version)
+        object.__setattr__(self, "loader", loader)
+        object.__setattr__(self, "mod", mod)
+
+    @staticmethod
+    def _clean_optional(value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValidationError("Фильтр должен быть строкой.")
+        cleaned = value.strip()
+        return cleaned or None
 
 
 def _get_published_server(server_id: int) -> Server:
@@ -102,6 +163,131 @@ def get_server(server_id: int) -> ServerSummary:
     )
 
 
+def _summary_for_server(
+    server: Server,
+    *,
+    loaders: set[str],
+    last_wipe: datetime | None,
+    website_url: str | None,
+) -> ServerSummary:
+    minecraft_version = server.minecraft_version.strip() or None
+    loader = next(iter(loaders)) if len(loaders) == 1 else None
+    return ServerSummary(
+        id=server.pk,
+        slug=server.slug,
+        name=server.name,
+        edition=server.edition,
+        minecraft_version=minecraft_version,
+        loader=loader,
+        status_display_fields=None,
+        last_wipe=last_wipe,
+        website_url=website_url,
+    )
+
+
+def _validate_positive_int(value: object, field: str, *, maximum: int | None = None) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValidationError({field: "Ожидается положительное целое число."})
+    if maximum is not None and value > maximum:
+        raise ValidationError({field: f"Допустимо не более {maximum}."})
+    return value
+
+
+def list_servers(
+    filters: ServerFilters | None = None,
+    page: int = 1,
+    *,
+    page_size: int = DEFAULT_PAGE_SIZE,
+) -> Paged[ServerSummary]:
+    """Вернуть стабильную страницу опубликованных серверов по фильтрам."""
+    if filters is None:
+        filters = ServerFilters()
+    if not isinstance(filters, ServerFilters):
+        raise ValidationError({"filters": "Ожидается ServerFilters."})
+    page = _validate_positive_int(page, "page")
+    page_size = _validate_positive_int(page_size, "page_size", maximum=MAX_PAGE_SIZE)
+
+    queryset = Server.objects.filter(visibility=Server.Visibility.PUBLISHED)
+    if filters.edition is not None:
+        queryset = queryset.filter(edition=filters.edition)
+    if filters.minecraft_version is not None:
+        queryset = queryset.annotate(_public_mc_version=Trim("minecraft_version")).filter(
+            _public_mc_version=filters.minecraft_version
+        )
+    if filters.loader is not None:
+        queryset = queryset.filter(
+            Exists(Modpack.objects.filter(server=OuterRef("pk"), loader__iexact=filters.loader))
+        )
+    if filters.mod is not None:
+        queryset = queryset.filter(
+            Exists(
+                ServerMod.objects.filter(
+                    server=OuterRef("pk"),
+                    mod__canonical_name__contains=filters.mod,
+                )
+            )
+        )
+
+    total = queryset.count()
+    total_pages = (total + page_size - 1) // page_size if total else 0
+    offset = (page - 1) * page_size
+    servers = list(queryset.order_by("name", "pk")[offset : offset + page_size])
+    server_ids = [server.pk for server in servers]
+
+    loaders: dict[int, set[str]] = {server_id: set() for server_id in server_ids}
+    if server_ids:
+        for server_id, loader in (
+            Modpack.objects.filter(server_id__in=server_ids)
+            .values_list("server_id", "loader")
+            .distinct()
+        ):
+            loaders[server_id].add(loader)
+
+    wipes: dict[int, datetime] = {}
+    if server_ids:
+        for server_id, occurred_at in (
+            WipeEvent.objects.filter(
+                server_id__in=server_ids,
+                status=WipeEvent.Status.OCCURRED,
+            )
+            .order_by("server_id", "-occurred_at", "-pk")
+            .values_list("server_id", "occurred_at")
+        ):
+            wipes.setdefault(server_id, occurred_at)
+
+    websites: dict[int, str] = {}
+    if server_ids:
+        for server_id, url in (
+            ServerLink.objects.filter(
+                server_id__in=server_ids,
+                link_type=ServerLink.LinkType.WEBSITE,
+                is_official=True,
+            )
+            .order_by("server_id", "pk")
+            .values_list("server_id", "url")
+        ):
+            websites.setdefault(server_id, url)
+
+    items = tuple(
+        _summary_for_server(
+            server,
+            loaders=loaders[server.pk],
+            last_wipe=wipes.get(server.pk),
+            website_url=websites.get(server.pk),
+        )
+        for server in servers
+    )
+    return Paged(
+        items=items,
+        page=page,
+        page_size=page_size,
+        total=total,
+        total_pages=total_pages,
+        has_previous=page > 1 and total_pages > 0,
+        has_next=page < total_pages,
+    )
+
+
 def get_endpoint(server_id: int) -> EndpointInfo:
     """Вернуть основной (или первый по pk) адрес опубликованного сервера."""
     server = _get_published_server(server_id)
@@ -129,5 +315,6 @@ class ServerReader:
 
     version = CONTRACT_VERSION
     get_server = staticmethod(get_server)
+    list_servers = staticmethod(list_servers)
     get_endpoint = staticmethod(get_endpoint)
     get_public_version = staticmethod(get_public_version)
