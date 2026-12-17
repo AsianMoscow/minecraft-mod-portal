@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import render
+from django.db import IntegrityError
+from django.http import Http404, HttpRequest, HttpResponse, QueryDict
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.permissions import permission_required
+from apps.audit.reader import AuditFilters, query_events
+from apps.audit.reader import NotFound as AuditNotFound
+from apps.catalog.editor import Conflict, update_server
+from apps.catalog.editor import NotFound as CatalogNotFound
+from apps.catalog.models import Server
+from apps.community.moderation import overview as community_overview
 from apps.crawler.metrics import crawl_summary
 from apps.dashboard.batch import ConfirmationRequired, batch_proposals
 from apps.moderation.models import ChangeProposal
@@ -18,11 +26,8 @@ from apps.monitoring.reader import overview as monitoring_overview
 # Разделы, которые появятся в панели отдельными шагами. Честные заглушки
 # показывают только название раздела и отсутствие данных.
 PLACEHOLDER_SECTIONS: dict[str, str] = {
-    "servers": "Серверы",
     "crawler": "Веб-паук",
-    "audit": "Журнал действий",
     "backup": "Резервные копии",
-    "users": "Пользователи",
 }
 
 
@@ -35,6 +40,14 @@ def _nav_items() -> list[dict[str, str]]:
             "url": reverse("moderation:proposal-list"),
         }
     )
+    items.extend(
+        [
+            {"key": "community", "label": "Сообщество", "url": reverse("dashboard:community")},
+            {"key": "servers", "label": "Серверы", "url": reverse("dashboard:servers")},
+        ]
+    )
+    items.append({"key": "audit", "label": "Журнал действий", "url": reverse("dashboard:audit")})
+    items.append({"key": "users", "label": "Пользователи", "url": reverse("dashboard:users")})
     for key, label in PLACEHOLDER_SECTIONS.items():
         items.append(
             {
@@ -236,3 +249,259 @@ def batch(request: HttpRequest) -> HttpResponse:
         ),
         status=400,
     )
+
+
+def _parse_positive(value: str | None, field: str) -> tuple[int | None, str | None]:
+    raw = (value or "").strip()
+    if not raw:
+        return None, None
+    if not (raw.isascii() and raw.isdigit()) or int(raw) < 1:
+        return None, f"{field}: укажите целое положительное число."
+    return int(raw), None
+
+
+def _parse_audit_filters(params: QueryDict) -> tuple[AuditFilters, dict[str, str], list[str]]:
+    bound = {
+        key: params.get(key, "").strip()
+        for key in ("actor_id", "verb", "target_type", "target_id", "date_from", "date_to")
+    }
+    errors: list[str] = []
+    actor_id, actor_error = _parse_positive(bound["actor_id"], "ID актора")
+    if actor_error:
+        errors.append(actor_error)
+    try:
+        filters = AuditFilters(
+            actor_id=actor_id,
+            verb=bound["verb"] or None,
+            target_type=bound["target_type"] or None,
+            target_id=bound["target_id"] or None,
+            date_from=bound["date_from"] or None,
+            date_to=bound["date_to"] or None,
+        )
+        # Проверяем фильтры чтением первой страницы только в view-вызове.
+    except ValidationError as exc:
+        errors.extend(exc.messages)
+        filters = AuditFilters()
+    return filters, bound, errors
+
+
+def _parse_page(raw: str | None) -> tuple[int, str | None]:
+    value = (raw or "").strip()
+    if not value:
+        return 1, None
+    if not (value.isascii() and value.isdigit()) or int(value) < 1:
+        return 1, "Страница: укажите целое положительное число."
+    return int(value), None
+
+
+def _audit_page_url(query: str, page: int) -> str:
+    return f"?{query}&page={page}" if query else f"?page={page}"
+
+
+@permission_required("catalog.manage")
+@require_GET
+def audit_list(request: HttpRequest) -> HttpResponse:
+    from urllib.parse import urlencode
+
+    filters, bound, errors = _parse_audit_filters(request.GET)
+    page, page_error = _parse_page(request.GET.get("page"))
+    if page_error:
+        errors.append(page_error)
+    try:
+        result = query_events(filters, page)
+    except ValidationError as exc:
+        errors.extend(exc.messages)
+        result = query_events(AuditFilters(), 1)
+        page = 1
+    query = urlencode({key: value for key, value in bound.items() if value})
+    return render_control(
+        request,
+        "dashboard/audit_list.html",
+        active_section="audit",
+        extra={
+            "result": result,
+            "bound": bound,
+            "errors": errors,
+            "previous_url": _audit_page_url(query, page - 1) if result.has_previous else None,
+            "next_url": _audit_page_url(query, page + 1) if result.has_next else None,
+        },
+    )
+
+
+@permission_required("catalog.manage")
+@require_GET
+def audit_detail(request: HttpRequest, event_id: int) -> HttpResponse:
+    from apps.audit.reader import get_event
+
+    try:
+        event = get_event(event_id)
+    except AuditNotFound as exc:
+        raise Http404("Событие журнала не найдено.") from exc
+    return render_control(
+        request,
+        "dashboard/audit_detail.html",
+        active_section="audit",
+        extra={"event": event},
+    )
+
+
+@permission_required("catalog.manage")
+@require_GET
+def users(request: HttpRequest) -> HttpResponse:
+    from django.contrib.auth import get_user_model
+
+    user_rows = list(
+        get_user_model()
+        .objects.order_by("username", "pk")
+        .values("id", "username", "email", "role", "is_active", "is_staff", "date_joined")
+    )
+    return render_control(
+        request,
+        "dashboard/users.html",
+        active_section="users",
+        extra={"users": user_rows},
+    )
+
+
+@permission_required("catalog.manage")
+@require_GET
+def community(request: HttpRequest) -> HttpResponse:
+    return render_control(
+        request,
+        "dashboard/community.html",
+        active_section="community",
+        extra={"overview": community_overview()},
+    )
+
+
+@permission_required("catalog.manage")
+@require_GET
+def server_list(request: HttpRequest) -> HttpResponse:
+    servers = list(
+        Server.objects.order_by("name", "pk").values(
+            "id", "slug", "name", "edition", "minecraft_version", "visibility", "version"
+        )
+    )
+    return render_control(
+        request,
+        "dashboard/server_list.html",
+        active_section="servers",
+        extra={"servers": servers},
+    )
+
+
+SERVER_EDIT_FIELDS = (
+    "slug",
+    "name",
+    "edition",
+    "minecraft_version",
+    "description",
+    "logo",
+    "visibility",
+)
+
+
+def _server_form_values(server: Server) -> dict[str, str]:
+    return {field: str(getattr(server, field)) for field in SERVER_EDIT_FIELDS}
+
+
+def _render_server_edit(
+    request: HttpRequest,
+    server: Server,
+    *,
+    values: dict[str, str] | None = None,
+    errors: list[str] | None = None,
+    expected_version: int | None = None,
+    status: int = 200,
+) -> HttpResponse:
+    return render_control(
+        request,
+        "dashboard/server_edit.html",
+        active_section="servers",
+        extra={
+            "server": server,
+            "values": values or _server_form_values(server),
+            "errors": errors or [],
+            "expected_server_version": expected_version or server.version,
+            "edition_choices": Server.Edition.choices,
+            "visibility_choices": Server.Visibility.choices,
+        },
+        status=status,
+    )
+
+
+@permission_required("catalog.manage")
+@require_http_methods(["GET", "POST"])
+def server_edit(request: HttpRequest, server_id: int) -> HttpResponse:
+    server = get_object_or_404(Server, pk=server_id)
+    if request.method == "GET":
+        return _render_server_edit(request, server)
+    expected, error = _parse_positive(
+        request.POST.get("expected_server_version"), "Версия сервера"
+    )
+    values = {field: request.POST.get(field, "").strip() for field in SERVER_EDIT_FIELDS}
+    if expected is None:
+        return _render_server_edit(
+            request,
+            server,
+            values=values,
+            errors=[error or "Укажите версию сервера."],
+            status=400,
+        )
+    patch = {
+        field: values[field]
+        for field in SERVER_EDIT_FIELDS
+        if values[field] != str(getattr(server, field))
+    }
+    if not patch:
+        return _render_server_edit(
+            request,
+            server,
+            values=values,
+            errors=["Изменений нет."],
+            expected_version=server.version,
+            status=400,
+        )
+    try:
+        result = update_server(
+            request.user.pk,
+            server.pk,
+            expected,
+            patch,
+            request_id=f"dashboard.server_edit:{server.pk}",
+        )
+    except ValidationError as exc:
+        return _render_server_edit(
+            request,
+            server,
+            values=values,
+            errors=exc.messages,
+            expected_version=server.version,
+            status=400,
+        )
+    except IntegrityError:
+        return _render_server_edit(
+            request,
+            server,
+            values=values,
+            errors=["Не удалось сохранить сервер: проверьте уникальность slug."],
+            expected_version=server.version,
+            status=400,
+        )
+    except Conflict as exc:
+        return _render_server_edit(
+            request,
+            server,
+            values=values,
+            errors=["Карточка сервера уже изменилась. Обновите страницу и повторите правку."],
+            expected_version=exc.current_version,
+            status=409,
+        )
+    except CatalogNotFound as exc:
+        raise Http404("Сервер не найден.") from exc
+    server.refresh_from_db()
+    messages.success(
+        request,
+        f"Сервер сохранён (версия {result.version}).",
+    )
+    return redirect("dashboard:server-edit", server_id=server.pk)

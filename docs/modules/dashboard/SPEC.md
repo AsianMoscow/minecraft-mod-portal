@@ -1,6 +1,6 @@
 # Модуль `dashboard` — Полностью собственная административная панель
 
-**Статус:** техническое задание v0.1 (проект); DASHBOARD-01 (собственный layout/nav) реализован в T-046, DASHBOARD-02 (read-only KPI) реализован в T-047, остальные пункты в TODO.
+**Статус:** техническое задание v0.1 (проект); DASHBOARD-01 (собственный layout/nav) реализован в T-046, DASHBOARD-02 (read-only KPI) реализован в T-047, остальные пункты в TODO. DASHBOARD-04 (T-049: users/community/server edit) и DASHBOARD-06 (T-049: audit viewer; backup UI — после T-050).
 **Дата:** 2026-12-17.
 **Приоритет:** AGENTS.md → ARCHITECTURE.md → CONTRACTS.md → это ТЗ.
 
@@ -90,7 +90,7 @@ E2E admin-only/CSRF, keyboard/mobile layout, быстрые paginated views, м�
 **DASHBOARD-04 — Интегрировать каталог/модерацию контента.**
 Ожидаемый результат: Admin server edit/reviews/users.
 Критерий/проверка: Permissions and CSRF tests.
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-049): admin-страницы users/community/server edit, permissions/CSRF.**
 
 **DASHBOARD-05 — Реализовать mass-action dry-run/confirm.**
 Ожидаемый результат: Batch executor/report with audit.
@@ -100,7 +100,7 @@ E2E admin-only/CSRF, keyboard/mobile layout, быстрые paginated views, м�
 **DASHBOARD-06 — Подключить audit log и backup UI.**
 Ожидаемый результат: History/export tabs.
 Критерий/проверка: E2E access and download, responsive.
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: IN_PROGRESS (T-049: audit viewer; backup UI после T-050).**
 
 **DASHBOARD-07 — Проверить модульность и интерфейсные регрессии.**
 Ожидаемый результат: No-cross-write audit, contract tests.

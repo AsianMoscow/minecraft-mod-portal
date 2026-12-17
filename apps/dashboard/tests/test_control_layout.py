@@ -69,7 +69,7 @@ def test_all_nav_sections_are_admin_only_and_have_active_state(users):
     admin_client.force_login(admin)
     user_client = Client()
     user_client.force_login(user)
-    keys = ["servers", "crawler", "audit", "backup", "users"]
+    keys = ["crawler", "backup"]
     for key in keys:
         url = reverse(f"dashboard:{key}")
         response = admin_client.get(url)
@@ -77,6 +77,11 @@ def test_all_nav_sections_are_admin_only_and_have_active_state(users):
         html = response.content.decode()
         assert "Раздел ещё не подключён." in html
         assert f'href="{url}" aria-current="page"' in html
+        assert user_client.get(url).status_code == 403
+    for key in ["servers", "community", "audit", "users"]:
+        url = reverse(f"dashboard:{key}")
+        response = admin_client.get(url)
+        assert response.status_code == 200
         assert user_client.get(url).status_code == 403
     moderation_url = reverse("moderation:proposal-list")
     moderation_response = admin_client.get(moderation_url)

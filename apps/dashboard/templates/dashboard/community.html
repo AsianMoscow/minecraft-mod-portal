@@ -1,0 +1,29 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Сообщество — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Сообщество</h1>
+  <h2>Отзывы на модерации</h2>
+  {% if overview.pending_reviews %}
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th>ID</th><th>Сервер</th><th>Автор</th><th>Оценка</th><th>Текст</th><th>Создан</th></tr></thead>
+    <tbody>
+    {% for review in overview.pending_reviews %}
+      <tr><td>{{ review.id }}</td><td>{{ review.server_name }}</td><td>{{ review.username }}</td><td>{{ review.rating }}</td><td>{{ review.body }}</td><td>{{ review.created_at|date:"Y-m-d H:i" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Отзывов, ожидающих проверки, нет.</p>{% endif %}
+  <h2>Открытые жалобы</h2>
+  {% if overview.open_reports %}
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th>ID</th><th>Заявитель</th><th>Цель</th><th>Причина</th><th>Создана</th></tr></thead>
+    <tbody>
+    {% for report in overview.open_reports %}
+      <tr><td>{{ report.id }}</td><td>{{ report.reporter_id }}</td><td>{{ report.target_type }}:{{ report.target_id }}</td><td>{{ report.reason }}</td><td>{{ report.created_at|date:"Y-m-d H:i" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Открытых жалоб нет.</p>{% endif %}
+</section>
+{% endblock %}

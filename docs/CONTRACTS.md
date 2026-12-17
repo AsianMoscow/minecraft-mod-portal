@@ -133,3 +133,7 @@
 ## Правила версионирования
 
 До реализации DTO могут корректироваться с одобрением общего плана. После принятия v1 тестов менять только совместимо: новые optional-поля/методы, не меняющие семантику старых. Отмена/замена требует ADR, v2 и поддерживаемого миграционного окна.
+
+### `audit.AuditReader.v1` и dashboard-страницы (T-049)
+- `AuditReader.query_events(filters, page=1, page_size=20) -> AuditPage` и `get_event(event_id)` — только чтение AuditEvent; фильтры `actor_id`, `verb`, `target_type`, `target_id`, `date_from`, `date_to` (ISO date/datetime, naive трактуется как UTC, `date_from <= date_to`), пагинация 1..100, строгая валидация.
+- `/control/audit/` и `/control/audit/<id>/` — admin-only просмотр журнала с фильтрами и деталями; `/control/users/` — read-only список пользователей; `/control/community/` — read-only обзор pending-отзывов и открытых жалоб; `/control/servers/` и `/control/servers/<id>/edit/` — admin-only список и ручная правка через `catalog.ServerEditor.update_server` с optimistic conflict (409), CSRF и аудитом; остальные разделы пока заглушки.

@@ -7,34 +7,22 @@ app_name = "dashboard"
 urlpatterns = [
     path("", views.home, name="home"),
     path("batch/", views.batch, name="batch"),
-    path(
-        "servers/",
-        views.section,
-        {"section_key": "servers"},
-        name="servers",
-    ),
+    path("servers/", views.server_list, name="servers"),
+    path("servers/<int:server_id>/edit/", views.server_edit, name="server-edit"),
+    path("community/", views.community, name="community"),
     path(
         "crawler/",
         views.section,
         {"section_key": "crawler"},
         name="crawler",
     ),
-    path(
-        "audit/",
-        views.section,
-        {"section_key": "audit"},
-        name="audit",
-    ),
+    path("audit/", views.audit_list, name="audit"),
+    path("audit/<int:event_id>/", views.audit_detail, name="audit-detail"),
     path(
         "backup/",
         views.section,
         {"section_key": "backup"},
         name="backup",
     ),
-    path(
-        "users/",
-        views.section,
-        {"section_key": "users"},
-        name="users",
-    ),
+    path("users/", views.users, name="users"),
 ]

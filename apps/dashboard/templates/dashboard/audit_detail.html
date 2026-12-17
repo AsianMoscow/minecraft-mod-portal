@@ -1,0 +1,20 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Событие журнала — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="{% url 'dashboard:audit' %}">← Журнал действий</a></p>
+  <h1>Событие №{{ event.id }}</h1>
+  <dl class="detail-list">
+    <dt>Время (UTC)</dt><dd>{{ event.created_at|date:"Y-m-d H:i:s" }}</dd>
+    <dt>Актор</dt><dd>{{ event.actor_type }}{% if event.actor_id %}:{{ event.actor_id }}{% endif %}</dd>
+    <dt>Действие</dt><dd>{{ event.verb }}</dd>
+    <dt>Цель</dt><dd>{{ event.target_type }}:{{ event.target_id }}</dd>
+    <dt>Request ID</dt><dd>{{ event.request_id|default:"—" }}</dd>
+    <dt>Job ID</dt><dd>{{ event.job_id|default:"—" }}</dd>
+    <dt>Хэш до</dt><dd>{{ event.before_hash|default:"—" }}</dd>
+    <dt>Хэш после</dt><dd>{{ event.after_hash|default:"—" }}</dd>
+  </dl>
+  <h2>Метаданные</h2>
+  <pre>{{ event.metadata }}</pre>
+</section>
+{% endblock %}

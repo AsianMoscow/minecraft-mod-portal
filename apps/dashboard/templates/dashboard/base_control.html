@@ -91,6 +91,14 @@
     margin: 8px 0 12px;
     padding-left: 1.2rem;
   }
+    .data-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    .data-table th, .data-table td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; vertical-align: top; }
+    .table-scroll { overflow-x: auto; }
+    .filter-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; margin: 16px 0; }
+    .form-row input, .form-row select { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-control); }
+    .detail-list { display: grid; grid-template-columns: 160px 1fr; gap: 8px 16px; }
+    .detail-list dt { font-weight: 600; }
+    .detail-list dd { margin: 0; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>

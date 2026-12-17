@@ -1,0 +1,18 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Серверы — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Серверы</h1>
+  {% if servers %}
+  <div class="table-scroll"><table class="data-table">
+    <caption>Все карточки серверов</caption>
+    <thead><tr><th>ID</th><th>Slug</th><th>Название</th><th>Издание</th><th>Видимость</th><th>Версия</th><th></th></tr></thead>
+    <tbody>
+    {% for server in servers %}
+      <tr><td>{{ server.id }}</td><td>{{ server.slug }}</td><td>{{ server.name }}</td><td>{{ server.edition }}</td><td>{{ server.visibility }}</td><td>{{ server.version }}</td><td><a href="{% url 'dashboard:server-edit' server.id %}">Редактировать</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Серверов пока нет.</p>{% endif %}
+</section>
+{% endblock %}
