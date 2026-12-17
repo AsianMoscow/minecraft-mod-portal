@@ -242,9 +242,70 @@ def update_server(
     return UpdatedServer(server=_summary_for(server), version=server.version)
 
 
+def archive_server(
+    actor_admin_id: int,
+    server_id: int,
+    expected_version: int,
+    *,
+    request_id: str | None = None,
+) -> UpdatedServer:
+    """Мягко архивировать сервер с optimistic lock и событием аудита."""
+    actor_id = _require_admin(actor_admin_id)
+    server_pk = _require_positive_int(server_id, "server_id")
+    expected = _require_positive_int(expected_version, "expected_version")
+    audit_request_id = request_id or f"catalog.archive_server:{uuid4().hex}"
+
+    with transaction.atomic():
+        server = Server.objects.filter(pk=server_pk).first()
+        if server is None:
+            raise NotFound("Сервер не найден.")
+        if server.version != expected:
+            raise Conflict(expected_version=expected, current_version=server.version)
+
+        server.visibility = Server.Visibility.ARCHIVED
+        updated_rows = Server.objects.filter(
+            pk=server.pk,
+            version=expected,
+        ).update(
+            visibility=Server.Visibility.ARCHIVED,
+            version=F("version") + 1,
+            updated_at=timezone.now(),
+        )
+        if updated_rows != 1:
+            current_version = (
+                Server.objects.filter(pk=server.pk)
+                .values_list("version", flat=True)
+                .first()
+            )
+            if current_version is None:
+                raise NotFound("Сервер не найден.")
+            raise Conflict(expected_version=expected, current_version=current_version)
+
+        server.version = expected + 1
+        AuditRecorder.record_event(
+            actor_id,
+            "server.archived.v1",
+            "server",
+            str(server.pk),
+            audit_request_id,
+            None,
+            None,
+            {
+                "slug": server.slug,
+                "name": server.name,
+                "edition": server.edition,
+                "visibility": Server.Visibility.ARCHIVED,
+                "version": server.version,
+            },
+        )
+
+    return UpdatedServer(server=_summary_for(server), version=server.version)
+
+
 class ServerEditor:
     """Публичный сервис ``catalog.ServerEditor.v1``."""
 
     version = CONTRACT_VERSION
     create_server = staticmethod(create_server)
     update_server = staticmethod(update_server)
+    archive_server = staticmethod(archive_server)
