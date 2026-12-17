@@ -486,12 +486,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-034 — Реализовать сравнение «было/стало» со списками модов
 
-- **Статус:** TODO · **Модуль:** `moderation` · **Зависит от:** 033
+- **Статус:** DONE · **Модуль:** `moderation` · **Зависит от:** 033
 - **Действие:** Реализовать сравнение «было/стало» со списками модов.
 - **Ожидаемый результат:** Детерминированный typed diff.
 - **Критерий приёмки / проверка:** Unit tests order-independent mod list and nullable dates.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** `apps/moderation/diff.py` — `DiffEntry`, `NormalizedMod`, `diff_field`, `compute_field_diffs`: скаляры, nullable-даты (date → ISO, timezone-aware datetime → UTC, пустое значение = None), списки модов как нормализованные множества с алиасами Unicode/case/пробелов и учётом версий (add/remove/replace, детерминированный порядок, конфликт версий — ошибка); `apps/moderation/tests/test_diff.py` — 8 tests; `bash scripts/check-local.sh apps/moderation` — 18 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-034.
 
 ### T-035 — Реализовать принять/отклонить/частично принять
 
