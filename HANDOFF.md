@@ -1,6 +1,6 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
-REV-03 после REV-05 (6aad16e): закрытый архив rev02 проверен, далее REV-04. REV-05: 49 passed, Ruff/check/миграции OK.
+REV-04 после REV-03 (71bd8f9): синтетическая Django БД восстановлена под другой ролью, ORM и SHA256 OK. Далее REV-06. REV-05: 49 passed, Ruff/check/миграции OK.
 
 feature/rev-stabilization от 458d806: REV-01 PR #6 MERGED, S14 проверен. Далее REV-02. Разрешены временный test и очистка его ресурсов, REV-10 с отказом при конфликте, после merge только nginx портала с копией и откатом. S13 BLOCKED, T-012 не начинать.
 

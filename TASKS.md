@@ -11,7 +11,7 @@
 | REV-01 Git | S14 | 2dedd18 и 04ffdc3: gh pr view 6 MERGED 458d806, 3 checks pass, git show origin/develop:HANDOFF.md и TASKS подтверждают S14 и блокировку S13 | DONE |
 | REV-02 Docker | — | git check-ignore и Docker COPY: .private и *.sql.gz в корне и вложенный архив исключены, контрольный файл есть, оба примера env в Git | DONE |
 | REV-03 backup | REV-02 | scripts/backup.sh: rev02 umask 022 stat 600, gzip -t OK, имитация частичного вывода с exit 9 сохраняет SHA256 старого архива | DONE |
-| REV-04 backup | REV-03 | Восстановить синтетическую схему Django под другой ролью; psql ON_ERROR_STOP, migrate --check, ORM, checksum, повреждённый архив отклонён | TODO |
+| REV-04 backup | REV-03 | rev02: восстановление Django под другой ролью psql ON_ERROR_STOP, migrate --check, ORM OK, SHA256 пользователей и миграций совпал, gzip -t отклонил обрезанный поток | DONE |
 | REV-05 dev | — | Код 59f48e5 без prod env; config -q, inspect revision, ps Networks rev02_default, pytest 49 passed, Ruff, check, makemigrations --check --dry-run OK | DONE |
 | REV-06 deploy | REV-05 | Комплект SHA из git archive без Git на целевой стороне; проверить checksum Compose, тег и ID трёх сервисов, отказ до переключения при подмене и отсутствии отката | TODO |
 | REV-07 Celery | REV-06 | Холодный старт при целевых лимитах up --wait --wait-timeout 300, поочерёдные STOP/CONT в test с обязательным восстановлением, inspect health | TODO |
