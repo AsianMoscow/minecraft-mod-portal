@@ -144,6 +144,16 @@ def test_moderation_accept_writes_one_event_and_reject_writes_none():
     )
     assert rejected.decision_type == "rejected"
     assert not AuditEvent.objects.filter(target_id=str(rejected_server.pk)).exists()
+    rejection_events = AuditEvent.objects.filter(
+        verb="moderation.decision.rejected.v1",
+        target_type="change_proposal",
+        target_id=str(rejected_proposal.pk),
+    )
+    assert rejection_events.count() == 1
+    rejection_event = rejection_events.get()
+    assert rejection_event.actor_id == admin.pk
+    assert rejection_event.metadata_redacted["decision_id"] == rejected.decision_id
+    assert rejection_event.metadata_redacted["proposal_id"] == rejected_proposal.pk
 
 
 @pytest.mark.django_db

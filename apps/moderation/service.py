@@ -221,6 +221,21 @@ def decide_proposal(
             resulting_server_version=resulting_version,
         )
         decision.save()
+        if decision_type == ModerationDecision.DecisionType.REJECTED:
+            AuditRecorder.record_event(
+                reviewer.pk,
+                "moderation.decision.rejected.v1",
+                "change_proposal",
+                str(proposal.pk),
+                f"moderation.decide_proposal:{proposal.pk}:reject:{decision.pk}",
+                None,
+                None,
+                {
+                    "proposal_id": proposal.pk,
+                    "decision_id": decision.pk,
+                    "reason": decision.reason,
+                },
+            )
 
         updated: UpdatedServer | None = None
         if patch:
