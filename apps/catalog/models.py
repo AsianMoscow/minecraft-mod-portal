@@ -6,7 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 _DNS_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
 
@@ -29,13 +29,8 @@ def normalize_hostname(value: str) -> str:
     if not host or len(host) > 253:
         raise ValidationError("DNS-имя должно быть длиной до 253 символов.")
     labels = host.split(".")
-    if any(
-        not label or len(label) > 63 or not _DNS_LABEL_RE.fullmatch(label)
-        for label in labels
-    ):
-        raise ValidationError(
-            "Укажите DNS-имя, IPv4 или IPv6 без схемы, пути и порта."
-        )
+    if any(not label or len(label) > 63 or not _DNS_LABEL_RE.fullmatch(label) for label in labels):
+        raise ValidationError("Укажите DNS-имя, IPv4 или IPv6 без схемы, пути и порта.")
     return host
 
 
@@ -103,9 +98,7 @@ class Server(models.Model):
     slug = models.SlugField("slug", max_length=100, unique=True)
     name = models.CharField("название", max_length=150)
     edition = models.CharField("издание", max_length=16, choices=Edition.choices)
-    minecraft_version = models.CharField(
-        "версия Minecraft", max_length=64, blank=True, default=""
-    )
+    minecraft_version = models.CharField("версия Minecraft", max_length=64, blank=True, default="")
     description = models.TextField("описание", blank=True, default="")
     logo = models.CharField("логотип", max_length=500, blank=True, default="")
     visibility = models.CharField(
@@ -162,9 +155,7 @@ class Endpoint(models.Model):
     )
     edition = models.CharField("издание", max_length=16, choices=Server.Edition.choices)
     is_primary = models.BooleanField("основной", default=False)
-    last_validated_at = models.DateTimeField(
-        "проверен", null=True, blank=True, default=None
-    )
+    last_validated_at = models.DateTimeField("проверен", null=True, blank=True, default=None)
 
     class Meta:
         verbose_name = "адрес сервера"
@@ -367,9 +358,7 @@ class ServerMod(models.Model):
     mod_version = models.CharField(  # noqa: DJ001 — отсутствие версии = NULL
         "версия мода", max_length=64, null=True, blank=True, default=None
     )
-    verified_at = models.DateTimeField(
-        "подтверждено", null=True, blank=True, default=None
-    )
+    verified_at = models.DateTimeField("подтверждено", null=True, blank=True, default=None)
 
     class Meta:
         verbose_name = "мод сервера"
@@ -403,11 +392,114 @@ class ServerMod(models.Model):
     def _validate_modpack_server(self) -> None:
         if self.modpack_id is None or self.server_id is None:
             return
-        if (
-            Modpack.objects.filter(pk=self.modpack_id)
-            .exclude(server_id=self.server_id)
-            .exists()
+        if Modpack.objects.filter(pk=self.modpack_id).exclude(server_id=self.server_id).exists():
+            raise ValidationError({"modpack": "Сборка модов должна принадлежать тому же серверу."})
+
+
+class WipeEvent(models.Model):
+    """Событие вайпа: прошедшее, объявленное или с неизвестной датой."""
+
+    class Status(models.TextChoices):
+        OCCURRED = "occurred", "Прошедший"
+        ANNOUNCED = "announced", "Объявленный"
+        UNKNOWN = "unknown", "Неизвестный"
+
+    server = models.ForeignKey(
+        Server,
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="wipe_events",
+    )
+    wipe_type = models.CharField(  # noqa: DJ001 — отсутствие типа = NULL
+        "тип вайпа", max_length=32, null=True, blank=True, default=None
+    )
+    occurred_at = models.DateTimeField("дата вайпа", null=True, blank=True, default=None)
+    announced_for = models.DateTimeField("объявлен на", null=True, blank=True, default=None)
+    source_ref = models.CharField(  # noqa: DJ001 — отсутствие источника = NULL
+        "источник", max_length=500, null=True, blank=True, default=None
+    )
+    note = models.TextField("примечание", blank=True, default="")
+    status = models.CharField(
+        "статус",
+        max_length=16,
+        choices=Status.choices,
+        default=Status.UNKNOWN,
+        db_index=True,
+    )
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "событие вайпа"
+        verbose_name_plural = "события вайпов"
+        ordering = (
+            F("occurred_at").desc(nulls_last=True),
+            F("announced_for").desc(nulls_last=True),
+            "pk",
+        )
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["occurred", "announced", "unknown"]),
+                name="catalog_wipe_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status="occurred", occurred_at__isnull=False) | ~Q(status="occurred"),
+                name="catalog_wipe_occurred_requires_date",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    status="announced",
+                    announced_for__isnull=False,
+                    occurred_at__isnull=True,
+                )
+                | ~Q(status="announced"),
+                name="catalog_wipe_announced_requires_announcement",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    status="unknown",
+                    occurred_at__isnull=True,
+                    announced_for__isnull=True,
+                )
+                | ~Q(status="unknown"),
+                name="catalog_wipe_unknown_has_no_dates",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.server_id}: {self.status}"
+
+    def save(self, *args, **kwargs):
+        self._normalize_optional_fields()
+        self._validate_status_dates()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        self._normalize_optional_fields()
+        self._validate_status_dates()
+        super().clean()
+
+    def _normalize_optional_fields(self) -> None:
+        if self.wipe_type == "":
+            self.wipe_type = None
+        if self.source_ref == "":
+            self.source_ref = None
+        if not self.note:
+            self.note = ""
+
+    def _validate_status_dates(self) -> None:
+        if self.status == self.Status.OCCURRED and self.occurred_at is None:
+            raise ValidationError({"occurred_at": "Для прошедшего вайпа укажите дату."})
+        if self.status == self.Status.ANNOUNCED:
+            if self.announced_for is None:
+                raise ValidationError(
+                    {"announced_for": "Для объявленного вайпа укажите дату анонса."}
+                )
+            if self.occurred_at is not None:
+                raise ValidationError(
+                    {"occurred_at": "У объявленного вайпа не может быть даты проведения."}
+                )
+        if self.status == self.Status.UNKNOWN and (
+            self.occurred_at is not None or self.announced_for is not None
         ):
-            raise ValidationError(
-                {"modpack": "Сборка модов должна принадлежать тому же серверу."}
-            )
+            raise ValidationError({"status": "У вайпа с неизвестной датой не должно быть дат."})
