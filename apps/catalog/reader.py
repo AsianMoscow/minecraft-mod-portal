@@ -18,6 +18,7 @@ from django.db.models import Exists, F, OuterRef
 from django.db.models.functions import Trim
 
 from apps.catalog.models import (
+    GameFeature,
     Modpack,
     Server,
     ServerLink,
@@ -76,6 +77,13 @@ class ModInfo:
     mod_version: str | None
     modpack_id: int | None
     modpack_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class FeatureInfo:
+    id: int
+    key: str
+    value: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +151,7 @@ class ServerDetail:
     endpoint: EndpointInfo | None
     modpacks: tuple[ModpackInfo, ...]
     mods: tuple[ModInfo, ...]
+    features: tuple[FeatureInfo, ...]
     wipes: tuple[WipeInfo, ...]
     last_wipe: WipeInfo | None
     next_wipe: WipeInfo | None
@@ -484,6 +493,10 @@ def get_server_detail(
         .select_related("mod", "modpack")
         .order_by("mod__canonical_name", "pk")
     )
+    features = tuple(
+        FeatureInfo(id=feature.pk, key=feature.key, value=feature.value)
+        for feature in GameFeature.objects.filter(server_id=server.pk).order_by("key", "pk")
+    )
     wipes = tuple(
         _wipe_info(wipe)
         for wipe in WipeEvent.objects.filter(server_id=server.pk).order_by(
@@ -512,6 +525,7 @@ def get_server_detail(
         endpoint=_endpoint_info(server),
         modpacks=modpacks,
         mods=mods,
+        features=features,
         wipes=wipes,
         last_wipe=last_wipe,
         next_wipe=next_wipe,

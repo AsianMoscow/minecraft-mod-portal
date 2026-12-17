@@ -204,6 +204,22 @@
       {% endif %}
     </section>
 
+    <section class="server-section" id="osobennosti" aria-labelledby="osobennosti-title">
+      <h2 id="osobennosti-title">Особенности</h2>
+      {% if server.features %}
+        <dl class="server-facts">
+          {% for feature in server.features %}
+            <div>
+              <dt>{{ feature.key }}</dt>
+              <dd>{{ feature.value }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      {% else %}
+        <p class="muted">Особенности сервера: нет данных.</p>
+      {% endif %}
+    </section>
+
     <section class="server-section" id="opisanie" aria-labelledby="opisanie-title">
       <h2 id="opisanie-title">Описание</h2>
       {% if server.description %}

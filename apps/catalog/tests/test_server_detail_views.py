@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from django.test import Client
 
-from apps.catalog.models import Endpoint, Mod, Modpack, Server, ServerMod, WipeEvent
+from apps.catalog.models import Endpoint, GameFeature, Mod, Modpack, Server, ServerMod, WipeEvent
 from apps.catalog.reader import (
     MonitoringInfo,
     NotFound,
@@ -449,6 +449,38 @@ def test_server_detail_monitoring_empty_state_is_honest(client):
 
     detail = ServerReader.get_server_detail("no-monitoring")
     assert detail.monitoring is None
+
+
+@pytest.mark.django_db
+def test_server_detail_features_block_and_empty_state(client):
+    make_server("no-features").save()
+    empty_body = client.get("/servers/no-features/").content.decode()
+    assert 'id="osobennosti"' in empty_body
+    assert "Особенности" in empty_body
+    assert "Особенности сервера: нет данных." in empty_body
+
+    server = make_server("features")
+    GameFeature.objects.create(server=server, key="PvP", value="Разрешён")
+    GameFeature.objects.create(server=server, key="Экономика", value="<script>alert(1)</script>")
+    other = make_server("other-features")
+    GameFeature.objects.create(server=other, key="Чужая", value="Секрет")
+
+    response = client.get("/servers/features/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "pvp" in body
+    assert "Разрешён" in body
+    assert "экономика" in body
+    assert "<script>alert(1)</script>" not in body
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in body
+    assert "Чужая" not in body
+    assert body.index("pvp") < body.index("экономика")
+    detail = ServerReader.get_server_detail("features")
+    assert [(f.key, f.value) for f in detail.features] == [
+        ("pvp", "Разрешён"),
+        ("экономика", "<script>alert(1)</script>"),
+    ]
 
 
 @pytest.mark.django_db
