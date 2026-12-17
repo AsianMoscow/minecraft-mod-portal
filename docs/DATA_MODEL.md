@@ -35,7 +35,7 @@
 
 | Entity | Поля | Примечание |
 |---|---|---|
-| `CrawlSource` | server_id, url, enabled, robots_state, schedule_slot, next_due_at, last_checked_at | admin-approved, unique normalized URL |
+| `CrawlSource` | server_id, url, is_approved, enabled, robots_state, schedule_slot, next_due_at, last_checked_at, backoff_until, created_at, updated_at | admin-approved; unique `(server, normalized url)`; слот 0–287; URL только http(s) на портах 80/443 без учётных данных |
 | `CrawlRun` | source_id, started_at, completed_at?, outcome, pages_count, error_class?, extractor_version | idempotent, audit |
 | `DiscoveredFact` | run_id, server_id, field_path, normalized_value, evidence_excerpt?, source_url, fingerprint, fetched_at, confidence? | proposed only, not public truth |
 | `ChangeProposal` | server_id, base_version, status, created_at, updated_at, source_run_id, reviewer_id? | optimistic lock against manual edits |

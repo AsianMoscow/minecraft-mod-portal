@@ -414,12 +414,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-026 — Создать CrawlSource и правила доступа URL
 
-- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 014
+- **Статус:** DONE · **Модуль:** `crawler` · **Зависит от:** 014
 - **Действие:** Создать CrawlSource и правила доступа URL.
 - **Ожидаемый результат:** Таблица approved source, SSRF validator.
 - **Критерий приёмки / проверка:** Security tests для localhost, private IP, redirect, DNS rebinding.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** миграция `crawler.0001` добавляет только новую таблицу; внешних запросов нет, откат — миграция назад; production не затрагивается.
+- **Фактические тесты / коммит:** созданы приложение `apps.crawler` (`CrawlSource`: server FK, уникальный нормализованный URL на сервер, `is_approved=false` по умолчанию, `enabled`, `robots_state`, `schedule_slot` 0–287, `next_due_at`, `last_checked_at`, `backoff_until`; миграция `crawler.0001_initial`) и `apps/crawler/ssrf.py` — строгая проверка URL (`http/https`, порты 80/443, без учётных данных, блокировка localhost/private/loopback/link-local/multicast/reserved IP, проверка всех DNS-ответов, `validate_redirect` с повторной валидацией, без кеша DNS). Тесты `test_ssrf.py` и `test_models.py` — 46 passed; в изолированном окружении `scripts/check-local.sh apps/crawler` — 46 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-026.
 
 ### T-027 — Создать модель CrawlRun и очередь задания с дедупликацией
 
