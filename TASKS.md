@@ -19,7 +19,7 @@
 | AUD-00 | Сверить Git/документацию и зарегистрировать AUD-00–AUD-13 с декомпозицией; проверка: `git status`, `git log`, карточки в TASKS, diff --check. | DONE |
 | AUD-01 | Синхронизировать HANDOFF/TASKS/CONTRACTS/SPEC с фактом: Git ahead, Playwright, незавершённые интеграции; перепроверить DONE-статусы. | TODO |
 | AUD-02 | Полная изоляция тестов: `CELERY_BROKER_URL`/`CELERY_RESULT_BACKEND`/eager, temp media/backups, тесты изоляции, базовый полный прогон. | IN_PROGRESS |
-| AUD-03 | Мониторинг: DNS/IP/SRV-проверка конечного адреса, закрепление адреса, атомарный sampler без повторного ping, backoff scheduler. | TODO |
+| AUD-03 | Мониторинг: DNS/IP/SRV-проверка конечного адреса, закрепление адреса, атомарный sampler без повторного ping, backoff scheduler. Проверено: `bash scripts/check-local.sh apps/monitoring -q` — 73 passed; Ruff OK; сетевой helper отклоняет private/loopback/mixed DNS, sampler использует cache-lock на endpoint+window. | DONE |
 | AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | TODO |
 | AUD-05 | Модерация: реализовать propose_change/list_pending, передачу фактов crawler→moderation, дедупликацию и provenance. | TODO |
 | AUD-06 | Применение/откат: mods, modpack, wipes, gameplay, links; частичное принятие, блокировки, массовые dry-run/execute. | TODO |

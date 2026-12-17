@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from apps.monitoring.java import StatusSnapshot
 from apps.monitoring.models import StatusSample
+from apps.monitoring.network import NetworkSafetyError, resolve_public_address
 
 UNCONNECTED_PING_ID = 0x01
 UNCONNECTED_PONG_ID = 0x1C
@@ -161,9 +162,12 @@ def ping_bedrock(
     started = clock()
     sock: socket.socket | None = None
     try:
+        send_host = host
+        if socket_factory is socket.socket:
+            send_host = resolve_public_address(host, port, sock_type=socket.SOCK_DGRAM)
         sock = socket_factory(socket.AF_INET, socket.SOCK_DGRAM)
         sock.settimeout(timeout)
-        sock.sendto(request, (host, port))
+        sock.sendto(request, (send_host, port))
         packet, _address = sock.recvfrom(MAX_PONG_SIZE)
         elapsed_ms = max(0, round((clock() - started) * 1000))
         pong = parse_unconnected_pong(packet, expected_ping_time=ping_time)
@@ -195,6 +199,13 @@ def ping_bedrock(
             StatusSample.Availability.ERROR,
             checked_at=checked_at,
             error_code="dns_error",
+        )
+    except NetworkSafetyError as exc:
+        return _snapshot(
+            server_id,
+            StatusSample.Availability.ERROR,
+            checked_at=checked_at,
+            error_code=exc.code,
         )
     except BedrockProtocolError:
         return _snapshot(

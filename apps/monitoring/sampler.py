@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from django.core.cache import cache
 from django.utils import timezone
 
 from apps.catalog.models import Endpoint
@@ -65,26 +66,41 @@ def check_endpoint(
     if existing is not None:
         return snapshot_from_sample(existing)
 
-    java_func = ping_java_func if ping_java_func is not None else ping_java
-    bedrock_func = ping_bedrock_func if ping_bedrock_func is not None else ping_bedrock
-    ping = java_func if endpoint.edition == "java" else bedrock_func
-    snapshot = ping(
-        endpoint.server_id,
-        endpoint.hostname,
-        endpoint.port,
-        now=lambda: current,
-    )
+    lock_key = f"monitoring:sample-lock:{endpoint.pk}:{window_start.isoformat()}"
+    if not cache.add(lock_key, 1, timeout=180):
+        existing = StatusSample.objects.filter(
+            endpoint=endpoint, window_start=window_start
+        ).first()
+        return snapshot_from_sample(existing) if existing is not None else None
+    try:
+        existing = StatusSample.objects.filter(
+            endpoint=endpoint, window_start=window_start
+        ).first()
+        if existing is not None:
+            return snapshot_from_sample(existing)
 
-    sample, _created = StatusSample.objects.get_or_create(
-        endpoint=endpoint,
-        window_start=window_start,
-        defaults={
-            "checked_at": snapshot.checked_at,
-            "availability": snapshot.availability,
-            "players_online": snapshot.players_online,
-            "players_max": snapshot.players_max,
-            "latency_ms": snapshot.latency_ms,
-            "error_code": snapshot.error_code,
-        },
-    )
-    return snapshot_from_sample(sample)
+        java_func = ping_java_func if ping_java_func is not None else ping_java
+        bedrock_func = ping_bedrock_func if ping_bedrock_func is not None else ping_bedrock
+        ping = java_func if endpoint.edition == "java" else bedrock_func
+        snapshot = ping(
+            endpoint.server_id,
+            endpoint.hostname,
+            endpoint.port,
+            now=lambda: current,
+        )
+
+        sample, _created = StatusSample.objects.get_or_create(
+            endpoint=endpoint,
+            window_start=window_start,
+            defaults={
+                "checked_at": snapshot.checked_at,
+                "availability": snapshot.availability,
+                "players_online": snapshot.players_online,
+                "players_max": snapshot.players_max,
+                "latency_ms": snapshot.latency_ms,
+                "error_code": snapshot.error_code,
+            },
+        )
+        return snapshot_from_sample(sample)
+    finally:
+        cache.delete(lock_key)

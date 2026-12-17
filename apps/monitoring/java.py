@@ -18,6 +18,7 @@ from datetime import datetime
 from django.utils import timezone
 
 from apps.monitoring.models import StatusSample
+from apps.monitoring.network import NetworkSafetyError, resolve_public_address
 
 PROTOCOL_VERSION = 47
 NEXT_STATE_STATUS = 1
@@ -377,8 +378,11 @@ def ping_java(
 
     started = clock()
     sock: socket.socket | None = None
+    connect_host = target_host
     try:
-        sock = connector((target_host, target_port), timeout=timeout)
+        if connector is socket.create_connection:
+            connect_host = resolve_public_address(target_host, target_port)
+        sock = connector((connect_host, target_port), timeout=timeout)
         sock.settimeout(timeout)
         sock.sendall(build_handshake(target_host, target_port) + build_status_request())
         packet = _read_packet(sock)
@@ -413,6 +417,13 @@ def ping_java(
             StatusSample.Availability.ERROR,
             checked_at=now(),
             error_code="dns_error",
+        )
+    except NetworkSafetyError as exc:
+        return _snapshot(
+            server_id,
+            StatusSample.Availability.ERROR,
+            checked_at=now(),
+            error_code=exc.code,
         )
     except (ProtocolError, ValueError):
         return _snapshot(
