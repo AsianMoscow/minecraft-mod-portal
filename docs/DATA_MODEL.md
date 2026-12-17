@@ -58,7 +58,7 @@
 
 | Entity | Поля | Примечание |
 |---|---|---|
-| `AuditEvent` | actor_id?, actor_type, verb, target, request_id?, metadata_redacted, created_at | append only на уровне app |
+| `AuditEvent` (реализовано: `apps.audit`, T-044a) | id, actor_id?, actor_type (`user`/`system`), verb, target_type, target_id, request_id?, job_id?, before_hash?, after_hash?, metadata_redacted, created_at | append-only на уровне приложения: изменение/удаление через модель запрещены; actor `user` требует actor_id, `system` — NULL; metadata_redacted — JSON-объект до 4096 байт; индексы по `(actor_id, -created_at)` и `(target_type, target_id, -created_at)`; UI редактирования нет |
 | `BackupJob` | id, requester_id, created_at, state, archive_path?, checksum?, size_bytes?, expires_at?, error_code? | локальный временный файл, admin only |
 
 ## Принципы

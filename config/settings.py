@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.catalog",
+    "apps.audit",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
