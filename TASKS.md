@@ -630,12 +630,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-050 — Создать BackupJob и request_export admin-only
 
-- **Статус:** TODO · **Модуль:** `backup` · **Зависит от:** 003,011
+- **Статус:** DONE · **Модуль:** `backup` · **Зависит от:** 003,011
 - **Действие:** Создать BackupJob и request_export admin-only.
 - **Ожидаемый результат:** Async job state, audit.
 - **Критерий приёмки / проверка:** Unit/HTTP tests admin vs user; no public archive path.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** 125 passed in 46.95s (`bash scripts/check-local.sh apps/backup apps/audit apps/accounts`), check/makemigrations/Ruff OK; коммит T-050.
 
 ### T-051 — Собрать согласованный pg_dump + media + manifest/checksums
 

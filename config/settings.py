@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.catalog",
     "apps.audit",
+    "apps.backup",
     "apps.monitoring",
     "apps.crawler",
     "apps.moderation",

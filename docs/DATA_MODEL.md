@@ -61,7 +61,7 @@
 | Entity | Поля | Примечание |
 |---|---|---|
 | `AuditEvent` (реализовано: `apps.audit`, T-044a) | id, actor_id?, actor_type (`user`/`system`), verb, target_type, target_id, request_id?, job_id?, before_hash?, after_hash?, metadata_redacted, created_at | append-only на уровне приложения: изменение/удаление через модель запрещены; actor `user` требует actor_id, `system` — NULL; metadata_redacted — JSON-объект до 4096 байт; индексы по `(actor_id, -created_at)` и `(target_type, target_id, -created_at)`; UI редактирования нет |
-| `BackupJob` | id, requester_id, created_at, state, archive_path?, checksum?, size_bytes?, expires_at?, error_code? | локальный временный файл, admin only |
+| `BackupJob` | id, requester_id, status (`queued`/`running`/`ready`/`failed`), requested_at, started_at?, finished_at?, archive_path_internal, sha256, size_bytes?, expires_at?, error_code, created_at, updated_at | локальный временный файл, admin only; индексы по статусу/времени и requester/времени; `ready` требует finished_at, путь, sha256 и размер |
 
 ## Принципы
 

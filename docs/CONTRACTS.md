@@ -134,6 +134,8 @@
 
 До реализации DTO могут корректироваться с одобрением общего плана. После принятия v1 тестов менять только совместимо: новые optional-поля/методы, не меняющие семантику старых. Отмена/замена требует ADR, v2 и поддерживаемого миграционного окна.
 
+- T-050: `apps.backup.models.BackupJob` (статусы `queued|running|ready|failed`, requester PROTECT, внутренний путь архива не публикуется в DTO/HTTP; ready требует finished_at, archive_path_internal, sha256 и size_bytes), `Exporter.v1.request_export(actor, *, now=None, enqueue=None) -> BackupJobInfo` — только активный admin (`backup.export`), активное задание возвращается с `created=False` без дубля/аудита; новое задание `queued` с `expires_at=now+24h`, аудит `backup.requested.v1`, enqueue `backup.process_export`; `get_job(job_id) -> BackupJobInfo|NotFound`; HTTP `POST /control/backup/export/` — admin-only 202 JSON без пути (403/405/CSRF), `GET /control/backup/` пока заглушка. Исполнение архива — T-051.
+
 ### `audit.AuditReader.v1` и dashboard-страницы (T-049)
 - `AuditReader.query_events(filters, page=1, page_size=20) -> AuditPage` и `get_event(event_id)` — только чтение AuditEvent; фильтры `actor_id`, `verb`, `target_type`, `target_id`, `date_from`, `date_to` (ISO date/datetime, naive трактуется как UTC, `date_from <= date_to`), пагинация 1..100, строгая валидация.
 - `/control/audit/` и `/control/audit/<id>/` — admin-only просмотр журнала с фильтрами и деталями; `/control/users/` — read-only список пользователей; `/control/community/` — read-only обзор pending-отзывов и открытых жалоб; `/control/servers/` и `/control/servers/<id>/edit/` — admin-only список и ручная правка через `catalog.ServerEditor.update_server` с optimistic conflict (409), CSRF и аудитом; остальные разделы пока заглушки.

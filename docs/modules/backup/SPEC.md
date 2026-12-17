@@ -75,7 +75,7 @@ Admin permission and CSRF, worker retries, archive integrity/checksum, no secret
 **BACKUP-01 — Создать BackupJob и request_export permissions.**  
 Ожидаемый результат: Модель + служба постановки задачи.  
 Критерий/проверка: HTTP admin 202/user 403, CSRF tests.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-050).**
 
 **BACKUP-02 — Реализовать logical dump PostgreSQL.**  
 Ожидаемый результат: Файл БД в private temp storage.  

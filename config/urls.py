@@ -13,6 +13,7 @@ urlpatterns = [
     path("", core_views.home, name="home"),
     path("catalog/", include("apps.catalog.urls")),
     path("control/moderation/", include("apps.moderation.urls")),
+    path("control/backup/", include("apps.backup.urls")),
     path("control/", include("apps.dashboard.urls")),
     path("manage/crawler/", include("apps.crawler.urls")),
     path("knowledge/", include("apps.knowledge.urls")),
