@@ -450,12 +450,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-030 — Добавить извлечение вайпов и ссылок на источники
 
-- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 029
+- **Статус:** DONE · **Модуль:** `crawler` · **Зависит от:** 029
 - **Действие:** Добавить извлечение вайпов и ссылок на источники.
 - **Ожидаемый результат:** DiscoveredFact(wipe) с evidence/fingerprint.
 - **Критерий приёмки / проверка:** HTML fixture tests дата анонса vs факта, пустая страница.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** `apps/crawler/extract.py`: `DiscoveredFact`, `make_fact`, `compute_fingerprint`, `extract_wipe_facts`, `extract_source_link_facts`, `extract_discovered_facts`; даты из `<time datetime>`/ISO/`dd.mm.yyyy`/русских месяцев и относительных слов при `published_at`, различение `wipe.last` (состоялся) и `wipe.next` (анонс), неоднозначные/пустые страницы не дают фактов, ссылки нормализуются через SSRF-валидатор, дедуплицируются и ограничиваются; `apps/crawler/tests/fixtures/*.html`, `test_extract.py` — 11 tests; `apps/crawler` — 101 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-030.
 
 ### T-031 — Добавить извлечение модов/сборок/особенностей
 

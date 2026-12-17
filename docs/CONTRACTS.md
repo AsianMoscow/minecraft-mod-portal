@@ -56,6 +56,7 @@
 - `request_manual_crawl(actor_admin_id, source_id) -> JobHandle | RateLimited`.
 - `get_run(source_id, run_id) -> CrawlRunSummary`.
 - Выход discovery: `DiscoveredFact{server_id,field_key,value,source_url,fetched_at,extractor_version,evidence?,confidence?,fingerprint}`.
+- `apps.crawler.extract`: `extract_discovered_facts(html, *, server_id, source_url, fetched_at, published_at=?, ...)` возвращает кортеж `DiscoveredFact` без записи в БД и без сетевых запросов. `source_url` и `value`-ссылки нормализуются через SSRF-валидатор; `fetched_at`/`published_at` обязательны timezone-aware, `fetched_at` приводится к UTC. Вайп извлекается только при однозначной дате и статусе: состоявшийся — `field_key="wipe.last"`, анонс — `field_key="wipe.next"`, `value` — ISO-дата; относительные даты («вчера»/«завтра») без `published_at` и неоднозначные формулировки пропускаются. Ссылки — `field_key="source.link"`, `value` — нормализованный URL; опасные схемы/адреса и self-ссылки отбрасываются, дубли удаляются, число ссылок ограничено `max_links`. `fingerprint` — SHA-256 канонического JSON `{server_id,field_key,value,source_url}`; evidence обрезается до 500 символов (для ссылок — 300).
 - Нельзя публиковать `DiscoveredFact` напрямую.
 
 ### `moderation.ProposalService.v1`

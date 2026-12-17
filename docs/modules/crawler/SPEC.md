@@ -1,6 +1,6 @@
 # Модуль `crawler` — Веб-паук публичных сайтов Minecraft-серверов
 
-**Статус:** техническое задание v0.1 (проект); реализация: T-026 (CrawlSource и SSRF-валидатор), T-027 (CrawlRun и очередь с дедупликацией), T-028 (суточное распределение слотов), T-029 (безопасный HTTP-адаптер с robots и квотами).
+**Статус:** техническое задание v0.1 (проект); реализация: T-026 (CrawlSource и SSRF-валидатор), T-027 (CrawlRun и очередь с дедупликацией), T-028 (суточное распределение слотов), T-029 (безопасный HTTP-адаптер с robots и квотами), T-030 (извлечение вайпов и ссылок на источники).
 **Дата:** 2026-12-17.  
 **Приоритет:** AGENTS.md → ARCHITECTURE.md → CONTRACTS.md → это ТЗ.
 
@@ -24,7 +24,7 @@
 
 ## 5. Модель данных, миграции и индексы
 
-`CrawlSource(server_id,url,enabled,schedule_slot,next_due_at,last_checked_at,backoff_until?)`, `CrawlRun(source_id,times,outcome,bytes,pages,error_code,extractor_version)`, `DiscoveredFact(server_id,run_id,field_path,value_json,source_url,fetched_at,evidence_excerpt,fingerprint,confidence?)`. Unique normalized source+server, fingerprints for dedup.
+`CrawlSource(server_id,url,enabled,schedule_slot,next_due_at,last_checked_at,backoff_until?)`, `CrawlRun(source_id,times,outcome,bytes,pages,error_code,extractor_version)`, `DiscoveredFact(server_id,run_id,field_key,value,source_url,fetched_at,extractor_version,evidence,fingerprint,confidence?)`. Unique normalized source+server, fingerprints for dedup.
 
 **Миграции:** выполнять в отдельном атомарном шаге; индексировать реальные запросы, `makemigrations --check --dry-run` и `migrate` в dev. Для удаления/пересоздания данных готовить план отката, не накатывать миграцию в production без approval.
 
@@ -95,7 +95,7 @@ Fixtures news (wipe announced vs occurred), mod list and false mentions, unavail
 **CRAWLER-05 — Парсить анонсы вайпов.**  
 Ожидаемый результат: DiscoveredFact wipe с source и датой.  
 Критерий/проверка: Fixtures old/new/relative date/ambiguous.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-030).**
 
 **CRAWLER-06 — Парсить моды, модпаки, особенности.**  
 Ожидаемый результат: Typed facts with evidence and normalization.  
