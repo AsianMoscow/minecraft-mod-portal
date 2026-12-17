@@ -16,6 +16,7 @@ def test_create_user_hashes_password_and_defaults():
     assert user.is_active is True
     assert user.is_staff is False
     assert user.is_superuser is False
+    assert user.role == "user"
 
 
 @pytest.mark.django_db
@@ -27,6 +28,7 @@ def test_create_superuser_has_admin_flags():
     )
     assert user.is_staff is True
     assert user.is_superuser is True
+    assert user.role == "admin"
 
 
 @pytest.mark.django_db

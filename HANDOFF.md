@@ -23,16 +23,17 @@
 - **Nginx mmp:** `/etc/nginx/sites-available/mmp.big-black.store` + симлинк, HTTPS Let's Encrypt до 2027-03-17, HTTP 80 → 301, `proxy_pass http://127.0.0.1:8001`, статика `/opt/mmp/staticfiles/`, медиа `/opt/mmp/media/`. Сейчас HTTPS отдаёт 502 (приложение ещё не запущено).
 - **SSH:** рабочий доступ — через постоянный туннель на роутере `openwrt-one` (procd-сервис `/etc/init.d/mmp-tunnel`, `/usr/bin/mmp-tunnel.sh`, `BindInterface=est`, `192.168.1.1:2222 → VPS:22`, ключ `/root/.ssh/id_mmp_tunnel`). На Windows `Host mmp-vps` смотрит на `192.168.1.1:2222` с `HostKeyAlias 89.125.159.215`; все команды идут через Git OpenSSH (`C:\Program Files\Git\usr\bin\ssh.exe`). Прямой SSH до VPS периодически не проходит KEXINIT — это норма для данного канала, не отключать проверку ключа.
 - **Приложение на VPS:** исходники в `/opt/mmp/app`, `.env` (chmod 600, секреты сгенерированы на VPS, вне Git), `compose.prod.yaml`; стек `portal-prod` запущен: `portal-prod-web-1` (127.0.0.1:8001→8000, healthy), `db`, `redis`, `worker`, `beat` — Up/healthy; пустая БД `mmp` пересоздана по согласованию (volume сохранён), миграции применены с `accounts.0001_initial` (custom `accounts.User`, `AUTH_USER_MODEL=accounts.User`) до `admin.0001_initial`; `collectstatic` → 127 файлов в `/opt/mmp/staticfiles` (владелец UID 10001), media — `/opt/mmp/media`. Образ `mmp-web:0.1.0` (prod) пересобран; `dev`-образ `mmp-web:dev` собран для тестов.
-- **Проверенный публичный результат:** `http://mmp.big-black.store` → 301 на HTTPS; `https://mmp.big-black.store/health/live` → 200; `/health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `/django-admin/login/` → 200; `/static/admin/css/base.css` → 200. Пользовательских страниц пока нет (root `/` → 404).
+- **Проверенный публичный результат:** `http://mmp.big-black.store` → 301 на HTTPS; `https://mmp.big-black.store/` (главная-заглушка со светлой темой) → 200; `/login/` (CSRF-форма) → 200; `/logout/` только POST; `/health/live` и `/health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `/django-admin/login/` и статика → 200.
+- **Аккаунты:** `accounts.User` с ролью `user`/`admin` (миграция `accounts.0002`), матрица полномочий `apps/accounts/permissions.py` (`catalog.manage`, `moderation.decide`, `backup.export` — admin; `profile.view_self` — user/admin), `PublicProfile`/`get_public_profile`. Суперпользователь/админ в production пока не создан (нет согласованного пароля/процесса).
 - **Dev-окружение (`portal-dev`):** `compose.dev.yaml` + `.env.dev` (chmod 600, значения только dev); сервисы `portal-dev-web-1` (127.0.0.1:8002→8000, runserver), `db`, `redis`, `worker`, `beat` — Up/healthy; миграции применены; `curl 127.0.0.1:8002/health/ready` → 200. Отдельные сеть `portal-dev_default` и volume `portal-dev_pgdata`; production не затронут.
 - **Контейнеры:** 5 сервисов `portal-prod` + 5 сервисов `portal-dev` + существующий `amnezia-awg2` (не трогали). **Тесты:** локально `pytest` (без DB-тестов) + `ruff` ok; на VPS в dev-образе с тестовой БД (`--network portal-prod_default --env-file .env -e POSTGRES_HOST=db mmp-web:dev pytest`) → 12 passed; проверены сборка образов, `manage.py check`, миграции, health/static через HTTPS.
 - **SSH-туннель:** роутерный сервис `mmp-tunnel` использует `BindInterface=est` (интерфейс `poland` периодически недоступен), автопереподключение работает; при обрыве туннеля повторить команду через 15–30 с.
 
 ## Следующее действие
 
-1. T-010/T-011 (accounts): login/logout/CSRF и серверная матрица ролей admin/user; затем минимальная публичная главная/каталог (T-012+).
-2. Настроить CI на GitHub Actions (выбор владельца — после T-011).
-3. Ввести `docs/DATA_MODEL.md` в соответствие с `accounts.User` и миграциями.
+1. T-012+: модели каталога (`Server`, `Endpoint`, моды, вайпы) и первая публичная страница каталога.
+2. T-015/T-016: `ServerEditor.v1` (admin-only) и `ServerReader.v1`.
+3. Настроить CI на GitHub Actions и ввести `docs/DATA_MODEL.md` в соответствие с `accounts.User` и миграциями.
 
 ## Блокеры / вопросы к владельцу
 
