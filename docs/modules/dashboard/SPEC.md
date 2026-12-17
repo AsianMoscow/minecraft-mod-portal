@@ -95,7 +95,7 @@ E2E admin-only/CSRF, keyboard/mobile layout, быстрые paginated views, м�
 **DASHBOARD-05 — Реализовать mass-action dry-run/confirm.**
 Ожидаемый результат: Batch executor/report with audit.
 Критерий/проверка: Integration tests partial success/fail + rate limit.
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-048): batch dry-run/confirm с частичными ошибками и аудитом, тесты 6 passed.**
 
 **DASHBOARD-06 — Подключить audit log и backup UI.**
 Ожидаемый результат: History/export tabs.

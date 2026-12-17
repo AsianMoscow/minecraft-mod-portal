@@ -612,12 +612,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-048 — Добавить массовые операции с dry-run и подтверждением
 
-- **Статус:** TODO · **Модуль:** `dashboard` · **Зависит от:** 046,035
+- **Статус:** DONE · **Модуль:** `dashboard` · **Зависит от:** 046,035
 - **Действие:** Добавить массовые операции с dry-run и подтверждением.
 - **Ожидаемый результат:** Batch actions в рамках прав.
 - **Критерий приёмки / проверка:** Integration partial failures/audit; no unapproved bulk publish.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** `bash scripts/check-local.sh apps/dashboard apps/moderation apps/audit` — 109 passed in 85.90s; после правки E501 `bash scripts/check-local.sh apps/dashboard/tests/test_batch.py` — 6 passed in 14.51s; ruff All checks passed; коммит T-048.
 
 ### T-049 — Добавить просмотр журнала, пользователей и ручные правки
 

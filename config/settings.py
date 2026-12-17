@@ -154,6 +154,7 @@ COMMUNITY_REPORT_RATE_LIMIT = int(os.environ.get("COMMUNITY_REPORT_RATE_LIMIT", 
 COMMUNITY_REPORT_RATE_WINDOW_SECONDS = int(
     os.environ.get("COMMUNITY_REPORT_RATE_WINDOW_SECONDS", "3600")
 )
+DASHBOARD_BATCH_MAX_ITEMS = int(os.environ.get("DASHBOARD_BATCH_MAX_ITEMS", "50"))
 
 # HTTPS/безопасность включаются в production через окружение.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

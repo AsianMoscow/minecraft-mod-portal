@@ -6,6 +6,7 @@ app_name = "dashboard"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("batch/", views.batch, name="batch"),
     path(
         "servers/",
         views.section,

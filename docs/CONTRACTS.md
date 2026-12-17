@@ -80,6 +80,9 @@
 ### `dashboard.Kpi.v1`
 - `/control/` (только admin, GET) показывает read-only сводки из сервисов: `monitoring.reader.overview()` (online/offline/error/unknown/stale по сохранённым замерам, без live ping), `crawler.metrics.crawl_summary()` (total_runs, queued, running, errors_24h по failed/blocked с completed_at за 24 часа, last_run_at; при total_runs=0 показывается честное «Запусков обхода ещё не было»), `moderation.service.pending_count()`/`conflicted_count()`. Неизвестные значения не превращаются в ноль; представление не выполняет записей в доменные модели. Реализовано в T-047.
 
+### `dashboard.BatchService.v1`
+- `batch_proposals(actor, proposal_ids, action, *, dry_run=True, confirm=False, note="") -> BatchResult`: только активный admin (`catalog.manage` и `moderation.decide`), `action` ∈ `accept|reject`, список id положительных уникальных до `DASHBOARD_BATCH_MAX_ITEMS`; dry-run не пишет и не требует подтверждения, execute без `confirm=True` поднимает `ConfirmationRequired`; каждый элемент проверяется (статус, версия, diff, ручные блокировки, запрет массовой публикации `visibility=published`), частичные ошибки возвращаются в `results`; при execute пишется событие аудита `moderation.batch_decided.v1`. UI: `/control/batch/` (GET — выбор pending/conflicted, POST preview/confirm, только admin). Реализовано в T-048.
+
 ### `accounts.Identity.v1`
 - `get_public_profile(user_id) -> PublicProfile | None`: только `id`, `username`, `date_joined`; отсутствующий или неактивный пользователь → `None`.
 - `require_permission(actor, permission) -> bool/PermissionDenied`.
