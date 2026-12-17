@@ -641,6 +641,46 @@ def test_server_detail_community_block_is_honest_placeholder(client):
 
 
 @pytest.mark.django_db
+def test_server_detail_sources_block_is_honest_placeholder(client):
+    make_server("sources")
+
+    response = client.get("/servers/sources/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert 'id="istochniki"' in body
+    assert "Источники" in body
+    assert "Изменения веб-паука: нет данных." in body
+    assert "Ссылка-источник: нет данных." in body
+    assert "Даты обнаружения и одобрения: нет данных." in body
+
+
+@pytest.mark.django_db
+def test_server_detail_all_eight_sections_no_js(client):
+    make_server("all-sections")
+
+    response = client.get("/servers/all-sections/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    section_ids = (
+        "osnovnoe",
+        "modi-i-sborki",
+        "vaipy",
+        "monitoring",
+        "media",
+        "osobennosti",
+        "soobshchestvo",
+        "istochniki",
+    )
+    positions = [body.index(f'id="{section_id}"') for section_id in section_ids]
+    assert positions == sorted(positions)
+    assert "<script" not in body.lower()
+    assert "onclick=" not in body.lower()
+    assert "hx-" not in body.lower()
+
+
+@pytest.mark.django_db
 def test_server_detail_monitoring_filled_status_and_series(client, monkeypatch):
     server = make_server("monitored")
     checked = datetime(2026, 12, 17, 10, 0, tzinfo=UTC)
