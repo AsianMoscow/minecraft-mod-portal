@@ -13,7 +13,6 @@ from apps.accounts.permissions import permission_required
 # показывают только название раздела и отсутствие данных.
 PLACEHOLDER_SECTIONS: dict[str, str] = {
     "servers": "Серверы",
-    "moderation": "Модерация",
     "crawler": "Веб-паук",
     "audit": "Журнал действий",
     "backup": "Резервные копии",
@@ -23,6 +22,13 @@ PLACEHOLDER_SECTIONS: dict[str, str] = {
 
 def _nav_items() -> list[dict[str, str]]:
     items = [{"key": "home", "label": "Обзор", "url": reverse("dashboard:home")}]
+    items.append(
+        {
+            "key": "moderation",
+            "label": "Модерация",
+            "url": reverse("moderation:proposal-list"),
+        }
+    )
     for key, label in PLACEHOLDER_SECTIONS.items():
         items.append(
             {
@@ -34,12 +40,13 @@ def _nav_items() -> list[dict[str, str]]:
     return items
 
 
-def _render_control(
+def render_control(
     request: HttpRequest,
     template_name: str,
     *,
     active_section: str,
     extra: dict[str, object] | None = None,
+    status: int = 200,
 ) -> HttpResponse:
     context: dict[str, object] = {
         "nav_items": _nav_items(),
@@ -47,7 +54,22 @@ def _render_control(
     }
     if extra:
         context.update(extra)
-    return render(request, template_name, context)
+    return render(request, template_name, context, status=status)
+
+
+def _render_control(
+    request: HttpRequest,
+    template_name: str,
+    *,
+    active_section: str,
+    extra: dict[str, object] | None = None,
+) -> HttpResponse:
+    return render_control(
+        request,
+        template_name,
+        active_section=active_section,
+        extra=extra,
+    )
 
 
 @permission_required("catalog.manage")

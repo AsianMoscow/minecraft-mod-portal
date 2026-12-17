@@ -13,12 +13,6 @@ urlpatterns = [
         name="servers",
     ),
     path(
-        "moderation/",
-        views.section,
-        {"section_key": "moderation"},
-        name="moderation",
-    ),
-    path(
         "crawler/",
         views.section,
         {"section_key": "crawler"},

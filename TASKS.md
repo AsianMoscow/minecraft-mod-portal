@@ -513,12 +513,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-037 — Создать UI очереди предложений и диффа
 
-- **Статус:** TODO · **Модуль:** `moderation` · **Зависит от:** 035,036,046
+- **Статус:** DONE · **Модуль:** `moderation` · **Зависит от:** 035,036,046
 - **Действие:** Создать UI очереди предложений и диффа.
 - **Ожидаемый результат:** Собственные admin страницы old/new/source.
 - **Критерий приёмки / проверка:** UI/E2E test accept/reject/partial flow.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** интерфейс использует только сервис `decide_proposal` и не обходит optimistic lock/блокировки; откат — revert коммита.
+- **Фактические тесты / коммит:** добавлены `apps/moderation/views.py`, `urls.py`, шаблоны `moderation/proposal_list.html` и `proposal_detail.html`, маршруты `/control/moderation/`, `/control/moderation/proposals/<id>/`, `/control/moderation/proposals/<id>/decide/`; очередь показывает pending/conflicted, детали — «было → стало» по каждому `FieldDiff`, источник (`CrawlSource.url`/запуск), историю решений и ручные блокировки; POST-форма решения с CSRF передаёт `action`, `expected_server_version`, отмеченные `accepted_paths`, комментарий и вызывает `decide_proposal`; ошибки валидации — 400, конфликт версии/блокировка — 409 без изменений, успех — PRG-redirect с сообщением. `moderation:proposal-list` встроен в навигацию `dashboard` вместо заглушки, добавлены messages/CSS в `base_control.html`. Тесты `apps/moderation/tests/test_ui.py` — 10 tests (403/405, очередь/детали/источник, accept/reject/partial, блокировка, конфликт версии, валидация, CSRF, XSS); `bash scripts/check-local.sh apps/moderation apps/dashboard` — 51 passed, check/makemigrations/Ruff OK; `git diff --check`, secret scan OK. Коммит T-037.
 
 ### T-038 — Создать Review/Report/Comment и статусы модерации
 

@@ -1,0 +1,55 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Модерация предложений — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Модерация предложений</h1>
+  <p class="muted">Здесь собраны предложения изменить карточки серверов на основании данных веб-паука. Изменения применяются только после решения администратора.</p>
+
+  <h2>Очередь</h2>
+  {% if actionable %}
+  <ul class="proposal-list">
+    {% for proposal in actionable %}
+    <li>
+      <div>
+        <a href="{% url 'moderation:proposal-detail' proposal.pk %}"><strong>{{ proposal.server.name }}</strong></a>
+        <span class="badge{% if proposal.status == 'conflicted' %} badge-warning{% endif %}">{% for value, label in status_labels.items %}{% if value == proposal.status %}{{ label }}{% endif %}{% endfor %}</span>
+      </div>
+      <div class="proposal-meta">
+        <span>Предложение #{{ proposal.pk }}</span>
+        <span>Версия сервера при подготовке: {{ proposal.base_version }}</span>
+        <span>Создано: {{ proposal.created_at|date:"Y-m-d H:i" }} UTC</span>
+        {% if proposal.source_run and proposal.source_run.source_id %}
+        <span>Источник: {{ proposal.source_run.source.url }}</span>
+        {% else %}
+        <span>Источник: нет данных</span>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted" role="status">Очередь пуста: нет предложений, ожидающих решения.</p>
+  {% endif %}
+
+  <h2>Последние решения</h2>
+  {% if resolved %}
+  <ul class="proposal-list">
+    {% for proposal in resolved %}
+    <li>
+      <div>
+        <a href="{% url 'moderation:proposal-detail' proposal.pk %}"><strong>{{ proposal.server.name }}</strong></a>
+        <span class="badge">{% for value, label in status_labels.items %}{% if value == proposal.status %}{{ label }}{% endif %}{% endfor %}</span>
+      </div>
+      <div class="proposal-meta">
+        <span>Предложение #{{ proposal.pk }}</span>
+        <span>Обновлено: {{ proposal.updated_at|date:"Y-m-d H:i" }} UTC</span>
+        {% if proposal.reviewer %}<span>Проверяющий: {{ proposal.reviewer.username }}</span>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted" role="status">Решённых предложений пока нет.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -69,7 +69,7 @@ def test_all_nav_sections_are_admin_only_and_have_active_state(users):
     admin_client.force_login(admin)
     user_client = Client()
     user_client.force_login(user)
-    keys = ["servers", "moderation", "crawler", "audit", "backup", "users"]
+    keys = ["servers", "crawler", "audit", "backup", "users"]
     for key in keys:
         url = reverse(f"dashboard:{key}")
         response = admin_client.get(url)
@@ -78,6 +78,11 @@ def test_all_nav_sections_are_admin_only_and_have_active_state(users):
         assert "Раздел ещё не подключён." in html
         assert f'href="{url}" aria-current="page"' in html
         assert user_client.get(url).status_code == 403
+    moderation_url = reverse("moderation:proposal-list")
+    moderation_response = admin_client.get(moderation_url)
+    assert moderation_response.status_code == 200
+    assert f'href="{moderation_url}" aria-current="page"' in moderation_response.content.decode()
+    assert user_client.get(moderation_url).status_code == 403
 
 
 @pytest.mark.django_db
