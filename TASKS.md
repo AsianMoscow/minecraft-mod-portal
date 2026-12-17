@@ -504,12 +504,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-036 — Обработать optimistic conflict, ручные блокировки, rollback proposal
 
-- **Статус:** TODO · **Модуль:** `moderation` · **Зависит от:** 035
+- **Статус:** DONE · **Модуль:** `moderation` · **Зависит от:** 035
 - **Действие:** Обработать optimistic conflict, ручные блокировки, rollback proposal.
 - **Ожидаемый результат:** Конфликт не затирает ручные данные.
 - **Критерий приёмки / проверка:** Race condition test + audit event.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** добавлены модель `ManualFieldLock` (уникальность поля на сервер, миграция `moderation.0002_manualfieldlock`) и сервис `lock_field`/`unlock_field` с admin-правом `moderation.decide` и событиями аудита блокировки/разблокировки; `decide_proposal` при попытке принять заблокированное поле поднимает `FieldLocked` без решения и изменений, частичное принятие незаблокированных полей работает; `revert_decision(admin, decision_id, reason)` создаёт корректирующее предложение с обратными diff и решением, возвращает прежние значения через `apply_approved_patch` с optimistic lock и пишет `moderation.decision.reverted.v1`, не удаляя исходное решение и предложение; конфликт версий и гонка второго применения дают `Conflict` без перезаписи. Тесты `apps/moderation/tests/test_lock_and_rollback.py` — 7 tests; `bash scripts/check-local.sh apps/moderation` — 36 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-036.
 
 ### T-037 — Создать UI очереди предложений и диффа
 

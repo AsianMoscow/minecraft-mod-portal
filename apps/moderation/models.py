@@ -367,3 +367,55 @@ class ModerationDecision(models.Model):
             raise ValidationError(
                 {"resulting_server_version": "Версия сервера должна быть положительной."}
             )
+
+
+class ManualFieldLock(models.Model):
+    """Ручная блокировка отдельного поля сервера от изменений предложений."""
+
+    server = models.ForeignKey(
+        "catalog.Server",
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="manual_field_locks",
+    )
+    field_path = models.CharField("путь поля", max_length=100)
+    locked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="заблокировал",
+        on_delete=models.PROTECT,
+        related_name="locked_manual_fields",
+    )
+    reason = models.TextField("причина", blank=True, default="")
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "ручная блокировка поля"
+        verbose_name_plural = "ручные блокировки полей"
+        ordering = ("server_id", "field_path", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("server", "field_path"),
+                name="moderation_field_lock_unique_server_path",
+            ),
+            models.CheckConstraint(
+                condition=~Q(field_path=""),
+                name="moderation_field_lock_path_not_empty",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.server_id}:{self.field_path} locked_by={self.locked_by_id}"
+
+    def save(self, *args, **kwargs):
+        self.field_path = (self.field_path or "").strip()
+        self.reason = (self.reason or "").strip()
+        if not self.field_path:
+            raise ValidationError({"field_path": "Путь поля не может быть пустым."})
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        self.field_path = (self.field_path or "").strip()
+        self.reason = (self.reason or "").strip()
+        if not self.field_path:
+            raise ValidationError({"field_path": "Путь поля не может быть пустым."})
+        super().clean()

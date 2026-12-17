@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -11,6 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from apps.accounts.permissions import require_permission
+from apps.audit.recorder import AuditRecorder
 from apps.catalog.editor import (
     ApprovedPatchContext,
     Conflict,
@@ -18,7 +21,12 @@ from apps.catalog.editor import (
     apply_approved_patch,
 )
 from apps.catalog.models import Server
-from apps.moderation.models import ChangeProposal, FieldDiff, ModerationDecision
+from apps.moderation.models import (
+    ChangeProposal,
+    FieldDiff,
+    ManualFieldLock,
+    ModerationDecision,
+)
 
 CONTRACT_VERSION = "v1"
 PATCHABLE_SERVER_FIELDS = frozenset(
@@ -36,6 +44,27 @@ PATCHABLE_SERVER_FIELDS = frozenset(
 
 class NotFound(Exception):
     """Предложение не найдено."""
+
+
+class FieldLocked(Exception):
+    """Одно или несколько принимаемых полей заблокированы вручную."""
+
+    def __init__(self, field_paths: Iterable[str]) -> None:
+        self.field_paths = tuple(sorted(set(field_paths)))
+        super().__init__(
+            "Поля заблокированы вручную: " + ", ".join(self.field_paths)
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RevertResult:
+    """Результат корректирующего отката ранее принятого решения."""
+
+    original_decision_id: int
+    proposal_id: int
+    decision_id: int
+    restored_fields: tuple[str, ...]
+    resulting_server_version: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,6 +199,18 @@ def decide_proposal(
             new_status = ChangeProposal.Status.PARTIALLY_ACCEPTED
             patch = _build_patch(proposal, accepted_paths)
 
+        if patch:
+            locked_paths = list(
+                ManualFieldLock.objects.filter(
+                    server_id=server.pk,
+                    field_path__in=sorted(patch),
+                )
+                .order_by("field_path")
+                .values_list("field_path", flat=True)
+            )
+            if locked_paths:
+                raise FieldLocked(locked_paths)
+
         resulting_version = expected + (1 if patch else 0)
         decision = ModerationDecision(
             proposal=proposal,
@@ -210,8 +251,241 @@ def decide_proposal(
         )
 
 
+def _normalize_lock_path(value: object) -> str:
+    if not isinstance(value, str) or value.strip() not in PATCHABLE_SERVER_FIELDS:
+        raise ValidationError({"field_path": "Поле нельзя заблокировать или путь недопустим."})
+    return value.strip()
+
+
+def lock_field(
+    admin_actor,
+    server_id: int,
+    field_path: str,
+    reason: str | None = None,
+) -> ManualFieldLock:
+    """Заблокировать поле сервера от будущих решений модерации."""
+    reviewer = _resolve_reviewer(admin_actor)
+    server_pk = _positive_int(server_id, "server_id")
+    path = _normalize_lock_path(field_path)
+    if reason is not None and not isinstance(reason, str):
+        raise ValidationError({"reason": "Ожидается строка."})
+    with transaction.atomic():
+        server = Server.objects.filter(pk=server_pk).first()
+        if server is None:
+            raise NotFound("Сервер не найден.")
+        lock = ManualFieldLock.objects.filter(
+            server_id=server.pk,
+            field_path=path,
+        ).first()
+        if lock is None:
+            lock = ManualFieldLock.objects.create(
+                server=server,
+                field_path=path,
+                locked_by=reviewer,
+                reason=(reason or "").strip(),
+            )
+            AuditRecorder.record_event(
+                reviewer.pk,
+                "server.field_locked.v1",
+                "server",
+                str(server.pk),
+                f"moderation.lock_field:{server.pk}:{path}:{lock.pk}",
+                None,
+                None,
+                {
+                    "field_path": path,
+                    "lock_id": lock.pk,
+                    "reason": lock.reason,
+                },
+            )
+        else:
+            lock.locked_by = reviewer
+            lock.reason = (reason or "").strip()
+            lock.save()
+    return lock
+
+
+def unlock_field(admin_actor, lock_id: int) -> None:
+    """Снять ручную блокировку поля."""
+    reviewer = _resolve_reviewer(admin_actor)
+    lock_pk = _positive_int(lock_id, "lock_id")
+    with transaction.atomic():
+        lock = ManualFieldLock.objects.select_for_update().filter(pk=lock_pk).first()
+        if lock is None:
+            raise NotFound("Блокировка не найдена.")
+        server_id = lock.server_id
+        field_path = lock.field_path
+        lock.delete()
+        AuditRecorder.record_event(
+            reviewer.pk,
+            "server.field_unlocked.v1",
+            "server",
+            str(server_id),
+            f"moderation.unlock_field:{server_id}:{field_path}:{lock_pk}",
+            None,
+            None,
+            {"field_path": field_path, "lock_id": lock_pk},
+        )
+
+
+def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
+    """Создать корректирующее предложение и вернуть прежние значения полей."""
+    reviewer = _resolve_reviewer(admin_actor)
+    decision_pk = _positive_int(decision_id, "decision_id")
+    if not isinstance(reason, str):
+        raise ValidationError({"reason": "Ожидается строка."})
+    clean_reason = reason.strip()
+    with transaction.atomic():
+        decision = (
+            ModerationDecision.objects.select_for_update()
+            .select_related("proposal")
+            .filter(pk=decision_pk)
+            .first()
+        )
+        if decision is None:
+            raise NotFound("Решение не найдено.")
+        if decision.decision_type not in (
+            ModerationDecision.DecisionType.ACCEPTED,
+            ModerationDecision.DecisionType.PARTIALLY_ACCEPTED,
+        ):
+            raise ValidationError({"decision_type": "Отклонённое решение нельзя откатить."})
+        proposal = decision.proposal
+        server = Server.objects.select_for_update().filter(pk=proposal.server_id).first()
+        if server is None:
+            raise NotFound("Сервер не найден.")
+        expected_version = decision.resulting_server_version
+        if expected_version is None or server.version != expected_version:
+            raise Conflict(
+                expected_version=expected_version or 0,
+                current_version=server.version,
+            )
+        accepted_paths = sorted(decision.accepted_paths)
+        if not accepted_paths:
+            raise ValidationError({"accepted_paths": "Решение не изменяло полей."})
+        diffs = list(FieldDiff.objects.filter(proposal_id=proposal.pk).order_by("position", "pk"))
+        by_path = {diff.field_path: diff for diff in diffs}
+        if any(path not in by_path for path in accepted_paths):
+            raise ValidationError({"accepted_paths": "В предложении нет части принятых полей."})
+        lock_paths = sorted(
+            ManualFieldLock.objects.filter(
+                server_id=server.pk,
+                field_path__in=accepted_paths,
+            ).values_list("field_path", flat=True)
+        )
+        if lock_paths:
+            raise FieldLocked(lock_paths)
+        patch: dict[str, str] = {}
+        reverse_diffs: list[tuple[str, str, object, object]] = []
+        for path in accepted_paths:
+            if path not in PATCHABLE_SERVER_FIELDS:
+                raise ValidationError({"accepted_paths": f"Поле {path!r} нельзя откатить."})
+            diff = by_path[path]
+            if diff.change_type == FieldDiff.ChangeType.ADD:
+                value = ""
+                reverse_change = FieldDiff.ChangeType.REMOVE
+                before_value = diff.after_value
+                after_value = None
+            else:
+                before_value = diff.before_value
+                after_value = diff.after_value
+                if not isinstance(before_value, str):
+                    raise ValidationError(
+                        {"accepted_paths": f"Поле {path!r} имеет нестроковое прежнее значение."}
+                    )
+                value = before_value
+                if diff.change_type == FieldDiff.ChangeType.REMOVE:
+                    reverse_change = FieldDiff.ChangeType.ADD
+                    before_value = None
+                    after_value = diff.before_value
+                else:
+                    reverse_change = FieldDiff.ChangeType.REPLACE
+                    before_value = diff.after_value
+                    after_value = diff.before_value
+            patch[path] = value
+            reverse_diffs.append((path, reverse_change, before_value, after_value))
+
+        fingerprint = sha256(
+            json.dumps(
+                {
+                    "decision_id": decision.pk,
+                    "server_id": server.pk,
+                    "version": server.version,
+                    "fields": accepted_paths,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        rollback_proposal = ChangeProposal.objects.create(
+            server=server,
+            base_version=server.version,
+            fingerprint=fingerprint,
+        )
+        for position, (path, change_type, before_value, after_value) in enumerate(reverse_diffs):
+            FieldDiff.objects.create(
+                proposal=rollback_proposal,
+                field_path=path,
+                change_type=change_type,
+                before_value=before_value,
+                after_value=after_value,
+                position=position,
+            )
+        rollback_decision = ModerationDecision(
+            proposal=rollback_proposal,
+            reviewer=reviewer,
+            decision_type=ModerationDecision.DecisionType.ACCEPTED,
+            accepted_paths=accepted_paths,
+            reason=clean_reason,
+            resulting_server_version=server.version + 1,
+        )
+        rollback_decision.save()
+        context = ApprovedPatchContext(
+            proposal_id=rollback_proposal.pk,
+            reviewer_id=reviewer.pk,
+            accepted_paths=frozenset(accepted_paths),
+            decision_id=rollback_decision.pk,
+        )
+        updated = apply_approved_patch(
+            context,
+            server.pk,
+            server.version,
+            patch,
+            rollback_proposal.pk,
+        )
+        rollback_proposal.transition_to(ChangeProposal.Status.ACCEPTED, reviewer=reviewer)
+        AuditRecorder.record_event(
+            reviewer.pk,
+            "moderation.decision.reverted.v1",
+            "moderation_decision",
+            str(decision.pk),
+            f"moderation.revert_decision:{decision.pk}:{rollback_decision.pk}",
+            None,
+            None,
+            {
+                "original_decision_id": decision.pk,
+                "rollback_proposal_id": rollback_proposal.pk,
+                "rollback_decision_id": rollback_decision.pk,
+                "restored_fields": accepted_paths,
+                "server_id": server.pk,
+                "version": updated.version,
+                "reason": clean_reason,
+            },
+        )
+    return RevertResult(
+        original_decision_id=decision.pk,
+        proposal_id=rollback_proposal.pk,
+        decision_id=rollback_decision.pk,
+        restored_fields=tuple(accepted_paths),
+        resulting_server_version=updated.version,
+    )
+
+
 class ProposalService:
     """Публичный сервис ``moderation.ProposalService.v1``."""
 
     version = CONTRACT_VERSION
     decide_proposal = staticmethod(decide_proposal)
+    lock_field = staticmethod(lock_field)
+    unlock_field = staticmethod(unlock_field)
+    revert_decision = staticmethod(revert_decision)

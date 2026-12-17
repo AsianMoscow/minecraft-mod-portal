@@ -41,6 +41,7 @@
 | `ChangeProposal` (реализовано: `apps.moderation`, T-033) | server_id, base_version, fingerprint, status, created_at, updated_at, source_run_id?, reviewer_id? | optimistic lock against manual edits; статусы pending/accepted/partially_accepted/rejected/conflicted; уникальный SHA-256 fingerprint исключает replay |
 | `FieldDiff` (реализовано: `apps.moderation`, T-033) | proposal_id, field_path, change_type (add/remove/replace), before_value?, after_value?, accepted?, position | ordered list diffs for mods; unique `(proposal, position)`; add требует before=NULL, remove после=NULL |
 | `ModerationDecision` (реализовано: `apps.moderation`, T-033) | proposal_id, reviewer_id, decision_type, accepted_paths, reason, resulting_server_version?, decided_at | append-only история решений; принятые пути нормализуются и проверяются по типу решения |
+| `ManualFieldLock` (реализовано: `apps.moderation`, T-036) | server_id, field_path, locked_by_id, reason, created_at | ручная блокировка curated-поля от предложений веб-паука; unique `(server, field_path)`; снимается admin; пишет аудит блокировки/разблокировки |
 
 ## Accounts, Community, Knowledge
 
