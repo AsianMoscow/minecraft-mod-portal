@@ -2,6 +2,13 @@
 
 Это логическая спецификация, **не готовые Django-модели**. Поля и связи уточнять атомарными задачами; избегать преждевременного копирования всего документа в гигантскую миграцию.
 
+## Accounts (реализовано: `apps.accounts`, T-009–T-011)
+
+| Entity | Поля (фактические) | Ограничения/заметки |
+|---|---|---|
+| `User` (`accounts.User`, `AUTH_USER_MODEL`) | `id`, `username` (логин), `email`, `password` (хеш), `role` (`user`/`admin`), `is_active`, `is_staff`, `is_superuser`, `first_name`, `last_name`, `date_joined`, `last_login` | `username` и `email` уникальны и обязательны; `role` по умолчанию `user`, индекс; `create_superuser` → `role=admin`; права каталога проверяются по `role` через `apps.accounts.permissions`, а не по `is_staff`. Публичный DTO `PublicProfile`: только `id`, `username`, `date_joined`. |
+| `Profile` | — | запланировано (ACCOUNTS-04), ещё не реализовано |
+
 ## Catalog
 
 | Entity | Поля (ключевые) | Ограничения/заметки |

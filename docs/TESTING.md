@@ -31,19 +31,23 @@
 
 ## Команды (фактические, проверенные 2026-12-17)
 
-В каталоге приложения на VPS (`/opt/mmp/app`), `dev`-образ с pytest/ruff:
+**Тесты запускаются ТОЛЬКО в изолированном `portal-dev`** (свой `.env.dev`, своя сеть `portal-dev_default`, своя БД `mmp_dev`). Production `.env` и `portal-prod_default` для тестов не используются.
+
+В каталоге приложения на сервере:
 
 ```bash
-docker build --target dev -t mmp-web:dev .
-docker run --rm mmp-web:dev pytest
-docker run --rm mmp-web:dev ruff check .
-docker run --rm mmp-web:dev python manage.py check
-docker run --rm mmp-web:dev python manage.py makemigrations --check --dry-run
+docker compose -p portal-dev -f compose.dev.yaml build web
+docker compose -p portal-dev -f compose.dev.yaml run --rm web pytest
+docker compose -p portal-dev -f compose.dev.yaml run --rm web ruff check .
+docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py check
+docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py makemigrations --check --dry-run
 ```
 
-Локально (Windows, Python 3.12 venv): `py -3.12 -m venv .venv`, `.venv\Scripts\python -m pip install -e ".[dev]"`, затем `.venv\Scripts\python -m pytest`, `manage.py check`, `.venv\Scripts\ruff check .`.
+Проверка health 503 (интеграционно, только dev): остановить `redis` в `portal-dev`, `curl http://127.0.0.1:8002/health/ready` → 503 `redis: false`; запустить обратно → 200.
 
-`compose.dev.yaml` (T-003) ещё не создан; команды с `-p portal-dev` появятся после него. Каждый запуск фиксировать в TASKS/HANDOFF.
+Локально (Windows, Python 3.12 venv): `py -3.12 -m venv .venv`, `.venv\Scripts\python -m pip install -e ".[dev]"`, затем `.venv\Scripts\python -m pytest` (часть тестов требует PostgreSQL, поэтому полный прогон — в `portal-dev`), `manage.py check`, `.venv\Scripts\ruff check .`.
+
+Версии зависимостей зафиксированы в `pyproject.toml` и `constraints.txt` (используется в `Dockerfile` через `PIP_CONSTRAINT`). Каждый запуск фиксировать в TASKS/HANDOFF.
 
 ## Quality gate
 

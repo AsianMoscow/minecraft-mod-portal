@@ -1,6 +1,6 @@
 # TASKS.md — атомарный backlog для ИИ-агентов
 
-**На момент генерации все задачи TODO; выполненных шагов нет.** Этот файл является начальной декомпозицией будущей разработки. Исполнитель **обязан** дробить любое слишком крупное действие дальше, если оно не помещается в один небольшой проверяемый коммит.
+**Актуальное состояние (2026-12-17):** этап 0 (T-001–T-011, T-003, T-005–T-009) реализован и проверен; идёт этап стабилизации 0.1 (FIX-001–FIX-041). Этот файл — декомпозиция разработки; исполнитель **обязан** дробить любое слишком крупное действие дальше и вести одну задачу = один проверенный коммит.
 
 ## Строгие правила
 
@@ -12,14 +12,62 @@
 
 ## Приоритет на старт
 
-**Первая задача: T-001.** До выполнения — согласовать с владельцем общий план этапа 0, проверить параметры VPS (без догадок о доступе и домене). Следом T-002 и T-003. Custom User (T-009) реализовать до всех остальных прикладных миграций.
+**Сейчас выполняется этап 0.1 — стабилизация (FIX-*):** до его завершения новые функции сайта (T-012+) не начинать. После стабилизации — T-012, T-013, T-014, затем T-044 (AuditEvent) до T-015 (`ServerEditor.v1` зависит от аудита), далее T-016/T-017. Custom User (T-009) уже выполнен до прикладных миграций; это правило сохраняется для всех будущих моделей.
 
-## Инфраструктура VPS (фактические шаги 2026-12-17)
+## Инфраструктура VPS (выполнено 2026-12-17, детали — в приватной ops-документации вне Git)
 
-- **I-001 (DONE) — Постоянный SSH-доступ:** прямой SSH до VPS нестабилен (обрыв на KEXINIT); согласован обход через роутер `openwrt-one`. На роутере создан ключ `/root/.ssh/id_mmp_tunnel`, его публичная часть добавлена в `authorized_keys` VPS (keys=4, router=1); установлен `openssh-client`; создан procd-сервис `/etc/init.d/mmp-tunnel` + `/usr/bin/mmp-tunnel.sh` (автопереподключение, `BindInterface=poland`, `-L 192.168.1.1:2222:127.0.0.1:22`). Проверка: `ssh mmp-vps 'hostname'` через туннель → `poland2`. Риск: зависит от VPN-интерфейса `poland` на роутере; откат — удалить сервис и ключ.
-- **I-002 (DONE) — Docker Compose и swap:** установлен пакет `docker-compose-v2` (`Docker Compose version 2.40.3`), swap увеличена с 512M до 2G (`fallocate`, `mkswap`, `swapon`; `/etc/fstab` уже содержит `/swapfile`). Проверка: `docker compose version`, `swapon --show` → `/swapfile 2G`.
-- **I-003 (DONE) — Nginx и HTTPS `mmp.big-black.store`:** создан `/etc/nginx/sites-available/mmp.big-black.store` (+ симлинк в `sites-enabled`), сертификат Let's Encrypt ECDSA до 2027-03-17; HTTP 80 → 301 на HTTPS 443; `proxy_pass http://127.0.0.1:8001`; `/static/` → `/opt/mmp/staticfiles/`, `/media/` → `/opt/mmp/media/`. Проверка: `nginx -t` ok, `curl --resolve ... http` → 301, `https` → 502 (приложение ещё не запущено), сертификат CN=mmp.big-black.store.
-- **I-004 (DONE) — Отключение VLESS/x-ui на 443:** по прямому решению владельца («снеси vless», подтверждено через форму) `systemctl disable --now x-ui`; 443 освобождён, xray не запущен. Файлы `/usr/local/x-ui` и `/etc/x-ui` сохранены для отката. Риск: VPN-клиенты blackcamel.ru:443 больше не работают.
+- **I-001..I-004 (DONE):** постоянный SSH-туннель через согласованный роутер (исключение владельца), установка `docker compose`, swap 2G, отдельный nginx-сайт `mmp.big-black.store` с HTTPS Let's Encrypt, отключение стороннего прокси-сервиса на 443 по решению владельца. Эксплуатационные детали — в приватной ops-документации вне Git.
+
+## Этап 0.1 — стабилизация (FIX)
+
+Новые функции сайта (T-012+) не начинать до завершения этапа. Один FIX = один проверенный коммит; проверки — только в изолированном dev/test-окружении.
+
+| ID | Задача | Результат / проверка | Статус |
+|---|---|---|---|
+| FIX-001 | Аудит репозитория и истории Git на секреты | нет приватных ключей/токенов в истории; отчёт в HANDOFF | DONE |
+| FIX-002 | Очистить публичную документацию от инфраструктурных деталей | grep по IP/туннелям/чужим сервисам — пусто | DONE |
+| FIX-003 | Приватная ops-документация вне Git | `.private/` в `.gitignore`, детали сохранены локально | DONE |
+| FIX-004 | Удалить устаревший API-ключ Tokenator | `~/.config/opencode/opencode.json` без провайдера и ключа | DONE |
+| FIX-006 | Проверить настройки Django production | чек-лист security settings, тесты secure-cookies | DONE |
+| FIX-007 | Проверить порты и изоляцию контейнеров | с хоста опубликованы только loopback-порты web; БД/Redis без публикации | DONE |
+| FIX-008 | Проверить nginx/HTTPS/сертификаты/заголовки | валидный сертификат, 301, HSTS/headers, renew dry-run | DONE |
+| FIX-009 | Ревизия всех задач TASKS | статусы и карточки соответствуют факту | DONE |
+| FIX-010 | Перепроверить критерии приёмки T-001–T-011 | таблица соответствия, остаток — в IN_PROGRESS | DONE |
+| FIX-011 | Вернуть незавершённые задачи из DONE | статусы исправлены | DONE |
+| FIX-012 | Исправить зависимости и порядок задач | T-015 зависит от T-044 (AuditEvent) | DONE |
+| FIX-013 | Декомпозировать крупные задачи | у крупных задач есть атомарные подшаги | DONE |
+| FIX-014 | Синхронизировать HANDOFF с фактом | ветка/коммит/статусы/тесты актуальны | DONE |
+| FIX-015 | Актуализировать README/PROJECT/ARCHITECTURE | статусные строки «код не создан» исправлены | DONE |
+| FIX-016 | Актуализировать SPEC/CONTRACTS/DATA_MODEL | accounts/spec, contracts, data model соответствуют коду | DONE |
+| FIX-017 | Зафиксировать согласованные исключения в ADR | ADR: prod-разработка на одном VPS, SSH-туннель, отключённый сторонний прокси | DONE |
+| FIX-018 | Синхронизировать CHANGELOG | записи соответствуют коммитам | DONE |
+| FIX-019 | Исключить production-реквизиты в тестах | тесты не используют prod `.env`/сеть | DONE |
+| FIX-020 | Отдельное тестовое окружение | `pytest` в `portal-dev` через dev-compose | DONE |
+| FIX-021 | Негативные CSRF-тесты | POST без токена → 403 | DONE |
+| FIX-022 | Тесты cookies/сессии | Secure/HttpOnly/SameSite проверены | DONE |
+| FIX-023 | Проверка обязательности email | `create_user` без email → ошибка | DONE |
+| FIX-024 | Расширить тесты матрицы полномочий | все права/роли/аноним/неактивный покрыты | DONE |
+| FIX-026 | Health 503 интеграционно в dev | останов redis/dev → 503, запуск → 200 | DONE |
+| FIX-028 | Зафиксировать версии зависимостей | точные версии в `pyproject.toml`, полный `constraints.txt` (+`PIP_CONSTRAINT` в Dockerfile); образ собирается | DONE |
+| FIX-029 | Полный регрессионный прогон | `pytest`, `ruff`, `makemigrations --check` в dev | DONE |
+| FIX-030 | GitHub Actions CI | workflow запускается на PR | DONE |
+| FIX-031 | CI: pytest/ruff/migrations | job зелёный | DONE |
+| FIX-032 | CI: проверка утечек секретов | secret-scan job зелёный | DONE |
+| FIX-033 | CI: аудит уязвимостей зависимостей | pip-audit job выполняется | DONE |
+| FIX-034 | Обязательные checks в ruleset | PR не мержится при красном CI | DONE |
+| FIX-035 | Проверить Git Flow/PR-шаблон | PR проходит чек-лист | DONE |
+| FIX-036 | Аудит ресурсов VPS | CPU/RAM/swap/disk отчёт и выводы | DONE |
+| FIX-037 | Лимиты ресурсов контейнеров | mem/cpu limits в compose, стек healthy | DONE |
+| FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
+| FIX-039 | Healthchecks worker/beat | оба сервиса healthy | DONE |
+| FIX-040 | Версионирование образов по Git | тег образа = commit, rollback описан | DONE |
+| FIX-041 | Воспроизводимый deploy/rollback | пошаговая процедура проверена на dev | DONE |
+| FIX-042 | Backup/restore проверка | pg_dump → restore в изолированную dev-БД | DONE |
+| FIX-043 | Сохранность данных при пересоздании | тест пересоздания контейнеров без потери данных | DONE |
+| FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
+| FIX-045 | Итоговый аудит стабилизации | чек-лист закрыт, отчёт владельцу | DONE |
+
+**Исключено владельцем:** FIX-005 (проверка SSH-конфигурации), FIX-025 (rate limit входа), FIX-027 (отдельная проверка миграций на чистой БД). Ключ роутера — согласованное исключение.
 
 ## Шаги
 
@@ -40,7 +88,7 @@
 - **Ожидаемый результат:** Собираемый образ Django (`prod`/`dev` targets), пользователь `app` UID 10001.
 - **Критерий приёмки / проверка:** `docker build` успешен, процесс не root.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** на VPS (`/opt/mmp/app`): `docker build --target prod -t mmp-web:0.1.0 .` → Successfully built/tagged; `docker run --rm mmp-web:0.1.0 id` → `uid=10001(app) gid=10001(app)`; `docker run --rm mmp-web:0.1.0 python manage.py check` → no issues. Коммит: `feat(foundation): add multi-stage Dockerfile [T-002]`.
+- **Фактические тесты / коммит:** на VPS в каталоге приложения: `docker build --target prod -t mmp-web:0.1.0 .` → Successfully built/tagged; `docker run --rm mmp-web:0.1.0 id` → `uid=10001(app) gid=10001(app)`; `docker run --rm mmp-web:0.1.0 python manage.py check` → no issues. Коммит: `feat(foundation): add multi-stage Dockerfile [T-002]`.
 
 ### T-003 — Создать Compose development с web/db/redis/worker/beat
 
@@ -152,7 +200,7 @@
 
 ### T-015 — Реализовать ServerEditor.v1 с admin-only доступом и optimistic lock
 
-- **Статус:** TODO · **Модуль:** `catalog` · **Зависит от:** 012,011
+- **Статус:** TODO · **Модуль:** `catalog` · **Зависит от:** 012,011,044 (AuditEvent должен существовать до встраивания аудита)
 - **Действие:** Реализовать ServerEditor.v1 с admin-only доступом и optimistic lock.
 - **Ожидаемый результат:** create/update/archive сервис с AuditEvent.
 - **Критерий приёмки / проверка:** Unit/permission тесты, версия при конфликте возвращает Conflict.

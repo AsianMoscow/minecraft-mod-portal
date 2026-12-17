@@ -43,6 +43,15 @@ def test_email_is_unique():
         )
 
 
+def test_create_user_without_email_raises():
+    with pytest.raises(ValueError, match="Email"):
+        get_user_model().objects.create_user(
+            username="noemail",
+            email="",
+            password="strong-password-123",
+        )
+
+
 def test_auth_user_model_is_accounts_user(settings):
     assert settings.AUTH_USER_MODEL == "accounts.User"
     assert get_user_model().__name__ == "User"
