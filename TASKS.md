@@ -1,6 +1,25 @@
 # TASKS.md — атомарный backlog для ИИ-агентов
 
-**Актуальное состояние (2026-12-17):** PR #5 слит в develop, production оставлен на прежней версии по решению владельца. Работа остановлена до T-012.
+**Актуальное состояние (2026-12-17):** PR #5 слит в develop, production оставлен на прежней версии по решению владельца. До отдельного решения не начинать T-012 и S13.
+
+## 0.3 — повторный аудит REV
+
+Один ID — один проверенный коммит. Только изолированный test с синтетическими данными. Откат — revert своего изменения через PR, для стенда — предыдущий исправный комплект без удаления данных. Не менять существующие роли, секреты и production. FIX-041 подтверждён только для web, FIX-042 — только на синтетической таблице до REV-08/04.
+
+| ID / модуль | После | Результат и критерий проверки | Статус |
+|---|---|---|---|
+| REV-01 Git | S14 | Включить отчёт 2dedd18 через PR; gh pr view MERGED, git show origin/develop:HANDOFF.md подтверждает S14 и блокировку S13 | IN_PROGRESS |
+| REV-02 Docker | — | Исключить приватные заметки и сжатые SQL из Git и сборки; git check-ignore и тест COPY с маркерами, примеры env отслеживаются | TODO |
+| REV-03 backup | REV-02 | Закрытый архив вне checkout, при umask 022 stat 600, gzip -t OK, отказ pg_dump не публикует файл и сохраняет старый | TODO |
+| REV-04 backup | REV-03 | Восстановить синтетическую схему Django под другой ролью; psql ON_ERROR_STOP, migrate --check, ORM, checksum, повреждённый архив отклонён | TODO |
+| REV-05 dev | — | Изолированная сборка SHA без prod env; config -q, inspect revision и сети, pytest, Ruff, check, makemigrations --check --dry-run | TODO |
+| REV-06 deploy | REV-05 | Комплект SHA из git archive без Git на целевой стороне; проверить checksum Compose, тег и ID трёх сервисов, отказ до переключения при подмене и отсутствии отката | TODO |
+| REV-07 Celery | REV-06 | Холодный старт при целевых лимитах up --wait --wait-timeout 300, поочерёдные STOP/CONT в test с обязательным восстановлением, inspect health | TODO |
+| REV-08 deploy | REV-06/07 | Проверить A→B→A с разными образами и Compose: inspect web/worker/beat, ready 200 и status ready, маркер БД сохранён; без прежнего Compose отказ до смены | TODO |
+| REV-09 accounts | REV-05 | Единое требование email для четырёх sync/async методов; pytest apps/accounts/tests/test_user_model.py: пустой/отсутствующий отклонён до записи, валидный принят | TODO |
+| REV-10 accounts | REV-05 + решение | Согласовать роль superuser и конфликт role=user; pytest apps/accounts: оба метода, флаги, полномочия, staff без повышения | BLOCKED |
+| REV-11 docs | REV-04/05/08 | Сверить TESTING, OPERATIONS, FIX-041/042, S08 с журналом и git show origin/develop:compose.prod.yaml; разделить prod и целевые проверки | TODO |
+| REV-12 nginx | решение | Один источник защитных заголовков; nginx -t и GET /, /login/, 404, статика, HSTS и редирект. Откат — прежний конфиг сайта после nginx -t | BLOCKED |
 
 ## 0.2 — план повторной приёмки
 
