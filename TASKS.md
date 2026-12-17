@@ -1,5 +1,18 @@
 # TASKS.md — атомарный backlog для ИИ-агентов
 
+## LOCAL — переход обеих очередей на Raspberry Pi (18.12.2026)
+
+Согласованное продолжение организации среды Q-02 в `feature/catalog-foundation`. Все шаги STRONG P0. Только локальные ресурсы, без SSH, переноса production-данных и правок VPS. Откат — revert отдельного шага, остановка только созданных dev-сервисов с сохранением томов; не переключаться автоматически на VPS.
+
+| ID | После | Модуль / результат и приёмка | Проверка | Статус |
+|---|---|---|---|---|
+| LOCAL-01 | Q-02 | workflow: ADR и инструкции обеих очередей предписывают локальный dev, VPS только для production | `git grep -l 'Raspberry Pi'` — 5 инструкций, `grep -l ADR-0007 docs/decisions/*.md` — 3 ADR, diff/scan OK | DONE |
+| LOCAL-02 | LOCAL-01 | test: проверить изоляцию локальных PostgreSQL, Redis, media, архивов и Celery без VPS | `bash scripts/check-local.sh apps/core` с проверкой реальных подключений | TODO |
+| LOCAL-03 | LOCAL-01 | infra: локальный Compose и отдельный dev env, доступ к локальному engine | `docker compose --env-file .env.dev -f compose.dev.yaml config -q`, `docker info` | TODO |
+| LOCAL-04 | LOCAL-03 | dev: миграции, web только loopback, db/redis/worker/beat здоровы | `docker compose --env-file .env.dev -f compose.dev.yaml ps`, `curl -f http://127.0.0.1:8002/health/live`, Celery inspect ping | TODO |
+| LOCAL-05 | LOCAL-01 | browser: локальные библиотеки без root, Chromium открывает синтетическую страницу; не закрывает T-054 | Playwright headless: Tab, Enter, viewport 360px, без внешнего URL | TODO |
+| LOCAL-06 | LOCAL-02 | test: базовый регресс обеих очередей на Pi, ошибки передать в AUD без ослабления тестов | `bash scripts/check-local.sh` целиком, DONE только при успехе | TODO |
+
 ## Очереди разработки — организация текущего backlog `feature/catalog-foundation`
 
 Согласовано 2026-12-18. Только документация, без изменения Git Flow и контрактов приложения. Для обоих шагов откат — revert соответствующего коммита в обратном порядке.
@@ -19,6 +32,7 @@
 
 | PRIORITY | ID в порядке выбора | Условие / результат |
 |---|---|---|
+| P0 | LOCAL-01 LOCAL-02 LOCAL-03 LOCAL-04 LOCAL-05 LOCAL-06 | Сначала переход на Pi, пропускать заблокированные шаги |
 | P0 | AUD-09.6a AUD-09.6 | Доступ к списку, затем матрица административных маршрутов |
 | P0 | AUD-05.2 AUD-05.3 AUD-05.1 AUD-05.4 AUD-05.5 AUD-05 | Исправить чтение модов и группировку; проверить передачу фактов, фильтры, дедупликацию и UI |
 | P0 | AUD-03.1 AUD-03.2 AUD-03.3 AUD-03.4 AUD-03.5 AUD-03 | Сетевые ограничения, конкуренция и backoff |
