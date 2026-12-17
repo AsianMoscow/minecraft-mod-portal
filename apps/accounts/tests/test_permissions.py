@@ -49,9 +49,16 @@ def test_profile_view_self_allowed_for_user_and_admin():
     assert has_permission(_actor("admin"), "profile.view_self") is True
 
 
-def test_inactive_admin_is_denied_everywhere():
-    for permission in ("catalog.manage", "moderation.decide", "backup.export", "profile.view_self"):
-        assert has_permission(_actor("admin", active=False), permission) is False
+@pytest.mark.parametrize("role", ["user", "admin", "unknown"])
+@pytest.mark.parametrize("permission", [
+    "catalog.manage", "moderation.decide", "backup.export", "profile.view_self",
+    "unknown.permission",
+])
+def test_denied_actors(role, permission):
+    assert not has_permission(_actor(role, active=False), permission)
+    assert not has_permission(_actor(role, authenticated=False), permission)
+    if role == "unknown" or permission == "unknown.permission":
+        assert not has_permission(_actor(role), permission)
 
 
 def test_require_permission_raises_for_user():
@@ -75,10 +82,13 @@ def test_http_permission_matrix_user_403_admin_200():
     )
     client = Client()
     assert client.get("/manage/").status_code == 403
+    assert client.post("/manage/").status_code == 403
     client.force_login(user)
+    assert client.get("/manage/").status_code == 403
     assert client.post("/manage/").status_code == 403
     client.force_login(admin)
     assert client.get("/manage/").status_code == 200
+    assert client.post("/manage/").status_code == 200
 
 
 @pytest.mark.django_db

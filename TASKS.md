@@ -12,7 +12,7 @@
 | S02 ops | После S01 проверены метаданные через find -printf: 28 обычных файлов, дамп 0600, архив исходников и 26 скриптов 0644 (доступны для чтения другим локальным пользователям при доступе к каталогу). Содержимое не читали, удаление отдельно. | DONE |
 | S03 docs | Матрица ниже; Python re.findall + assert по ID: 42 FIX без исключённых и 11 T, diff --check OK. | DONE |
 | S04 CI | bash .github/scripts/check_leaks.sh: чистый репозиторий 0, Markdown и удалённый из HEAD тестовый токен 1 без значения, вне Git 2. | DONE |
-| S05 accounts | Проверить все комбинации ролей и прав через pytest apps/accounts; сверить DTO и CONTRACTS. | TODO |
+| S05 accounts | pytest apps/accounts с обновлённым тестом в dev: 40 passed, Ruff OK, DTO сверен. | DONE |
 | S06 celery | Проверить worker и beat в dev при работе и остановке обработки; healthy только при прогрессе. | TODO |
 | S07 backup | Восстановить синтетический дамп в отдельную dev-БД, psql ON_ERROR_STOP и сравнение данных. | TODO |
 | S08 db | Пересоздать dev-контейнер БД с сохранением тома, сравнить ID и контрольную запись. | TODO |
@@ -59,7 +59,7 @@
 | FIX-013 | Декомпозировать крупные задачи | сверить подшаги S11 | IN_PROGRESS |
 | FIX-014 | Синхронизировать HANDOFF с фактом | ветка/коммит/статусы/тесты актуальны | DONE |
 | FIX-015 | Актуализировать README/PROJECT/ARCHITECTURE | статусные строки «код не создан» исправлены | DONE |
-| FIX-016 | SPEC/CONTRACTS/DATA_MODEL | исправить тип профиля S05 | IN_PROGRESS |
+| FIX-016 | SPEC/CONTRACTS/DATA_MODEL | PublicProfile или None, S05 | DONE |
 | FIX-017 | Зафиксировать согласованные исключения в ADR | ADR: prod-разработка на одном VPS, SSH-туннель, отключённый сторонний прокси | DONE |
 | FIX-018 | Синхронизировать CHANGELOG | уточнить границы восстановления S11 | IN_PROGRESS |
 | FIX-019 | Исключить production-реквизиты в тестах | тесты не используют prod `.env`/сеть | DONE |
@@ -67,7 +67,7 @@
 | FIX-021 | Негативные CSRF-тесты | POST без токена → 403 | DONE |
 | FIX-022 | Тесты cookies/сессии | Secure/HttpOnly/SameSite проверены | DONE |
 | FIX-023 | Проверка обязательности email | `create_user` без email → ошибка | DONE |
-| FIX-024 | Матрица полномочий | все права/роли/аноним/неактивный S05 | IN_PROGRESS |
+| FIX-024 | Матрица полномочий | все права/роли/аноним/неактивный S05 | DONE |
 | FIX-026 | Health 503 интеграционно в dev | останов redis/dev → 503, запуск → 200 | DONE |
 | FIX-028 | Зафиксировать версии зависимостей | точные версии в `pyproject.toml`, полный `constraints.txt` (+`PIP_CONSTRAINT` в Dockerfile); образ собирается | DONE |
 | FIX-029 | Полный регрессионный прогон | `pytest`, `ruff`, `makemigrations --check` в dev | DONE |
@@ -191,7 +191,7 @@
 
 ### T-011 — Реализовать роли admin/user и permission guard
 
-- **Статус:** IN_PROGRESS · **Модуль:** `accounts` · **Зависит от:** 010
+- **Статус:** DONE · **Модуль:** `accounts` · **Зависит от:** 010
 - **Действие:** Реализовать роли admin/user и permission guard.
 - **Ожидаемый результат:** Сервис проверки полномочий, матрица ролей.
 - **Критерий приёмки / проверка:** Unit + HTTP 403 для пользователя при admin-action.
