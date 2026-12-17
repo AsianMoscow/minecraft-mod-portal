@@ -8,18 +8,18 @@ version = "0.1.0"
 description = "Minecraft Mod Portal — каталог модовых Minecraft-серверов"
 requires-python = ">=3.12"
 dependencies = [
-    "Django>=5.2,<5.3",
-    "psycopg[binary]>=3.2,<4",
-    "gunicorn>=23,<24",
-    "celery>=5.5,<6",
-    "redis>=5.2,<7",
+    "Django==5.2.20",
+    "psycopg[binary]==3.3.10",
+    "gunicorn==23.0.0",
+    "celery==5.7.0",
+    "redis==6.4.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3,<9",
-    "pytest-django>=4.11,<5",
-    "ruff>=0.11,<1",
+    "pytest==8.4.2",
+    "pytest-django==4.14.0",
+    "ruff==0.17.7",
 ]
 
 [tool.setuptools.packages.find]
