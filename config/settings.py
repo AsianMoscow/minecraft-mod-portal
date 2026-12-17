@@ -164,6 +164,9 @@ MONITORING_BACKOFF_BASE_SECONDS = int(
 MONITORING_BACKOFF_MAX_SECONDS = int(
     os.environ.get("MONITORING_BACKOFF_MAX_SECONDS", "3600")
 )
+# Ограничение частоты задач проверки endpoint (Celery rate_limit). Точное
+# значение зависит от замера VPS и числа endpoint; default консервативен.
+MONITORING_CHECK_RATE_LIMIT = os.environ.get("MONITORING_CHECK_RATE_LIMIT", "12/m")
 
 # HTTPS/безопасность включаются в production через окружение.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

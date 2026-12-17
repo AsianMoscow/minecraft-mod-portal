@@ -161,3 +161,10 @@ def test_scheduler_task_and_beat_schedule_are_configured():
     assert entry["schedule"] == 300
     assert dispatch_due_endpoints_task.run(now.isoformat()) == [endpoint.pk]
     assert dispatch_due_endpoints_task.run((now + timedelta(minutes=1)).isoformat()) == []
+
+
+def test_check_endpoint_task_has_rate_limit():
+    from apps.monitoring.tasks import check_endpoint_task
+
+    assert check_endpoint_task.rate_limit == settings.MONITORING_CHECK_RATE_LIMIT
+    assert settings.MONITORING_CHECK_RATE_LIMIT == "12/m"
