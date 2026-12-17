@@ -508,18 +508,6 @@ def conflicted_count() -> int:
     return ChangeProposal.objects.filter(status=ChangeProposal.Status.CONFLICTED).count()
 
 
-class ProposalService:
-    """Публичный сервис ``moderation.ProposalService.v1``."""
-
-    version = CONTRACT_VERSION
-    decide_proposal = staticmethod(decide_proposal)
-    lock_field = staticmethod(lock_field)
-    unlock_field = staticmethod(unlock_field)
-    revert_decision = staticmethod(revert_decision)
-    pending_count = staticmethod(pending_count)
-    conflicted_count = staticmethod(conflicted_count)
-
-
 @dataclass(frozen=True, slots=True)
 class ProposalRef:
     """Ссылка на созданное предложение модерации."""
@@ -635,3 +623,64 @@ def list_pending(server_id: int | None = None, filters: dict[str, Any] | None = 
                 source_run_id__in=run_ids_for_source_url(filters["source_url"])
             )
     return queryset.order_by("-created_at", "-pk")
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalSummary:
+    proposal_id: int
+    server_id: int
+    source_run_id: int | None
+    base_version: int
+    status: str
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalPage:
+    items: tuple[ProposalSummary, ...]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+    has_previous: bool
+    has_next: bool
+
+
+def _pending_page(
+    server_id: int | None = None,
+    filters: dict[str, Any] | None = None,
+    *,
+    page: int = 1,
+    page_size: int = 20,
+) -> ProposalPage:
+    for key, value in (("page", page), ("page_size", page_size)):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            raise ValidationError({key: "Ожидается положительное целое число."})
+    if page_size > 100:
+        raise ValidationError({"page_size": "Размер страницы не должен превышать 100."})
+    rows = list_pending(server_id, filters).values_list(
+        "pk", "server_id", "source_run_id", "base_version", "status"
+    )
+    total = rows.count()
+    total_pages = (total + page_size - 1) // page_size
+    start = (page - 1) * page_size
+    items = tuple(
+        ProposalSummary(*row) for row in rows[start : start + page_size]
+    ) if start < total else ()
+    return ProposalPage(
+        items=items, page=page, page_size=page_size, total=total, total_pages=total_pages,
+        has_previous=page > 1 and total > 0, has_next=page < total_pages,
+    )
+
+
+class ProposalService:
+    """Публичный сервис ``moderation.ProposalService.v1``."""
+
+    version = CONTRACT_VERSION
+    propose_change = staticmethod(propose_change)
+    list_pending = staticmethod(_pending_page)
+    decide_proposal = staticmethod(decide_proposal)
+    lock_field = staticmethod(lock_field)
+    unlock_field = staticmethod(unlock_field)
+    revert_decision = staticmethod(revert_decision)
+    pending_count = staticmethod(pending_count)
+    conflicted_count = staticmethod(conflicted_count)

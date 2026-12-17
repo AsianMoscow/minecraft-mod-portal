@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from apps.catalog.models import Mod, Server, ServerMod
 from apps.crawler.models import CrawlRun, CrawlSource, DiscoveredFact
 from apps.moderation.models import ChangeProposal, FieldDiff
-from apps.moderation.service import Duplicate, list_pending, propose_change
+from apps.moderation.service import Duplicate, ProposalService, list_pending, propose_change
 
 
 @pytest.mark.django_db
@@ -91,3 +91,42 @@ def test_mod_snapshot_compares_versions_and_keeps_source_runs_separate():
     second = list_pending(server.pk, {"source_url": other.source_url}).get()
     assert second.source_run_id == other.run_id
     assert list(server.server_mods.values_list("mod_version", flat=True)) == ["1", "1"]
+    page = ProposalService.list_pending(server.pk, {"source_url": fact.source_url})
+    assert [item.source_run_id for item in page.items] == [fact.run_id]
+
+
+@pytest.mark.django_db
+def test_service_pages_filtered_open_proposals_in_stable_order():
+    server = Server.objects.create(slug="pages", name="Old", edition="java")
+    other = Server.objects.create(slug="other", name="Other", edition="java")
+    ids = []
+    for i, field in enumerate(("name", "name", "name", "name", "description")):
+        result = ProposalService.propose_change({
+            "server_id": other.pk if i == 3 else server.pk,
+            "field_key": field, "value": f"New {i}", "fingerprint": str(i) * 64,
+        })
+        ids.append(result.proposal_id)
+    ChangeProposal.objects.filter(pk=ids[0]).update(status="conflicted")
+    ChangeProposal.objects.filter(pk=ids[2]).update(status="rejected")
+    ChangeProposal.objects.update(created_at=ChangeProposal.objects.first().created_at)
+    filters = {"field_path": "name"}
+    first = ProposalService.list_pending(server.pk, filters, page_size=1)
+    second = ProposalService.list_pending(server.pk, filters, page=2, page_size=1)
+    assert (first.total, first.total_pages, first.page, first.page_size) == (2, 2, 1, 1)
+    assert first.has_next and not first.has_previous
+    assert second.has_previous and not second.has_next
+    assert [item.proposal_id for item in first.items + second.items] == [ids[1], ids[0]]
+    assert second.items[0].status == "conflicted"
+    assert ProposalService.list_pending(server.pk, filters, page=3, page_size=1).items == ()
+    empty = ProposalService.list_pending(filters={"field_path": "unknown"})
+    assert empty.items == () and empty.total_pages == 0
+    assert not empty.has_next and not empty.has_previous
+
+
+@pytest.mark.parametrize("params", [
+    {"page": 0}, {"page": True}, {"page_size": -1}, {"page_size": 101}, {"page_size": "5"},
+])
+def test_service_rejects_bad_pagination(params):
+    with pytest.raises(ValidationError) as error:
+        ProposalService.list_pending(**params)
+    assert error.value.message_dict.keys() == params.keys()

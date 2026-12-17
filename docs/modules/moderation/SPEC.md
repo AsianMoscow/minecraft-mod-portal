@@ -32,6 +32,8 @@
 
 `ProposalService.v1.propose_change(fact)`, `list_pending`, `decide_proposal(admin,proposal_id,expected_version,accepted_paths[],note?)`, `revert_decision(admin,id,reason)`. Применение только через `catalog.ServerEditor.apply_approved_patch` с системным подтверждённым контекстом, а не HTTP payload «is_admin» от клиента.
 
+AUD-05.1: `ProposalService.list_pending` возвращает страницы ожидающих и конфликтных предложений (20 по умолчанию, до 100) после фильтрации по серверу, полю и URL. Модульная функция остаётся селектором QuerySet. Контракт проверяет `apps/moderation/tests/test_propose.py`.
+
 AUD-05.3: из `mods.list` с `mentions_only=True` принимаются в очередь только добавления новых имён. Отсутствие названия или версии на странице не означает удаления или замены.
 
 **Совместимость:** v1, типизированные DTO, явные ошибки и nullable semantics по `docs/CONTRACTS.md`. Совместимые поля добавляются с тестами; breaking changes — отдельно согласовать с ADR, миграциями и fallback.
