@@ -396,12 +396,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-024 — Создать selector latest/series для 24ч/7д/30д
 
-- **Статус:** TODO · **Модуль:** `monitoring` · **Зависит от:** 023
+- **Статус:** DONE · **Модуль:** `monitoring` · **Зависит от:** 023
 - **Действие:** Создать selector latest/series для 24ч/7д/30д.
 - **Ожидаемый результат:** StatusReader.v1 с downsampling.
 - **Критерий приёмки / проверка:** API/selector tests: интервалы, без данных, timezone.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** миграций и внешних запросов нет; reader только читает `StatusSample`; откат — удалить `apps/monitoring/reader.py` и тесты; production не затрагивается.
+- **Фактические тесты / коммит:** `apps/monitoring/tests/test_reader.py` — 9 tests (latest без данных/нескольких endpoint/UTC/скрытый сервер/error, series полуинтервал и таймзона, downsampling, отсутствие выдуманных точек, фильтр по серверу, пустой результат/ошибки аргументов); `apps/monitoring` — 70 passed в изолированном окружении `scripts/check-local.sh`; `check`, `makemigrations --check --dry-run`, Ruff — OK; `git diff --check`, secret scan OK. Коммит T-024.
 
 ### T-025 — Встроить индикатор и графики в карточку сервера
 

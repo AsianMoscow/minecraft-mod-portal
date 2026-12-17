@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- T-024: добавлен читающий контракт `monitoring.StatusReader.v1` (`latest`, `series`): последний статус и история сервера по всем его endpoint с полуинтервалом `[from_utc, to_utc)`, UTC-нормализацией и downsampling корзинами `5m`/`1h`/`6h`; пропуски и неизвестные значения не заменяются нулём.
 - T-023: настроено расписание мониторинга каждые 5 минут: Celery beat запускает `monitoring.dispatch_due_endpoints`, который ставит отдельные задачи проверки для опубликованных endpoint без замера в текущем окне; уникальная отметка постановки не допускает дублей задач при рестарте и параллельном запуске.
 - T-022: добавлена idempotent-проверка endpoint (`apps.monitoring.sampler.check_endpoint` и Celery task `monitoring.check_endpoint`): один `StatusSample` на 5-минутное окно, повторный запуск не дублирует замер и сетевой запрос, ошибки таймаута/некорректного ответа сохраняются с кодом и `None`-счётчиками.
 - T-021: добавлен адаптер Bedrock UDP ping (`apps.monitoring.bedrock.ping_bedrock`) с DTO `StatusSnapshot`, таймаутом и измерением задержки; корректный RakNet pong с `players` даёт online, таймаут/некорректный пакет — error с `None` вместо нулевого онлайна.
