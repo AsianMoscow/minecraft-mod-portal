@@ -1,6 +1,6 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
-S08 после 35457fe, feature/stabilization-02: dev PostgreSQL healthy после пересоздания, том и маркер сохранены. Далее S09.
+S09 после 2b029f3, feature/stabilization-02: проверены метка dev и выбор тега Compose, production ждёт S13. Далее S10.
 
 S06: dev beat и worker healthy → STOP 165с unhealthy → CONT healthy. Beat принудительно отправляет задачу в очередь каждые 15с, worker зависит от beat и брокера; окно свежести 60с, длительные задачи могут вызвать тревогу.
 

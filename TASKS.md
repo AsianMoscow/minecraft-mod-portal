@@ -16,7 +16,7 @@
 | S06 celery | dev: STOP 165с → оба unhealthy, CONT → оба healthy; Ruff OK. | DONE |
 | S07 backup | Две временные dev-БД: pg_dump → psql ON_ERROR_STOP, 100 строк и контрольная сумма совпали, БД удалены. | DONE |
 | S08 db | up --wait --force-recreate --no-deps db: 9a6996f922cc → d54e282cd8ee, тот же portal-dev_pgdata, маркер совпал, тестовая таблица удалена. | DONE |
-| S09 deploy | Исправить инструкцию и привязку сборки к SHA, проверить inspect и compose config --images. | TODO |
+| S09 deploy | Исправлены SSL, приоритет env, сборка git archive с OCI revision. Dev inspect 2b029f3, config --images: три совпадения. | DONE |
 | S10 deploy | В dev проверить A→B→A по разным ID и HTTP ready 200, сверить запущенный dev с тегом. | TODO |
 | S11 docs | Сверить публичные документы и историю по git grep, зафиксировать остатки и решения владельца. | TODO |
 | S12 QA | pytest, ruff, migrations, review diff и PR с обязательными checks; merge только после успеха. | TODO |

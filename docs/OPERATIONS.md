@@ -26,7 +26,7 @@
 | `DJANGO_ALLOWED_HOSTS` | Разрешённые Host через запятую | `mmp.big-black.store,127.0.0.1,localhost` |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Доверенные origins для CSRF | `https://mmp.big-black.store` |
 | `DJANGO_SECURE_COOKIES` | Secure-cookie для сессий/CSRF | `1` |
-| `DJANGO_SSL_REDIRECT` | Редирект HTTP→HTTPS на уровне Django; за nginx — `0` | `0` |
+| `DJANGO_SSL_REDIRECT` | HTTPS в production; nginx передаёт X-Forwarded-Proto | `1` |
 | `DJANGO_HSTS_SECONDS` | HSTS | `31536000` |
 | `DJANGO_LOG_LEVEL` | Уровень логов | `INFO` |
 | `DJANGO_DB_CONN_MAX_AGE` | Время жизни соединения с БД, сек | `60` |
@@ -35,7 +35,7 @@
 | `REDIS_URL` | Общий Redis URL (резерв под кэш/очереди) | `redis://redis:6379/0` |
 | `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` | Брокер/результаты Celery | `redis://redis:6379/1`, `/2` |
 | `WEB_PORT` | Порт приложения на `127.0.0.1` для nginx | `8001` |
-| `MMP_IMAGE_TAG` | Тег образа приложения (`mmp-web:<tag>`) | `git-<short-sha>` |
+| `MMP_IMAGE_TAG` | Тег образа приложения (`mmp-web:<tag>`) | `git-<full-sha>` |
 
 ## Развёртывание production (воспроизводимая процедура)
 
@@ -43,9 +43,15 @@
 
 ```bash
 cd <каталог приложения>
-export MMP_IMAGE_TAG="git-$(git rev-parse --short HEAD)"
-docker build --target prod -t "mmp-web:${MMP_IMAGE_TAG}" .
-sed -i "s|^MMP_IMAGE_TAG=.*|MMP_IMAGE_TAG=${MMP_IMAGE_TAG}|" .env
+set -eo pipefail
+unset MMP_IMAGE_TAG
+sha=$(git rev-parse HEAD)
+tag="git-$sha"
+test "$(grep -c '^MMP_IMAGE_TAG=' .env)" = 1
+git archive "$sha" | docker build --target prod --label "org.opencontainers.image.revision=$sha" -t "mmp-web:$tag" -
+test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "mmp-web:$tag")" = "$sha"
+sed -i "s|^MMP_IMAGE_TAG=.*|MMP_IMAGE_TAG=$tag|" .env
+docker compose -p portal-prod -f compose.prod.yaml config --images | grep -Fx "mmp-web:$tag"
 docker compose -p portal-prod -f compose.prod.yaml up -d --no-build
 docker compose -p portal-prod -f compose.prod.yaml exec -T web python manage.py migrate --noinput
 docker compose -p portal-prod -f compose.prod.yaml exec -T web python manage.py collectstatic --noinput
@@ -60,7 +66,13 @@ curl -fsS https://mmp.big-black.store/health/ready
 ```bash
 cd <каталог приложения>
 docker image ls 'mmp-web'                       # выбрать предыдущий тег
-sed -i "s|^MMP_IMAGE_TAG=.*|MMP_IMAGE_TAG=<old-tag>|" .env
+set -eo pipefail
+unset MMP_IMAGE_TAG
+tag=${OLD_TAG:?Указать сохранённый тег в OLD_TAG}
+[[ $tag =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]]
+docker image inspect -f '{{.Id}}' "mmp-web:$tag"
+sed -i "s|^MMP_IMAGE_TAG=.*|MMP_IMAGE_TAG=$tag|" .env
+docker compose -p portal-prod -f compose.prod.yaml config --images | grep -Fx "mmp-web:$tag"
 docker compose -p portal-prod -f compose.prod.yaml up -d --no-build
 curl -fsS https://mmp.big-black.store/health/ready
 ```
