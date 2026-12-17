@@ -22,16 +22,16 @@
 - **VPS (`poland2`, 89.125.159.215, Ubuntu 24.04):** работают существующие сервисы (`govless`, `qi.blackcamel.ru` на nginx 80/8443, telemt, боты); Docker 29.1.3 + `docker compose` 2.40.3; swap 2G; ufw неактивен. `x-ui`/VLESS отключены (`disable --now`, файлы сохранены) по решению владельца — порт 443 свободен.
 - **Nginx mmp:** `/etc/nginx/sites-available/mmp.big-black.store` + симлинк, HTTPS Let's Encrypt до 2027-03-17, HTTP 80 → 301, `proxy_pass http://127.0.0.1:8001`, статика `/opt/mmp/staticfiles/`, медиа `/opt/mmp/media/`. Сейчас HTTPS отдаёт 502 (приложение ещё не запущено).
 - **SSH:** рабочий доступ — через постоянный туннель на роутере `openwrt-one` (procd-сервис `/etc/init.d/mmp-tunnel`, `/usr/bin/mmp-tunnel.sh`, `BindInterface=poland`, `192.168.1.1:2222 → VPS:22`, ключ `/root/.ssh/id_mmp_tunnel`). На Windows `Host mmp-vps` смотрит на `192.168.1.1:2222` с `HostKeyAlias 89.125.159.215`; все команды идут через Git OpenSSH (`C:\Program Files\Git\usr\bin\ssh.exe`). Прямой SSH до VPS периодически не проходит KEXINIT — это норма для данного канала, не отключать проверку ключа.
-- **Приложение на VPS:** исходники в `/opt/mmp/app`, `.env` (chmod 600, секреты сгенерированы на VPS, вне Git), `compose.prod.yaml`; стек `portal-prod` запущен: `portal-prod-web-1` (127.0.0.1:8001→8000, healthy), `db`, `redis`, `worker`, `beat` — Up/healthy; миграции Django по умолчанию применены (`auth`, `contenttypes`, `sessions`, `admin`), `collectstatic` → 127 файлов в `/opt/mmp/staticfiles` (владелец UID 10001), media — `/opt/mmp/media`. Образ `mmp-web:0.1.0` (prod) собран.
+- **Приложение на VPS:** исходники в `/opt/mmp/app`, `.env` (chmod 600, секреты сгенерированы на VPS, вне Git), `compose.prod.yaml`; стек `portal-prod` запущен: `portal-prod-web-1` (127.0.0.1:8001→8000, healthy), `db`, `redis`, `worker`, `beat` — Up/healthy; пустая БД `mmp` пересоздана по согласованию (volume сохранён), миграции применены с `accounts.0001_initial` (custom `accounts.User`, `AUTH_USER_MODEL=accounts.User`) до `admin.0001_initial`; `collectstatic` → 127 файлов в `/opt/mmp/staticfiles` (владелец UID 10001), media — `/opt/mmp/media`. Образ `mmp-web:0.1.0` (prod) пересобран; `dev`-образ `mmp-web:dev` собран для тестов.
 - **Проверенный публичный результат:** `http://mmp.big-black.store` → 301 на HTTPS; `https://mmp.big-black.store/health/live` → 200; `/health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `/django-admin/login/` → 200; `/static/admin/css/base.css` → 200. Пользовательских страниц пока нет (root `/` → 404).
-- **Контейнеры:** 5 сервисов `portal-prod` + существующий `amnezia-awg2` (не трогали). **Тесты:** локально `pytest` 8 passed, `ruff` ok; на VPS проверены сборка образа, `manage.py check`, миграции, health/static через HTTPS.
+- **Контейнеры:** 5 сервисов `portal-prod` + существующий `amnezia-awg2` (не трогали). **Тесты:** локально `pytest` (без DB-тестов) + `ruff` ok; на VPS в dev-образе с тестовой БД (`--network portal-prod_default --env-file .env -e POSTGRES_HOST=db mmp-web:dev pytest`) → 12 passed; проверены сборка образов, `manage.py check`, миграции, health/static через HTTPS.
 - **SSH-туннель:** роутерный сервис `mmp-tunnel` использует `BindInterface=est` (интерфейс `poland` периодически недоступен), автопереподключение работает; при обрыве туннеля повторить команду через 15–30 с.
 
 ## Следующее действие
 
-1. T-007: прогнать quality gate в контейнере (`docker build --target dev`, `pytest`, `ruff`, `makemigrations --check --dry-run`), задокументировать команды.
-2. T-009: custom User (`accounts`) до прикладных моделей; затем T-003 `compose.dev.yaml`, T-008 Git Flow/шаблоны, минимальная главная страница/каталог по TASKS.
-3. Настроить git remote (решение владельца) и перенести коммиты.
+1. T-003/T-008: `compose.dev.yaml` (изолированное dev-окружение) и процесс Git Flow/шаблоны code review; при необходимости — git remote (решение владельца).
+2. T-010/T-011 (accounts): login/logout/CSRF и серверная матрица ролей admin/user; затем минимальная публичная главная/каталог (T-012+).
+3. Ввести `docs/DATA_MODEL.md` в соответствие с `accounts.User` и миграциями.
 
 ## Блокеры / вопросы к владельцу
 

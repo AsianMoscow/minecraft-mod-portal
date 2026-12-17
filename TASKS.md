@@ -98,12 +98,12 @@
 
 ### T-009 — Создать custom User до миграций других приложений
 
-- **Статус:** TODO · **Модуль:** `accounts` · **Зависит от:** 001
+- **Статус:** DONE · **Модуль:** `accounts` · **Зависит от:** 001
 - **Действие:** Создать custom User до миграций других приложений.
-- **Ожидаемый результат:** User model, settings.AUTH_USER_MODEL, миграция.
+- **Ожидаемый результат:** модель `accounts.User` (наследник `AbstractUser`, уникальные `username` и `email`), `AUTH_USER_MODEL=accounts.User`, миграция `accounts.0001_initial`, приложение `apps.accounts`.
 - **Критерий приёмки / проверка:** Тест create_user/create_superuser, migrate пустой БД.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`. Смена `AUTH_USER_MODEL` после применённых `admin`/`auth` миграций требует чистой БД; сброс пустой БД `mmp` согласован владельцем через форму 2026-12-17 (volume не удалялся).
+- **Фактические тесты / коммит:** в `dev`-образе на VPS с тестовой БД (`--network portal-prod_default`, `POSTGRES_HOST=db`): `pytest` → 12 passed (create_user/create_superuser, уникальность email, AUTH_USER_MODEL); `ruff check .` → ok; `makemigrations --check --dry-run` на чистой тестовой БД ошибок не даёт (на старой prod-БД была `InconsistentMigrationHistory`, исправлено согласованным пересозданием базы). На VPS после пересборки образа и пересоздания пустой БД: `migrate` → `accounts.0001_initial` применена до `admin.0001_initial`, все сервисы Up/healthy, `/health/ready` → 200.
 
 ### T-010 — Реализовать login/logout и session policy
 
