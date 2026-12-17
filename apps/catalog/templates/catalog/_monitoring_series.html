@@ -1,26 +1,54 @@
+{% load monitoring_charts %}
 <h3>{{ title }}</h3>
 {% if series is None %}
   <p class="muted">Данные недоступны.</p>
 {% elif series %}
-  <table class="server-chart">
-    <caption>{{ title }}: игроки онлайн</caption>
-    <thead>
-      <tr>
-        <th scope="col">Время</th>
-        <th scope="col">Игроки</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for point in series %}
-        <tr>
-          <td><time datetime="{{ point.checked_at|date:'c' }}">{{ point.checked_at|date:"Y-m-d H:i" }} UTC</time></td>
-          <td>
-            {% if point.players_online is not None %}{{ point.players_online }}{% if point.players_max is not None %} / {{ point.players_max }}{% endif %}{% else %}<span class="muted">неизвестно</span>{% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% with chart=series|monitoring_chart %}
+    <figure class="server-chart-figure">
+      <figcaption>Игроки онлайн</figcaption>
+      {% if chart.has_values %}
+        <div class="server-chart-scroll">
+          <svg class="server-chart-svg" viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="{{ title }}: игроки онлайн">
+            <title>{{ title }}: игроки онлайн</title>
+            <line x1="{{ chart.axis_left }}" y1="{{ chart.baseline }}" x2="{{ chart.axis_right }}" y2="{{ chart.baseline }}" stroke="#9fb0c3" stroke-width="1"></line>
+            <text x="{{ chart.axis_left }}" y="{{ chart.axis_top }}" class="server-chart-axis" text-anchor="start">{{ chart.max_label }}</text>
+            <text x="{{ chart.axis_left }}" y="{{ chart.baseline }}" class="server-chart-axis" text-anchor="end" dx="-4">0</text>
+            {% for bar in chart.bars %}
+              <rect class="server-chart-bar" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}" rx="1"><title>{{ bar.label }}</title></rect>
+            {% endfor %}
+            <text x="{{ chart.axis_left }}" y="{{ chart.height }}" class="server-chart-axis" text-anchor="start">{{ chart.first_label }}</text>
+            <text x="{{ chart.axis_right }}" y="{{ chart.height }}" class="server-chart-axis" text-anchor="end">{{ chart.last_label }}</text>
+          </svg>
+        </div>
+      {% else %}
+        <p class="muted">Числовых значений для графика нет.</p>
+      {% endif %}
+      <details class="server-chart-details">
+        <summary>Таблица значений</summary>
+        <div class="server-chart-scroll">
+          <table class="server-chart">
+            <caption>{{ title }}: игроки онлайн</caption>
+            <thead>
+              <tr>
+                <th scope="col">Время</th>
+                <th scope="col">Игроки</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for point in series %}
+                <tr>
+                  <td><time datetime="{{ point.checked_at|date:'c' }}">{{ point.checked_at|date:"Y-m-d H:i" }} UTC</time></td>
+                  <td>
+                    {% if point.players_online is not None %}{{ point.players_online }}{% if point.players_max is not None %} / {{ point.players_max }}{% endif %}{% else %}<span class="muted">неизвестно</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+  {% endwith %}
 {% else %}
   <p class="muted">Данных пока нет.</p>
 {% endif %}

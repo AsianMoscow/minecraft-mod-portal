@@ -157,6 +157,9 @@
                 {% else %}
                   <span class="badge">Статус неизвестен</span>
                 {% endif %}
+                {% if server.monitoring.status.is_stale %}
+                  <span class="badge badge-warning">Данные устарели</span>
+                {% endif %}
               </dd>
             </div>
             <div>
@@ -186,6 +189,9 @@
           </dl>
           {% if server.monitoring.status.error_code %}
             <p class="muted">Код ошибки: {{ server.monitoring.status.error_code }}</p>
+          {% endif %}
+          {% if server.monitoring.status.is_stale %}
+            <p class="muted">Последняя проверка была более 15 минут назад: данные могут быть неактуальны.</p>
           {% endif %}
         {% else %}
           <p class="muted">Текущий статус неизвестен.</p>

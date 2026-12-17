@@ -131,6 +131,7 @@ class StatusInfo:
     players_max: int | None
     latency_ms: int | None
     error_code: str | None
+    is_stale: bool = False
 
 
 @dataclass(frozen=True, slots=True)

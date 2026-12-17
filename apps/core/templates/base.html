@@ -78,7 +78,16 @@
     .server-list li { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); overflow-wrap: anywhere; }
     .server-detail .server-facts { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
     .server-detail .server-facts div { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
-    .server-chart { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: .9rem; }
+    .badge-warning { border-color: #e5b45c; background: #fff4dc; color: #7a4b00; }
+    .server-chart-figure { margin: 0 0 18px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+    .server-chart-figure figcaption { color: var(--text-muted); font-size: .9rem; font-weight: 600; margin-bottom: 8px; }
+    .server-chart-scroll { width: 100%; overflow-x: auto; }
+    .server-chart-svg { display: block; width: 100%; max-width: 720px; height: auto; }
+    .server-chart-bar { fill: var(--accent); }
+    .server-chart-axis { fill: var(--text-muted); font-size: 10px; }
+    .server-chart-details { margin-top: 8px; }
+    .server-chart-details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+    .server-chart { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: .9rem; }
     .server-chart caption { text-align: left; color: var(--text-muted); padding: 0 0 6px; }
     .server-chart th, .server-chart td { text-align: left; padding: 8px 10px; border: 1px solid var(--border); }
     .server-chart th { background: var(--surface-muted); }

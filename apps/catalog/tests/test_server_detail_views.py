@@ -449,10 +449,11 @@ def test_server_detail_monitoring_empty_state_is_honest(client):
     assert response.status_code == 200
     assert 'id="monitoring"' in body
     assert "Мониторинг" in body
-    assert "Данные мониторинга недоступны: сервис опроса ещё не подключён." in body
+    assert "Текущий статус неизвестен." in body
     assert "Онлайн за 24 часа" in body
     assert "Онлайн за 7 дней" in body
     assert "Онлайн за 30 дней" in body
+    assert body.count("Данных пока нет.") == 3
     assert "В сети" not in body
     assert "Не в сети" not in body
     assert "0 /" not in body
