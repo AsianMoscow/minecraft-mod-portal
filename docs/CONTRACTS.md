@@ -46,7 +46,7 @@
 - Предложения группируются, имеют typed diffs, источник, статусы `pending|accepted|partially_accepted|rejected|conflicted`.
 
 ### `accounts.Identity.v1`
-- `get_public_profile(user_id) -> ProfileSummary`.
+- `get_public_profile(user_id) -> PublicProfile | None`: только `id`, `username`, `date_joined`; отсутствующий или неактивный пользователь → `None`.
 - `require_permission(actor, permission) -> bool/PermissionDenied`.
 - Права редактирования сервера только `admin`.
 

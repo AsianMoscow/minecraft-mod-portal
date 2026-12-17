@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-pattern='sk-tkn-[A-Za-z0-9-]{10,}|BEGIN (OPENSSH|RSA|EC|DSA) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}'
+pattern='sk-([[:alnum:]_-]{20,}|tkn-[[:alnum:]-]{10,})|BEGIN ((OPENSSH|RSA|EC|DSA|ENCRYPTED) )?PRIVATE KEY|gh[pousr]_[[:alnum:]]{30,}|github_pat_[[:alnum:]_]{30,}|(AKIA|ASIA)[0-9A-Z]{16}'
 
-if git grep -nIE "${pattern}" -- . ':!*.md' ':!.github/scripts/check_secrets.sh'; then
-  echo "ERROR: secret-like pattern found in tracked files" >&2
-  exit 1
-fi
+[[ $(git rev-parse --is-shallow-repository) == false ]] || exit 2
+scan() {
+  local status
+  if git grep -aE -l -e "$pattern" "$@" -- .; then
+    echo "ERROR: secret-like pattern found" >&2
+    exit 1
+  else
+    status=$?
+    [[ $status == 1 ]] || exit 2
+  fi
+}
+scan
+scan --cached
+git rev-list --all HEAD | while read -r revision; do
+  scan "$revision"
+done
 
 echo "secret scan: OK"

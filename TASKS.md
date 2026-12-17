@@ -1,6 +1,49 @@
 # TASKS.md — атомарный backlog для ИИ-агентов
 
-**Актуальное состояние (2026-12-17):** этап 0 (T-001–T-011, T-003, T-005–T-009) реализован и проверен; идёт этап стабилизации 0.1 (FIX-001–FIX-041). Этот файл — декомпозиция разработки; исполнитель **обязан** дробить любое слишком крупное действие дальше и вести одну задачу = один проверенный коммит.
+**Актуальное состояние (2026-12-17):** повторная приёмка 0.2 после PR #4. Старые DONE ниже требуют сверки. Остановиться после стабилизации, не начинать T-012.
+
+## 0.2 — план повторной приёмки
+
+Один шаг — один проверенный коммит. Если не указано иное, зависимость — предыдущий шаг; проверки только в изолированном dev, без изменения публичных контрактов. Откат кода — revert шага, данные не удалять.
+
+| ID / модуль | Результат и проверка | Статус |
+|---|---|---|
+| S01 ops | По согласованию владельца после аудита: fstat подтвердил обычный файл проекта, владельца и одну ссылку; fchmod и повторный fstat: 0644 → 0600. Доступ обратно не расширять. | DONE |
+| S02 ops | После S01 проверены метаданные через find -printf: 28 обычных файлов, дамп 0600, архив исходников и 26 скриптов 0644 (доступны для чтения другим локальным пользователям при доступе к каталогу). Содержимое не читали, удаление отдельно. | DONE |
+| S03 docs | Матрица ниже; Python re.findall + assert по ID: 42 FIX без исключённых и 11 T, diff --check OK. | DONE |
+| S04 CI | bash .github/scripts/check_leaks.sh: чистый репозиторий 0, Markdown и удалённый из HEAD тестовый токен 1 без значения, вне Git 2. | DONE |
+| S05 accounts | pytest apps/accounts с обновлённым тестом в dev: 40 passed, Ruff OK, DTO сверен. | DONE |
+| S06 celery | dev: STOP 165с → оба unhealthy, CONT → оба healthy; Ruff OK. | DONE |
+| S07 backup | Две временные dev-БД: pg_dump → psql ON_ERROR_STOP, 100 строк и контрольная сумма совпали, БД удалены. | DONE |
+| S08 db | up --wait --force-recreate --no-deps db: 9a6996f922cc → d54e282cd8ee, тот же portal-dev_pgdata, маркер совпал, тестовая таблица удалена. | DONE |
+| S09 deploy | Исправлены SSL, приоритет env, сборка git archive с OCI revision. Dev inspect 2b029f3, config --images: три совпадения. | DONE |
+| S10 deploy | Dev web f21fb572→ee0c95e2→f21fb572, inspect и ready 200 трижды. Web/worker/beat совпадают с тегом dev; после временного unhealthy при холодном старте все healthy. | DONE |
+| S10a dev | Стартовый период Celery 150s; совместный up --force-recreate --wait worker beat → оба Healthy. | DONE |
+| S11 docs | git grep без прежних маркеров, git log -G: пять исторических файлов, риск принят. TopologicalSorter: 57 карточек без циклов. | DONE |
+| S12 QA | dev 49 passed, Ruff, check, миграции, review diff, scan OK; PR #5 на 8c61b3e все три checks pass. Merge после повторного CI. | DONE |
+| S13 ops | Только с отдельным разрешением после merge: deploy, inspect SHA, check --deploy и HTTP; откат на предыдущий образ. | BLOCKED |
+| S14 QA | Сверить итоговую матрицу с фактом, HANDOFF и Git, отчёт и остановка. | TODO |
+
+### S11 — уточнение составных карточек (все подшаги TODO)
+
+Слева направо — отдельные коммиты a,b,… после зависимостей карточки и предыдущего подшага. Модуль, границы и откат наследуются; каждый результат проверять отдельным сценарием ниже в dev плюс критерий родителя при закрытии.
+
+- T-012: Server (дубликат slug запрещён); Endpoint (повтор пары адрес/порт одного сервера запрещён).
+- T-013: Modpack (FK сервера); Mod (поиск по имени); ServerMod (нет повторной связи).
+- T-014: WipeEvent (дата неизвестна); GameFeature (значение читается); ServerLink (опасная схема отклонена); MediaAsset (порядок стабилен).
+- T-018: отдельный рендер каждого из восьми блоков по SPEC, для каждого HTTP 200 с данными и пустое состояние без вымышленных фактов.
+- T-031: моды; сборки; особенности — сверить каждый список с фикстурой и пустой страницей.
+- T-035: принять; отклонить; частично принять — сверить изменённые поля и журнал для каждого решения.
+- T-036: конфликт версии (нет записи); блокировка поля (не изменено); откат (прежнее значение).
+- T-038: Review; Report; Comment — для каждой сущности проверить начальный статус и запрет чужой правки.
+- T-041: Category (связь); Article (скрытый draft); Revision (предыдущий текст сохранён).
+- T-043: категории (фильтр); список (пагинация); поиск (нет черновиков); sitemap (только опубликованные).
+- T-045: каталог; решения; экспорт — одно событие на каждое успешное действие.
+- T-049: журнал; пользователи; ручная правка — каждый маршрут user 403, admin 2xx.
+- T-051: дамп (читается); media (состав совпадает); manifest (подмена обнаружена).
+- T-052: статус (переходы); скачивание (user 403); очистка (истёкший файл отсутствует).
+- T-054: контраст (WCAG AA); no-JS и HTMX (одинаковый результат); 360px (нет горизонтальной прокрутки); SEO (canonical).
+- T-057: разрешение (запись решения); релиз (тег у проверенного SHA); выкладка (ready 200).
 
 ## Строгие правила
 
@@ -16,7 +59,7 @@
 
 ## Инфраструктура VPS (выполнено 2026-12-17, детали — в приватной ops-документации вне Git)
 
-- **I-001..I-004 (DONE):** постоянный SSH-туннель через согласованный роутер (исключение владельца), установка `docker compose`, swap 2G, отдельный nginx-сайт `mmp.big-black.store` с HTTPS Let's Encrypt, отключение стороннего прокси-сервиса на 443 по решению владельца. Эксплуатационные детали — в приватной ops-документации вне Git.
+- **I-001..I-004 (DONE):** доступ и HTTPS согласованы; детали вне Git.
 
 ## Этап 0.1 — стабилизация (FIX)
 
@@ -24,50 +67,56 @@
 
 | ID | Задача | Результат / проверка | Статус |
 |---|---|---|---|
-| FIX-001 | Аудит репозитория и истории Git на секреты | нет приватных ключей/токенов в истории; отчёт в HANDOFF | DONE |
-| FIX-002 | Очистить публичную документацию от инфраструктурных деталей | grep по IP/туннелям/чужим сервисам — пусто | DONE |
+| FIX-001 | История Git | S04: все доступные ревизии без совпадений по сигнатурам | DONE |
+| FIX-002 | Публичные документы | S11, история принята | DONE |
 | FIX-003 | Приватная ops-документация вне Git | `.private/` в `.gitignore`, детали сохранены локально | DONE |
 | FIX-004 | Удалить устаревший API-ключ Tokenator | `~/.config/opencode/opencode.json` без провайдера и ключа | DONE |
 | FIX-006 | Проверить настройки Django production | чек-лист security settings, тесты secure-cookies | DONE |
 | FIX-007 | Проверить порты и изоляцию контейнеров | с хоста опубликованы только loopback-порты web; БД/Redis без публикации | DONE |
 | FIX-008 | Проверить nginx/HTTPS/сертификаты/заголовки | валидный сертификат, 301, HSTS/headers, renew dry-run | DONE |
-| FIX-009 | Ревизия всех задач TASKS | статусы и карточки соответствуют факту | DONE |
+| FIX-009 | Ревизия всех задач TASKS | граф S11 | DONE |
 | FIX-010 | Перепроверить критерии приёмки T-001–T-011 | таблица соответствия, остаток — в IN_PROGRESS | DONE |
 | FIX-011 | Вернуть незавершённые задачи из DONE | статусы исправлены | DONE |
 | FIX-012 | Исправить зависимости и порядок задач | T-015 зависит от T-044 (AuditEvent) | DONE |
-| FIX-013 | Декомпозировать крупные задачи | у крупных задач есть атомарные подшаги | DONE |
+| FIX-013 | Декомпозировать крупные задачи | подшаги S11 | DONE |
 | FIX-014 | Синхронизировать HANDOFF с фактом | ветка/коммит/статусы/тесты актуальны | DONE |
 | FIX-015 | Актуализировать README/PROJECT/ARCHITECTURE | статусные строки «код не создан» исправлены | DONE |
-| FIX-016 | Актуализировать SPEC/CONTRACTS/DATA_MODEL | accounts/spec, contracts, data model соответствуют коду | DONE |
-| FIX-017 | Зафиксировать согласованные исключения в ADR | ADR: prod-разработка на одном VPS, SSH-туннель, отключённый сторонний прокси | DONE |
-| FIX-018 | Синхронизировать CHANGELOG | записи соответствуют коммитам | DONE |
+| FIX-016 | SPEC/CONTRACTS/DATA_MODEL | PublicProfile или None, S05 | DONE |
+| FIX-017 | Зафиксировать согласованные исключения в ADR | ADR: prod-разработка на одном VPS, доступ и HTTPS | DONE |
+| FIX-018 | Синхронизировать CHANGELOG | границы восстановления S11 | DONE |
 | FIX-019 | Исключить production-реквизиты в тестах | тесты не используют prod `.env`/сеть | DONE |
 | FIX-020 | Отдельное тестовое окружение | `pytest` в `portal-dev` через dev-compose | DONE |
 | FIX-021 | Негативные CSRF-тесты | POST без токена → 403 | DONE |
 | FIX-022 | Тесты cookies/сессии | Secure/HttpOnly/SameSite проверены | DONE |
 | FIX-023 | Проверка обязательности email | `create_user` без email → ошибка | DONE |
-| FIX-024 | Расширить тесты матрицы полномочий | все права/роли/аноним/неактивный покрыты | DONE |
+| FIX-024 | Матрица полномочий | все права/роли/аноним/неактивный S05 | DONE |
 | FIX-026 | Health 503 интеграционно в dev | останов redis/dev → 503, запуск → 200 | DONE |
 | FIX-028 | Зафиксировать версии зависимостей | точные версии в `pyproject.toml`, полный `constraints.txt` (+`PIP_CONSTRAINT` в Dockerfile); образ собирается | DONE |
 | FIX-029 | Полный регрессионный прогон | `pytest`, `ruff`, `makemigrations --check` в dev | DONE |
 | FIX-030 | GitHub Actions CI | workflow запускается на PR | DONE |
 | FIX-031 | CI: pytest/ruff/migrations | job зелёный | DONE |
-| FIX-032 | CI: проверка утечек секретов | secret-scan job зелёный | DONE |
+| FIX-032 | CI: проверка утечек секретов | S04: fetch-depth 0, негативные проверки прошли | DONE |
 | FIX-033 | CI: аудит уязвимостей зависимостей | pip-audit job выполняется | DONE |
 | FIX-034 | Обязательные checks в ruleset | PR не мержится при красном CI | DONE |
-| FIX-035 | Проверить Git Flow/PR-шаблон | PR проходит чек-лист | DONE |
+| FIX-035 | Git Flow/PR-шаблон | PR #5, gh pr view: 6 отметок | DONE |
 | FIX-036 | Аудит ресурсов VPS | CPU/RAM/swap/disk отчёт и выводы | DONE |
 | FIX-037 | Лимиты ресурсов контейнеров | mem/cpu limits в compose, стек healthy | DONE |
 | FIX-038 | Ротация Docker-логов | json-file max-size/max-file | DONE |
-| FIX-039 | Healthchecks worker/beat | оба сервиса healthy | DONE |
-| FIX-040 | Версионирование образов по Git | тег образа = commit, rollback описан | DONE |
-| FIX-041 | Воспроизводимый deploy/rollback | пошаговая процедура проверена на dev | DONE |
-| FIX-042 | Backup/restore проверка | pg_dump → restore в изолированную dev-БД | DONE |
-| FIX-043 | Сохранность данных при пересоздании | тест пересоздания контейнеров без потери данных | DONE |
+| FIX-039 | Healthchecks worker/beat | S06: tick и исполнение задания, dev | DONE |
+| FIX-040 | Образ по Git | нет revision, S09/S13 | IN_PROGRESS |
+| FIX-041 | Deploy/rollback | S09–10 разные сборки web в dev | DONE |
+| FIX-042 | Backup/restore | S07: проверен синтетический SQL в dev | DONE |
+| FIX-043 | Сохранность данных | S08: recreate dev, маркер сохранён | DONE |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
-| FIX-045 | Итоговый аудит стабилизации | чек-лист закрыт, отчёт владельцу | DONE |
+| FIX-045 | Итоговый аудит стабилизации | отчёт после S14 | IN_PROGRESS |
 
-**Исключено владельцем:** FIX-005 (проверка SSH-конфигурации), FIX-025 (rate limit входа), FIX-027 (отдельная проверка миграций на чистой БД). Ключ роутера — согласованное исключение.
+Повторная приёмка S03 (доказательства относятся к PR4 и предыдущим прогонам):
+
+- T-001–004: check и сборка без root по карточкам, оба стека healthy; T-005 требует исправления SSL в S09; T-006 — Redis 503→200; T-007 — 35 passed, Ruff и миграции; T-008 — повторить шаблон; T-009 — создание пользователей и чистая тестовая БД CI вместо старого запуска в prod-сети; T-010 — 8a6879a; T-011 — GET вместо POST, S05.
+- FIX-003/004: ignored и проверка конфигурации; 006–008: bd824bc, проверка портов, HTTPS и целевой renew; 010/011/014: настоящая сверка и HANDOFF; 012/015/017: 602c27a и cbcd2b6.
+- FIX-019/020/026/029: 5f9b3ca и финальный dev-прогон; 021–023: 8a6879a, 1557c51; 028: 915e4a4; 030/031/033/034: jobs PR4 и ruleset; 036–038: отчёт HANDOFF и eebef5b; 044: bde942d.
+
+**Исключено владельцем:** FIX-005 (проверка SSH-конфигурации), FIX-025 (rate limit входа), FIX-027 (отдельная проверка миграций на чистой БД). Ключ постоянного канала — согласованное исключение.
 
 ## Шаги
 
@@ -94,23 +143,24 @@
 
 - **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 002
 - **Действие:** Создать Compose development с web/db/redis/worker/beat.
-- **Ожидаемый результат:** `compose.dev.yaml` (project `portal-dev`, собственные network/volume, `127.0.0.1:8002`, `.env.dev` без production-секретов), `.env.dev.example`.
+- **Ожидаемый результат:** `compose.dev.yaml` (project `portal-dev`, собственные network/volume, `localhost:<dev-port>`, `.env.dev` без production-секретов), `.env.dev.example`.
 - **Критерий приёмки / проверка:** `docker compose -p portal-dev -f compose.dev.yaml config` и `up -d` успешны.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`. Откат: `docker compose -p portal-dev -f compose.dev.yaml down` (volume `portal-dev_pgdata` не удалять без согласования).
-- **Фактические тесты / коммит:** на VPS: `docker compose -p portal-dev -f compose.dev.yaml config -q` → ok; `up -d --build` → 5 сервисов; `ps` → db/redis healthy, web/worker/beat Up; `migrate` → OK (accounts.0001 → admin/sessions); `curl 127.0.0.1:8002/health/live` → 200; `/health/ready` → 200 (database/redis true); сети `portal-dev_default` и `portal-prod_default` раздельны, volume `portal-dev_pgdata` и `portal-prod_pgdata` раздельны. Production `.env`/БД/порт не затрагивались.
+- **Фактические тесты / коммит:** на VPS: `docker compose -p portal-dev -f compose.dev.yaml config -q` → ok; `up -d --build` → 5 сервисов; `ps` → db/redis healthy, web/worker/beat Up; `migrate` → OK (accounts.0001 → admin/sessions); `curl localhost:<dev-port>/health/live` → 200; `/health/ready` → 200 (database/redis true); сети `portal-dev_default` и `portal-prod_default` раздельны, volume `portal-dev_pgdata` и `portal-prod_pgdata` раздельны. Production `.env`/БД/порт не затрагивались.
 
 ### T-004 — Создать production Compose с proxy, секретами и раздельными томами
 
 - **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003
 - **Действие:** Создать production Compose с proxy, секретами и раздельными томами.
-- **Ожидаемый результат:** `compose.prod.yaml` (portal-prod: web, db, redis, worker, beat; БД/Redis без публикации портов; named volume `pgdata`; `.env` с секретами вне Git); на host опубликован только `127.0.0.1:8001` для nginx.
+- **Ожидаемый результат:** `compose.prod.yaml` (portal-prod: web, db, redis, worker, beat; БД/Redis без публикации портов; named volume `pgdata`; `.env` с секретами вне Git); на host опубликован только `localhost:<prod-port>` для nginx.
 - **Критерий приёмки / проверка:** `docker compose -p portal-prod -f compose.prod.yaml config -q`; `docker compose ps` — healthy; нет публикаций 5432/6379.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** на VPS: `docker compose -p portal-prod -f compose.prod.yaml config -q` → ok; `up -d --build` → 5 сервисов; `ps` → db/redis healthy, web healthy (healthcheck `/health/live`), worker/beat Up; `migrate` — OK (auth/sessions/contenttypes); `collectstatic` — 127 файлов; `ss` публикует только `127.0.0.1:8001` (БД/Redis без host-портов). Примечание: `DJANGO_SSL_REDIRECT=0`, т.к. HTTP→HTTPS редиректит nginx; `DJANGO_ALLOWED_HOSTS` включает `127.0.0.1,localhost` для healthcheck; beat пишет schedule в `/tmp`; каталоги static/media принадлежат UID 10001.
+- **Фактические тесты / коммит:** на VPS: `docker compose -p portal-prod -f compose.prod.yaml config -q` → ok; `up -d --build` → 5 сервисов; `ps` → db/redis healthy, web healthy (healthcheck `/health/live`), worker/beat Up; `migrate` — OK (auth/sessions/contenttypes); `collectstatic` — 127 файлов; `ss` публикует только `localhost:<prod-port>` (БД/Redis без host-портов). Примечание: `DJANGO_SSL_REDIRECT=0`, т.к. HTTP→HTTPS редиректит nginx; `DJANGO_ALLOWED_HOSTS` включает `127.0.0.1,localhost` для healthcheck; beat пишет schedule в `/tmp`; каталоги static/media принадлежат UID 10001.
 
 ### T-005 — Добавить env.example и документировать конфиг без секретов
 
 - **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003,004
+- S09/S12: SSL_REDIRECT=1 в инструкции и примере, dev startup и check OK, scan OK.
 - **Действие:** Добавить env.example и документировать конфиг без секретов.
 - **Ожидаемый результат:** Полный список имен переменных и defaults для dev.
 - **Критерий приёмки / проверка:** `git grep` не находит реальные токены; startup с тестовыми env.
@@ -124,7 +174,7 @@
 - **Ожидаемый результат:** `/health/live` и `/health/ready` без секретов; JSON-логи.
 - **Критерий приёмки / проверка:** Интеграционный тест кодов 200/503 и `docker compose ps`.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** локально: `pytest` → 8 passed (live 200, POST 405, ready 200/503 через mock БД/Redis, JSON-форматтер); `manage.py check` → no issues; `ruff check .` → All checks passed. На VPS после запуска compose: `curl http://127.0.0.1:8001/health/live` → 200; `curl .../health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `curl --resolve mmp.big-black.store:443:127.0.0.1 https://mmp.big-black.store/health/live` → 200; `docker compose ps` → web `(healthy)`. Интеграционная проверка 503 на недоступной БД/Redis — не выполнялась (отдельный негативный сценарий).
+- **Фактические тесты / коммит:** локально: `pytest` → 8 passed (live 200, POST 405, ready 200/503 через mock БД/Redis, JSON-форматтер); `manage.py check` → no issues; `ruff check .` → All checks passed. На VPS после запуска compose: `curl http://localhost:<prod-port>/health/live` → 200; `curl .../health/ready` → 200 `{"status":"ready","checks":{"database":true,"redis":true}}`; `curl --resolve portal.example.org:443:127.0.0.1 https://portal.example.org/health/live` → 200; `docker compose ps` → web `(healthy)`. Интеграционная проверка 503 на недоступной БД/Redis — не выполнялась (отдельный негативный сценарий).
 
 ### T-007 — Настроить pytest-django, lint, миграционные проверки
 
@@ -138,6 +188,7 @@
 ### T-008 — Настроить Git Flow protected-branch process и шаблоны MR
 
 - **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 001
+- S12: feature/stabilization-02 → develop, PR #5 по шаблону, обязательные проверки прошли.
 - **Действие:** Настроить Git Flow protected-branch process и шаблоны MR.
 - **Ожидаемый результат:** Договорённые правила и шаблон code-review.
 - **Критерий приёмки / проверка:** Проверить структуру веток и чек-лист на тестовом feature.
@@ -227,7 +278,7 @@
 
 ### T-018 — Сверстать карточку со всеми восемью информационными блоками
 
-- **Статус:** TODO · **Модуль:** `catalog` · **Зависит от:** 014,016
+- **Статус:** TODO · **Модуль:** `catalog` · **Зависит от:** 013,014,016
 - **Действие:** Сверстать карточку со всеми восемью информационными блоками.
 - **Ожидаемый результат:** Страница /servers/<slug>/ со статусами отсутствия данных.
 - **Критерий приёмки / проверка:** Django client + UI тест все блоки, no-JS доступность.
@@ -353,7 +404,7 @@
 
 ### T-032 — Добавить ручной refresh из админки с throttling
 
-- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 027,011
+- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 027,011,029,046
 - **Действие:** Добавить ручной refresh из админки с throttling.
 - **Ожидаемый результат:** Защищённая action, job status.
 - **Критерий приёмки / проверка:** HTTP 403 user; admin enqueue; повтор ограничен.
@@ -398,7 +449,7 @@
 
 ### T-037 — Создать UI очереди предложений и диффа
 
-- **Статус:** TODO · **Модуль:** `moderation` · **Зависит от:** 035
+- **Статус:** TODO · **Модуль:** `moderation` · **Зависит от:** 035,036,046
 - **Действие:** Создать UI очереди предложений и диффа.
 - **Ожидаемый результат:** Собственные admin страницы old/new/source.
 - **Критерий приёмки / проверка:** UI/E2E test accept/reject/partial flow.
@@ -470,7 +521,7 @@
 
 ### T-045 — Встроить аудит в изменение каталога/модерацию/backup
 
-- **Статус:** TODO · **Модуль:** `audit` · **Зависит от:** 044
+- **Статус:** TODO · **Модуль:** `audit` · **Зависит от:** 044,015,035,050
 - **Действие:** Встроить аудит в изменение каталога/модерацию/backup.
 - **Ожидаемый результат:** События с actor/time/target/decision.
 - **Критерий приёмки / проверка:** Integration test one event per committed action.
@@ -506,7 +557,7 @@
 
 ### T-049 — Добавить просмотр журнала, пользователей и ручные правки
 
-- **Статус:** TODO · **Модуль:** `dashboard` · **Зависит от:** 046,044
+- **Статус:** TODO · **Модуль:** `dashboard` · **Зависит от:** 046,044,015
 - **Действие:** Добавить просмотр журнала, пользователей и ручные правки.
 - **Ожидаемый результат:** Страницы audit, community, server edit.
 - **Критерий приёмки / проверка:** E2E tests filter, permissions, CSRF, conflict.
@@ -551,7 +602,7 @@
 
 ### T-054 — Проверить контраст, no-JS/HTMX, мобильность, SEO
 
-- **Статус:** TODO · **Модуль:** `hardening` · **Зависит от:** 017,018,043
+- **Статус:** TODO · **Модуль:** `hardening` · **Зависит от:** 017,018,043,040,052
 - **Действие:** Проверить контраст, no-JS/HTMX, мобильность, SEO.
 - **Ожидаемый результат:** Accessibility/SEO отчёт, исправления.
 - **Критерий приёмки / проверка:** Playwright keyboard/mobile, sitemap/canonical checks.
@@ -560,7 +611,7 @@
 
 ### T-055 — Выполнить cross-module regression и security checks
 
-- **Статус:** TODO · **Модуль:** `hardening` · **Зависит от:** 026,035,039,052
+- **Статус:** TODO · **Модуль:** `hardening` · **Зависит от:** 025,032,037,040,043,045,048,049,052,054
 - **Действие:** Выполнить cross-module regression и security checks.
 - **Ожидаемый результат:** Regression report для 10 модулей.
 - **Критерий приёмки / проверка:** Full pytest, dependency scan, SSRF/XSS/auth tests.

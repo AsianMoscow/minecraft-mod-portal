@@ -96,7 +96,7 @@ services:
         - CMD
         - python
         - -c
-        - "import pathlib, sys; procs=[p.read_bytes().split(b'\\0') for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')]; sys.exit(0 if any(any(x.endswith(b'celery') for x in parts) and b'worker' in parts for parts in procs) else 1)"
+        - "import os,time,sys; sys.exit(not 0 <= time.time()-os.stat('/tmp/worker-progress').st_mtime < 60)"
       interval: 30s
       timeout: 15s
       retries: 3
@@ -104,6 +104,8 @@ services:
 
   beat:
     <<: *app
+    environment:
+      CELERY_TASK_ALWAYS_EAGER: "0"
     mem_limit: 96m
     cpus: 0.10
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
@@ -112,7 +114,7 @@ services:
         - CMD
         - python
         - -c
-        - "import pathlib, sys; procs=[p.read_bytes().split(b'\\0') for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')]; sys.exit(0 if any(any(x.endswith(b'celery') for x in parts) and b'beat' in parts for parts in procs) else 1)"
+        - "import os,time,sys; sys.exit(not 0 <= time.time()-os.stat('/tmp/beat-progress').st_mtime < 60)"
       interval: 30s
       timeout: 15s
       retries: 3
