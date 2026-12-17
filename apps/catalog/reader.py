@@ -19,6 +19,7 @@ from django.db.models.functions import Trim
 
 from apps.catalog.models import (
     GameFeature,
+    MediaAsset,
     Modpack,
     Server,
     ServerLink,
@@ -77,6 +78,24 @@ class ModInfo:
     mod_version: str | None
     modpack_id: int | None
     modpack_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class MediaInfo:
+    id: int
+    media_type: str
+    media_type_label: str
+    url: str
+    attribution: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class LinkInfo:
+    id: int
+    link_type: str
+    link_type_label: str
+    url: str
+    is_official: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +170,8 @@ class ServerDetail:
     endpoint: EndpointInfo | None
     modpacks: tuple[ModpackInfo, ...]
     mods: tuple[ModInfo, ...]
+    media: tuple[MediaInfo, ...]
+    links: tuple[LinkInfo, ...]
     features: tuple[FeatureInfo, ...]
     wipes: tuple[WipeInfo, ...]
     last_wipe: WipeInfo | None
@@ -493,6 +514,34 @@ def get_server_detail(
         .select_related("mod", "modpack")
         .order_by("mod__canonical_name", "pk")
     )
+    media_items: list[MediaInfo] = []
+    for asset in MediaAsset.objects.filter(server_id=server.pk).order_by("sort_order", "pk"):
+        url = _safe_external_url(asset.file_or_external_url)
+        if url is None:
+            continue
+        media_items.append(
+            MediaInfo(
+                id=asset.pk,
+                media_type=asset.media_type,
+                media_type_label=asset.get_media_type_display(),
+                url=url,
+                attribution=asset.attribution.strip() or None if asset.attribution else None,
+            )
+        )
+    link_items: list[LinkInfo] = []
+    for link in ServerLink.objects.filter(server_id=server.pk).order_by("link_type", "pk"):
+        url = _safe_external_url(link.url)
+        if url is None:
+            continue
+        link_items.append(
+            LinkInfo(
+                id=link.pk,
+                link_type=link.link_type,
+                link_type_label=link.get_link_type_display(),
+                url=url,
+                is_official=link.is_official,
+            )
+        )
     features = tuple(
         FeatureInfo(id=feature.pk, key=feature.key, value=feature.value)
         for feature in GameFeature.objects.filter(server_id=server.pk).order_by("key", "pk")
@@ -525,6 +574,8 @@ def get_server_detail(
         endpoint=_endpoint_info(server),
         modpacks=modpacks,
         mods=mods,
+        media=tuple(media_items),
+        links=tuple(link_items),
         features=features,
         wipes=wipes,
         last_wipe=last_wipe,

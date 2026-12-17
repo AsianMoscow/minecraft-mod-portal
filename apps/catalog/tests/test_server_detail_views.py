@@ -3,7 +3,17 @@ from datetime import UTC, datetime
 import pytest
 from django.test import Client
 
-from apps.catalog.models import Endpoint, GameFeature, Mod, Modpack, Server, ServerMod, WipeEvent
+from apps.catalog.models import (
+    Endpoint,
+    GameFeature,
+    MediaAsset,
+    Mod,
+    Modpack,
+    Server,
+    ServerLink,
+    ServerMod,
+    WipeEvent,
+)
 from apps.catalog.reader import (
     MonitoringInfo,
     NotFound,
@@ -481,6 +491,131 @@ def test_server_detail_features_block_and_empty_state(client):
         ("pvp", "Разрешён"),
         ("экономика", "<script>alert(1)</script>"),
     ]
+
+
+@pytest.mark.django_db
+def test_server_detail_media_and_links_order_types_and_empty_state(client):
+    make_server("no-media").save()
+    empty_body = client.get("/servers/no-media/").content.decode()
+    assert 'id="media"' in empty_body
+    assert "Медиа: нет данных." in empty_body
+    assert "Ссылки: нет данных." in empty_body
+
+    server = make_server("media")
+    MediaAsset.objects.create(
+        server=server,
+        media_type=MediaAsset.MediaType.IMAGE,
+        file_or_external_url="https://cdn.example/second.png",
+        attribution="<b>Автор</b>",
+        sort_order=2,
+    )
+    MediaAsset.objects.create(
+        server=server,
+        media_type=MediaAsset.MediaType.VIDEO,
+        file_or_external_url="https://video.example/watch?v=1&t=2",
+        sort_order=1,
+    )
+    MediaAsset.objects.create(
+        server=server,
+        media_type=MediaAsset.MediaType.IMAGE,
+        file_or_external_url="https://cdn.example/first.png?x=1&y=2",
+        sort_order=0,
+    )
+    ServerLink.objects.create(
+        server=server,
+        link_type=ServerLink.LinkType.WEBSITE,
+        url="https://example.com/?a=1&b=2",
+        is_official=True,
+    )
+    ServerLink.objects.create(
+        server=server,
+        link_type=ServerLink.LinkType.DISCORD,
+        url="https://discord.example/invite",
+    )
+    ServerLink.objects.create(
+        server=server,
+        link_type=ServerLink.LinkType.TELEGRAM,
+        url="https://t.me/example",
+    )
+    other = make_server("other-media")
+    MediaAsset.objects.create(
+        server=other,
+        media_type=MediaAsset.MediaType.IMAGE,
+        file_or_external_url="https://cdn.example/other.png",
+    )
+    ServerLink.objects.create(
+        server=other,
+        link_type=ServerLink.LinkType.VK,
+        url="https://vk.example/other",
+    )
+
+    response = client.get("/servers/media/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "Изображение" in body and "Видео" in body
+    assert 'src="https://cdn.example/first.png?x=1&amp;y=2"' in body
+    assert 'href="https://video.example/watch?v=1&amp;t=2"' in body
+    assert "&lt;b&gt;Автор&lt;/b&gt;" in body
+    assert "<b>Автор</b>" not in body
+    assert body.index("first.png") < body.index("video.example") < body.index("second.png")
+    assert "Сайт" in body and "Discord" in body and "Telegram" in body
+    assert 'href="https://example.com/?a=1&amp;b=2"' in body
+    assert "Официальная" in body
+    assert "noopener noreferrer" in body
+    assert "other.png" not in body
+    assert "vk.example/other" not in body
+    detail = ServerReader.get_server_detail("media")
+    assert [(m.media_type, m.url) for m in detail.media] == [
+        ("image", "https://cdn.example/first.png?x=1&y=2"),
+        ("video", "https://video.example/watch?v=1&t=2"),
+        ("image", "https://cdn.example/second.png"),
+    ]
+    assert [link.link_type for link in detail.links] == ["discord", "telegram", "website"]
+
+
+@pytest.mark.django_db
+def test_server_detail_hides_unsafe_media_and_links(client):
+    server = make_server("unsafe-media")
+    MediaAsset.objects.create(
+        server=server,
+        media_type=MediaAsset.MediaType.IMAGE,
+        file_or_external_url="https://cdn.example/ok.png",
+    )
+    unsafe_asset = MediaAsset.objects.create(
+        server=server,
+        media_type=MediaAsset.MediaType.VIDEO,
+        file_or_external_url="https://video.example/ok",
+    )
+    MediaAsset.objects.filter(pk=unsafe_asset.pk).update(
+        file_or_external_url="https://user:pass@video.example/secret"
+    )
+    ServerLink.objects.create(
+        server=server,
+        link_type=ServerLink.LinkType.WEBSITE,
+        url="https://example.com/ok",
+    )
+    unsafe_link = ServerLink.objects.create(
+        server=server,
+        link_type=ServerLink.LinkType.VK,
+        url="https://vk.example/ok",
+    )
+    ServerLink.objects.filter(pk=unsafe_link.pk).update(
+        url="https://user:pass@vk.example/secret"
+    )
+
+    response = client.get("/servers/unsafe-media/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "ok.png" in body
+    assert "example.com/ok" in body
+    assert "user:pass@" not in body
+    assert "video.example/secret" not in body
+    assert "vk.example/secret" not in body
+    detail = ServerReader.get_server_detail("unsafe-media")
+    assert len(detail.media) == 1
+    assert [link.link_type for link in detail.links] == ["website"]
 
 
 @pytest.mark.django_db

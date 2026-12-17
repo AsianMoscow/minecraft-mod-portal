@@ -204,6 +204,45 @@
       {% endif %}
     </section>
 
+    <section class="server-section" id="media" aria-labelledby="media-title">
+      <h2 id="media-title">Медиа</h2>
+      <h3>Галерея</h3>
+      {% if server.media %}
+        <div class="server-media-list">
+          {% for asset in server.media %}
+            <figure class="server-media-item">
+              {% if asset.media_type == "image" %}
+                <img src="{{ asset.url }}" alt="{% if asset.attribution %}{{ asset.attribution }}{% else %}Медиа сервера {{ server.name }}{% endif %}" loading="lazy">
+              {% else %}
+                <a href="{{ asset.url }}" target="_blank" rel="noopener noreferrer">Открыть видео</a>
+              {% endif %}
+              <figcaption>
+                <span class="badge">{{ asset.media_type_label }}</span>
+                {% if asset.attribution %}<span class="muted">{{ asset.attribution }}</span>{% endif %}
+              </figcaption>
+            </figure>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">Медиа: нет данных.</p>
+      {% endif %}
+
+      <h3>Ссылки</h3>
+      {% if server.links %}
+        <ul class="server-list">
+          {% for link in server.links %}
+            <li>
+              <strong>{{ link.link_type_label }}</strong>
+              {% if link.is_official %}<span class="badge">Официальная</span>{% endif %}
+              <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.url }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Ссылки: нет данных.</p>
+      {% endif %}
+    </section>
+
     <section class="server-section" id="osobennosti" aria-labelledby="osobennosti-title">
       <h2 id="osobennosti-title">Особенности</h2>
       {% if server.features %}
