@@ -18,12 +18,13 @@
 
 ### T-001 — Создать минимальный Django-проект с pyproject и модульной структурой apps/
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** —
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** —
 - **Действие:** Создать минимальный Django-проект с pyproject и модульной структурой apps/.
 - **Ожидаемый результат:** manage.py, settings, apps/, pytest config.
 - **Критерий приёмки / проверка:** `python manage.py check` и `pytest --collect-only` завершаются 0.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** локально в `.venv` (Python 3.12, Django 5.2.20): `python manage.py check` → `System check identified no issues (0 silenced)`; `pytest --collect-only` → 2 tests collected, exit 0; `pytest` → 2 passed; `ruff check .` → All checks passed. Коммит: см. `git log` (`feat(foundation): bootstrap Django project [T-001]`).
+- **Примечание:** settings читают `DJANGO_*`/`POSTGRES_*` из окружения; `AUTH_USER_MODEL` пока стандартный — T-009 должен быть выполнен до прикладных миграций.
 
 ### T-002 — Добавить Dockerfile для Django/worker с непривилегированным runtime
 
