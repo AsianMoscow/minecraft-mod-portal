@@ -15,7 +15,7 @@
 | S05 accounts | pytest apps/accounts с обновлённым тестом в dev: 40 passed, Ruff OK, DTO сверен. | DONE |
 | S06 celery | dev: STOP 165с → оба unhealthy, CONT → оба healthy; Ruff OK. | DONE |
 | S07 backup | Две временные dev-БД: pg_dump → psql ON_ERROR_STOP, 100 строк и контрольная сумма совпали, БД удалены. | DONE |
-| S08 db | Пересоздать dev-контейнер БД с сохранением тома, сравнить ID и контрольную запись. | TODO |
+| S08 db | up --wait --force-recreate --no-deps db: 9a6996f922cc → d54e282cd8ee, тот же portal-dev_pgdata, маркер совпал, тестовая таблица удалена. | DONE |
 | S09 deploy | Исправить инструкцию и привязку сборки к SHA, проверить inspect и compose config --images. | TODO |
 | S10 deploy | В dev проверить A→B→A по разным ID и HTTP ready 200, сверить запущенный dev с тегом. | TODO |
 | S11 docs | Сверить публичные документы и историю по git grep, зафиксировать остатки и решения владельца. | TODO |
@@ -84,7 +84,7 @@
 | FIX-040 | Образ по Git | нет revision, S09/S13 | IN_PROGRESS |
 | FIX-041 | Deploy/rollback | одинаковый ID, проверить разные S10 | IN_PROGRESS |
 | FIX-042 | Backup/restore | S07: проверен синтетический SQL в dev | DONE |
-| FIX-043 | Сохранность данных | restart вместо recreate, S08 | IN_PROGRESS |
+| FIX-043 | Сохранность данных | S08: recreate dev, маркер сохранён | DONE |
 | FIX-044 | Усилить AGENTS/контекст | правила и обязательное сжатие контекста закреплены | DONE |
 | FIX-045 | Итоговый аудит стабилизации | отчёт после S14 | IN_PROGRESS |
 
