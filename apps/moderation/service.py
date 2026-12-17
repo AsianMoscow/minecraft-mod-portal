@@ -481,6 +481,16 @@ def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
     )
 
 
+def pending_count() -> int:
+    """Количество предложений, ожидающих решения администратора."""
+    return ChangeProposal.objects.filter(status=ChangeProposal.Status.PENDING).count()
+
+
+def conflicted_count() -> int:
+    """Количество конфликтных предложений."""
+    return ChangeProposal.objects.filter(status=ChangeProposal.Status.CONFLICTED).count()
+
+
 class ProposalService:
     """Публичный сервис ``moderation.ProposalService.v1``."""
 
@@ -489,3 +499,5 @@ class ProposalService:
     lock_field = staticmethod(lock_field)
     unlock_field = staticmethod(unlock_field)
     revert_decision = staticmethod(revert_decision)
+    pending_count = staticmethod(pending_count)
+    conflicted_count = staticmethod(conflicted_count)

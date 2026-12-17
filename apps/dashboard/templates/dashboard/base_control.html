@@ -66,6 +66,31 @@
       .card { padding: 18px; }
       .diff-grid { grid-template-columns: 1fr; }
     }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin: 18px 0;
+  }
+  .kpi-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    background: var(--surface);
+  }
+  .kpi-card h2 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+  }
+  .kpi-value {
+    margin: 0 0 8px;
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+  .kpi-card ul {
+    margin: 8px 0 12px;
+    padding-left: 1.2rem;
+  }
   </style>
 </head>
 <body>

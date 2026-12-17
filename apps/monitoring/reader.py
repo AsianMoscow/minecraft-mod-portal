@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from django.db.models import OuterRef, Subquery
+
 from apps.catalog.models import Server
 from apps.monitoring.java import StatusSnapshot
 from apps.monitoring.models import StatusSample
@@ -116,3 +118,59 @@ def series(
             players_max=sample.players_max,
         )
     return tuple(buckets[key] for key in sorted(buckets))
+
+
+STALE_AFTER = timedelta(minutes=15)
+
+
+@dataclass(frozen=True, slots=True)
+class StatusOverview:
+    """Сводка статусов опубликованных серверов без живых опросов."""
+
+    total: int
+    online: int
+    offline: int
+    error: int
+    unknown: int
+    stale: int
+
+
+def overview(now: datetime | None = None) -> StatusOverview:
+    """Посчитать статусы по последним сохранённым замерам одним запросом."""
+    if now is None:
+        now = datetime.now(UTC)
+    else:
+        _require_aware(now, "now")
+    latest = StatusSample.objects.filter(endpoint__server=OuterRef("pk")).order_by(
+        "-checked_at", "-pk"
+    )
+    rows = (
+        Server.objects.filter(visibility=Server.Visibility.PUBLISHED)
+        .annotate(
+            latest_availability=Subquery(latest.values("availability")[:1]),
+            latest_checked_at=Subquery(latest.values("checked_at")[:1]),
+        )
+        .values_list("latest_availability", "latest_checked_at")
+    )
+    total = online = offline = error = unknown = stale = 0
+    stale_before = now - STALE_AFTER
+    for availability, checked_at in rows:
+        total += 1
+        if availability == "online":
+            online += 1
+        elif availability == "offline":
+            offline += 1
+        elif availability == "error":
+            error += 1
+        else:
+            unknown += 1
+        if checked_at is not None and checked_at < stale_before:
+            stale += 1
+    return StatusOverview(
+        total=total,
+        online=online,
+        offline=offline,
+        error=error,
+        unknown=unknown,
+        stale=stale,
+    )

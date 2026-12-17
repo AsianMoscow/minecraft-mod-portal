@@ -3,12 +3,61 @@
 {% block content %}
 <section class="card">
   <h1>Администрирование портала</h1>
-  <p class="muted">Сводные показатели и быстрые действия появятся в следующих шагах панели. Выберите раздел в навигации.</p>
+  <p class="muted">Сводные показатели собраны из сохранённых данных без живых опросов серверов.</p>
+
+  <div class="kpi-grid">
+    <article class="kpi-card" aria-labelledby="kpi-monitoring-title">
+      <h2 id="kpi-monitoring-title">Мониторинг</h2>
+      {% if monitoring_overview.total == 0 %}
+        <p class="muted">Опубликованных серверов пока нет — данных мониторинга нет.</p>
+      {% else %}
+        <p class="kpi-value">{{ monitoring_overview.online }} из {{ monitoring_overview.total }}</p>
+        <p class="muted">серверов в сети</p>
+        <ul>
+          <li>Не в сети: {{ monitoring_overview.offline }}</li>
+          <li>Ошибка проверки: {{ monitoring_overview.error }}</li>
+          <li>Статус неизвестен: {{ monitoring_overview.unknown }}</li>
+          <li>Данные устарели: {{ monitoring_overview.stale }}</li>
+        </ul>
+      {% endif %}
+    </article>
+
+    <article class="kpi-card" aria-labelledby="kpi-crawler-title">
+      <h2 id="kpi-crawler-title">Веб-паук</h2>
+      {% if crawl_summary.total_runs == 0 %}
+        <p class="muted">Запусков обхода ещё не было.</p>
+      {% else %}
+        <p class="kpi-value">{{ crawl_summary.errors_24h }}</p>
+        <p class="muted">ошибок за 24 часа</p>
+        <ul>
+          <li>В очереди: {{ crawl_summary.queued }}</li>
+          <li>Выполняется: {{ crawl_summary.running }}</li>
+          <li>Всего запусков: {{ crawl_summary.total_runs }}</li>
+          {% if crawl_summary.last_run_at %}
+            <li>Последний запуск: {{ crawl_summary.last_run_at|date:"Y-m-d H:i" }} UTC</li>
+          {% endif %}
+        </ul>
+      {% endif %}
+      <a class="btn" href="{% url 'dashboard:crawler' %}">Открыть раздел</a>
+    </article>
+
+    <article class="kpi-card" aria-labelledby="kpi-moderation-title">
+      <h2 id="kpi-moderation-title">Модерация</h2>
+      <p class="kpi-value">{{ pending_proposals }}</p>
+      <p class="muted">предложений ожидают решения</p>
+      <ul>
+        <li>Конфликты: {{ conflicted_proposals }}</li>
+      </ul>
+      <a class="btn" href="{% url 'moderation:proposal-list' %}">Открыть очередь</a>
+    </article>
+  </div>
+
+  <h2>Разделы администрирования</h2>
   <ul class="control-section-list">
     {% for item in nav_items %}
-    {% if item.key != "home" %}
-    <li><a href="{{ item.url }}">{{ item.label }}</a></li>
-    {% endif %}
+      {% if item.key != "home" %}
+        <li><a href="{{ item.url }}">{{ item.label }}</a></li>
+      {% endif %}
     {% endfor %}
   </ul>
 </section>

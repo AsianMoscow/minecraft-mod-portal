@@ -8,6 +8,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from apps.accounts.permissions import permission_required
+from apps.crawler.metrics import crawl_summary
+from apps.moderation.service import conflicted_count, pending_count
+from apps.monitoring.reader import overview as monitoring_overview
 
 # Разделы, которые появятся в панели отдельными шагами. Честные заглушки
 # показывают только название раздела и отсутствие данных.
@@ -75,10 +78,16 @@ def _render_control(
 @permission_required("catalog.manage")
 @require_GET
 def home(request: HttpRequest) -> HttpResponse:
-    return _render_control(
+    return render_control(
         request,
         "dashboard/home.html",
         active_section="home",
+        extra={
+            "monitoring_overview": monitoring_overview(),
+            "crawl_summary": crawl_summary(),
+            "pending_proposals": pending_count(),
+            "conflicted_proposals": conflicted_count(),
+        },
     )
 
 
