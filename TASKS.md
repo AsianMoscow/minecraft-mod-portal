@@ -19,7 +19,7 @@
 | REV-09 accounts | REV-05 | rev02 pytest apps/accounts/tests/test_user_model.py: 18 passed, четыре метода отклоняют отсутствующий, пустой и пробельный email до записи, валидный принят | DONE |
 | REV-10 accounts | REV-05 | rev02 pytest 66 passed, Ruff OK: superuser admin, конфликт до записи, оба метода, флаги, полномочия, staff без повышения | DONE |
 | REV-11 docs | REV-04/05/08 | TESTING, OPERATIONS, FIX-041/042, S08 сверены с журналом и origin/develop (20 с против целевых 150 с); bash -n, check и миграции OK | DONE |
-| REV-12 nginx | merge | Одобрен только nginx портала: один источник защитных заголовков; nginx -t и GET /, /login/, 404, статика, HSTS и редирект. Откат — прежний конфиг сайта после nginx -t | IN_PROGRESS |
+| REV-12 nginx | merge | После a2d48b4 только nginx портала: nginx -t и reload OK, GET /, /login/, 404, CSS → 200/200/404/200, три заголовка по одному, HSTS сохранён, HTTP → HTTPS 301. Откат — закрытая копия после nginx -t | DONE |
 
 ## 0.2 — план повторной приёмки
 
