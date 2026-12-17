@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from datetime import datetime
 
 from django.db import IntegrityError, transaction
@@ -76,6 +76,32 @@ def enqueue_crawl(
     return created_run, True
 
 
+def _proposal_inputs(run: CrawlRun) -> Iterator[DiscoveredFact | dict[str, object]]:
+    """Сгруппировать упоминания на одной странице, сохранив факты без изменений."""
+    from apps.crawler.extract import compute_fingerprint
+
+    mentions: dict[tuple[int, str], set[str]] = {}
+    for fact in DiscoveredFact.objects.filter(run=run).order_by("pk"):
+        if fact.field_key == "mods.list" and isinstance(fact.value, str):
+            mentions.setdefault((fact.server_id, fact.source_url), set()).add(fact.value)
+        else:
+            yield fact
+    for (server_id, url), names in mentions.items():
+        values = sorted(names)
+        yield {
+            "server_id": server_id,
+            "run_id": run.pk,
+            "source_url": url,
+            "field_key": "mods.list",
+            "value": values,
+            "mentions_only": True,
+            "fingerprint": compute_fingerprint(
+                server_id=server_id, field_key="mods.list",
+                value={"mentions": values}, source_url=url,
+            ),
+        }
+
+
 def default_runner(run: CrawlRun) -> Mapping[str, object]:
     """Штатный обход одобренного источника: SafeFetcher + извлечение фактов."""
     from apps.crawler.extract import EXTRACTOR_VERSION, extract_discovered_facts
@@ -130,7 +156,7 @@ def default_runner(run: CrawlRun) -> Mapping[str, object]:
             robots_state=CrawlSource.RobotsState.ALLOWED,
             last_checked_at=fetched_at,
         )
-    for stored in DiscoveredFact.objects.filter(run=run):
+    for stored in _proposal_inputs(run):
         try:
             propose_change(stored)
         except (ValidationError, ProposalNotFound):

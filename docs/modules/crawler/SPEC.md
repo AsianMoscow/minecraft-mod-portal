@@ -32,6 +32,8 @@
 
 `CrawlScheduler.v1.schedule_due(now)`, `request_manual_crawl(actor_admin,source_id)`, `get_run`; `DiscoveredFact.v1` направляется `moderation.propose_change`. `crawler` не вызывает catalog.ServerEditor.
 
+AUD-05.3: исходные упоминания модов сохраняются отдельно. Для модерации строки `mods.list` одного сервера, обхода и URL объединяются в неполный список (`mentions_only=True`), даже если найден один мод.
+
 `reader.run_ids_for_source_url` отбирает обходы по фактическому URL сохранённых фактов для фильтра модерации.
 
 **Совместимость:** v1, типизированные DTO, явные ошибки и nullable semantics по `docs/CONTRACTS.md`. Совместимые поля добавляются с тестами; breaking changes — отдельно согласовать с ADR, миграциями и fallback.

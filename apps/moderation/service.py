@@ -565,7 +565,7 @@ def _proposal_fingerprint(fact_fingerprint: str, base_version: int) -> str:
 
 def propose_change(discovered_fact: Any) -> ProposalRef | Duplicate:
     """Создать предложение из обнаруженного факта, не меняя каталог."""
-    from apps.moderation.diff import DiffEntry, diff_field
+    from apps.moderation.diff import ADD, diff_field
 
     server_id = _fact_value(discovered_fact, "server_id")
     field_key = _fact_value(discovered_fact, "field_key")
@@ -590,16 +590,12 @@ def propose_change(discovered_fact: Any) -> ProposalRef | Duplicate:
             "date" if field_key.startswith("wipe.") else "scalar"
         )
         try:
-            entry = diff_field(field_key, before, value, kind=kind)
+            entries = diff_field(field_key, before, value, kind=kind)
         except (TypeError, ValueError) as exc:
             raise ValidationError({"value": str(exc)}) from exc
-        if entry is None:
-            raise ValidationError({"value": "Факт не изменяет данные сервера."})
-        entries: tuple[DiffEntry, ...]
-        if isinstance(entry, DiffEntry):
-            entries = (entry,)
-        else:
-            entries = tuple(entry)
+        if kind == "mods" and _fact_value(discovered_fact, "mentions_only", False):
+            # Упоминание не подтверждает полноту списка или смену версии.
+            entries = tuple(diff for diff in entries if diff.change_type == ADD)
         if not entries:
             raise ValidationError({"value": "Факт не изменяет данные сервера."})
         proposal = ChangeProposal(

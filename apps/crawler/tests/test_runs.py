@@ -274,13 +274,22 @@ def test_process_invalid_result_marks_failed():
 
 @pytest.mark.django_db
 def test_default_runner_fetches_and_stores_facts(monkeypatch):
+    from apps.catalog.models import Mod, ServerMod
     from apps.crawler.fetch import FetchResult
     from apps.crawler.models import DiscoveredFact
+    from apps.moderation.models import ChangeProposal
 
     source = make_source()
     run, _ = enqueue_crawl(source.pk, enqueue=lambda pk: None)
     sent = {}
-    html = "<html><body><h2>Моды сервера</h2><ul><li>JEI</li></ul></body></html>"
+    for name in ("Iris", "Sodium"):
+        ServerMod.objects.create(
+            server=source.server, mod=Mod.objects.create(canonical_name=name), mod_version="2"
+        )
+    html = (
+        "<html><body><h2>Моды сервера</h2><ul><li>JEI</li><li>Iris</li>"
+        "<li>Create</li><li>JEI</li></ul></body></html>"
+    )
 
     class FakeFetcher:
         pages_fetched = 1
@@ -300,7 +309,31 @@ def test_default_runner_fetches_and_stores_facts(monkeypatch):
     assert done.pages_count == 1
     assert done.bytes_count == len(html.encode())
     assert done.extractor_version == "crawler-extract-v1"
-    assert DiscoveredFact.objects.filter(run=done).count() >= 1
+    facts = DiscoveredFact.objects.filter(run=done, field_key="mods.list")
+    assert sorted(fact.value.casefold() for fact in facts) == [
+        "create", "iris", "just enough items"
+    ]
+    proposal = ChangeProposal.objects.filter(
+        source_run=done, diffs__field_path="mods.list"
+    ).distinct().get()
+    assert list(proposal.diffs.order_by("position").values_list("change_type", "after_value")) == [
+        ("add", {"name": "create", "version": None}),
+        ("add", {"name": "just enough items", "version": None}),
+    ]
+    assert list(source.server.server_mods.values_list("mod_version", flat=True)) == ["2", "2"]
+    repeat, _ = enqueue_crawl(source.pk, enqueue=lambda pk: None)
+    assert process_crawl_run(repeat.pk).outcome == CrawlRun.Outcome.SUCCEEDED
+    assert not ChangeProposal.objects.filter(source_run=repeat).exists()
+    assert DiscoveredFact.objects.filter(run=repeat, field_key="mods.list").count() == 3
+    other = CrawlSource.objects.create(
+        server=source.server, url="https://example.com/other", is_approved=True
+    )
+    separate, _ = enqueue_crawl(other.pk, enqueue=lambda pk: None)
+    assert process_crawl_run(separate.pk).outcome == CrawlRun.Outcome.SUCCEEDED
+    separate_proposal = ChangeProposal.objects.filter(
+        source_run=separate, diffs__field_path="mods.list"
+    ).distinct().get()
+    assert separate_proposal.diffs.count() == 2
     source.refresh_from_db()
     assert source.robots_state == "allowed"
 
