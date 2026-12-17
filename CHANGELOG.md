@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-- T-054 (частично): улучшены доступность и SEO публичных страниц (skip-link, main landmark, контраст WCAG AA, canonical/meta description каталога, ServerSitemap); добавлены Django-тесты структуры/контраста/sitemap. Playwright E2E keyboard/mobile не выполнен из-за отсутствия Playwright/Node/browser в окружении; задача BLOCKED до решения владельца.
+- T-054 (частично): улучшены доступность и SEO публичных страниц (skip-link, main landmark, контраст WCAG AA, canonical/meta description каталога, ServerSitemap); добавлены Django-тесты структуры/контраста/sitemap. Playwright E2E keyboard/mobile не выполнен из-за отсутствия Playwright/Node/browser в окружении; задача BLOCKED до решения владельца. (установлены Playwright 1.66.0 и Chromium 1259, запуск блокирован отсутствием системных библиотек; см. docs/ACCESSIBILITY_SEO_REPORT.md).
 - T-053: добавлены проверка/безопасная распаковка архива, инструкция восстановления и автоматизированная репетиция restore на отдельной временной БД (server+history+media).
 - T-052: добавлены admin-страница резервных копий со статусом/ошибками и кнопкой «Скачать все данные», безопасное streaming-скачивание архива и очистка истёкших файлов.
 - T-051: добавлена сборка согласованного защищённого архива резервной копии (`pg_dump` + media + `manifest.json` с SHA-256), состояние задания `BackupJob` и задача `backup.process_export`.
