@@ -7,7 +7,7 @@
 | ID | После | Модуль / результат и приёмка | Проверка | Статус |
 |---|---|---|---|---|
 | LOCAL-01 | Q-02 | workflow: ADR и инструкции обеих очередей предписывают локальный dev, VPS только для production | `git grep -l 'Raspberry Pi'` — 5 инструкций, `grep -l ADR-0007 docs/decisions/*.md` — 3 ADR, diff/scan OK | DONE |
-| LOCAL-02 | LOCAL-01 | test: проверить изоляцию локальных PostgreSQL, Redis, media, архивов и Celery без VPS | `bash scripts/check-local.sh apps/core` с проверкой реальных подключений | TODO |
+| LOCAL-02 | LOCAL-01 | test: проверить изоляцию локальных PostgreSQL, Redis, media, архивов и Celery без VPS | `bash scripts/check-local.sh apps/core -x --tb=short` — 12 passed с подставными PGHOSTADDR и Celery read/write; проверены БД, Unix socket DB 0/1/2, временные каталоги | DONE |
 | LOCAL-03 | LOCAL-01 | infra: локальный Compose и отдельный dev env, доступ к локальному engine | `docker compose --env-file .env.dev -f compose.dev.yaml config -q`, `docker info` | TODO |
 | LOCAL-04 | LOCAL-03 | dev: миграции, web только loopback, db/redis/worker/beat здоровы | `docker compose --env-file .env.dev -f compose.dev.yaml ps`, `curl -f http://127.0.0.1:8002/health/live`, Celery inspect ping | TODO |
 | LOCAL-05 | LOCAL-01 | browser: локальные библиотеки без root, Chromium открывает синтетическую страницу; не закрывает T-054 | Playwright headless: Tab, Enter, viewport 360px, без внешнего URL | TODO |

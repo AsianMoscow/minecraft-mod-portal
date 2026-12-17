@@ -1,5 +1,7 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
+**18.12.2026 · feature/catalog-foundation · LOCAL-02 STRONG DONE** от `fab0be6`. Реальные подключения Django и Celery на Pi: apps/core 12 passed, check/migrations/Ruff OK. Далее LOCAL-03, независимые LOCAL-05/06. LIGHT AUD-01.2a.
+
 **18.12.2026 · feature/catalog-foundation · LOCAL-01 STRONG DONE** от `04fc0f2`. ADR-0007: Raspberry Pi для обеих очередей, сверены 5 инструкций и 3 ADR. Следом STRONG LOCAL-02, LIGHT AUD-01.2a локально. Без доступа к VPS. Docker отсутствует; тестовые инструменты на Pi есть.
 
 **2026-12-18 · feature/catalog-foundation · Q-02 STRONG DONE.** База `2b84ebe` (Q-01, +82 к локальной `origin/develop`); SHA Q-02: `git log -1 --oneline --grep='Q-02'`. Очереди и карточки — начало `TASKS.md`. Проверено 103 ID без пропусков и дублей, зависимости первых шагов выполнены. Общие файлы править последовательно. После LIGHT обязательна приёмка STRONG.
