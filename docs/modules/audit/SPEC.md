@@ -1,6 +1,6 @@
 # Модуль `audit` — Неизменяемый журнал действий
 
-**Статус:** техническое задание v0.1; `AuditEvent` и миграция реализованы (T-044a), recorder/reader и UI журнала ещё не реализованы.
+**Статус:** техническое задание v0.1; `AuditEvent` и миграция реализованы (T-044a), `AuditRecorder.v1.record_event` реализован (T-044b; идемпотентность по request/job вынесена в T-044b1), reader и UI журнала ещё не реализованы.
 **Дата:** 2026-12-17.  
 **Приоритет:** AGENTS.md → ARCHITECTURE.md → CONTRACTS.md → это ТЗ.
 
@@ -80,7 +80,7 @@ Append-only constraints, fake actor identity spoofing, redaction, transactional 
 **AUDIT-02 — Реализовать record_event.v1 с safe metadata.**  
 Ожидаемый результат: Service API без business imports.  
 Критерий/проверка: Unit redaction, actor context and idempotency.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: IN_PROGRESS (T-044b: recorder, actor context, redaction и лимит metadata реализованы и проверены; идемпотентность по request/job — T-044b1, ещё не реализована).**
 
 **AUDIT-03 — Связать события с транзакциями бизнес-сервисов.**  
 Ожидаемый результат: Событие только о commit.  

@@ -62,8 +62,10 @@
 - `search_published(query,page) -> Paged[Article]`.
 
 ### `audit.AuditRecorder.v1`
-- `record_event(actor_id_or_system, verb, target_type, target_id, request_id, before_hash?, after_hash?, metadata_safe) -> EventId`.
-- Лог неизменяем на уровне UI. Секреты и избыточные персональные данные не писать.
+- `record_event(actor_id_or_system, verb, target_type, target_id, request_id, before_hash?, after_hash?, metadata_safe) -> EventId` (реализовано в T-044b).
+- `actor_id_or_system`: положительный `int` (user) или строка `system`; `EventId` — `int` первичного ключа `AuditEvent`. Сервис не импортирует бизнес-модели.
+- `metadata_safe` — JSON-совместимый mapping; ключи, похожие на пароли/токены/секреты/authorization/cookie/session/credential/csrf, рекурсивно заменяются на `[REDACTED]`; исходный mapping не изменяется; размер ограничен `MAX_METADATA_BYTES` (4096 байт).
+- Лог неизменяем на уровне UI и модели (`save`/`delete` существующего события запрещены). Секреты и избыточные персональные данные не писать. Идемпотентность по request/job — отдельная задача T-044b1, пока не реализована.
 
 ### `backup.Exporter.v1`
 - `request_export(actor_admin_id) -> BackupJobId`.
