@@ -12,12 +12,13 @@
 
 ## Определение сервисов v1 (проект)
 
-### `catalog.ServerReader.v1`
+### `catalog.ServerReader.v1` (get/endpoint/version реализованы: T-016a)
 - `get_server(server_id) -> ServerSummary | NotFound`
 - `get_endpoint(server_id) -> EndpointInfo | NotFound`
-- `list_servers(filters, page) -> Paged[ServerSummary]`
+- `list_servers(filters, page) -> Paged[ServerSummary]` (T-016b)
 - `get_public_version(server_id) -> int` — версия для optimistic locking proposal.
-- DTO: `ServerSummary{id,slug,name,edition,minecraft_version,loader,status_display_fields,last_wipe?,website_url?}`.
+- DTO: `ServerSummary{id,slug,name,edition,minecraft_version,loader,status_display_fields,last_wipe?,website_url?}`; `EndpointInfo{id,server_id,hostname,port,edition,is_primary,last_validated_at?}`.
+- Читатель отдаёт только `visibility=published`; скрытый, архивный и отсутствующий сервер → `NotFound`. `None`/отсутствующее значение означает «неизвестно» (пустая версия Minecraft, нет единственного загрузчика, нет подтверждённого вайпа или официального сайта, статус мониторинга ещё не подключён), а не `""`, `{}`, `[]`, `0` или `False`. `last_validated_at=None` — endpoint ещё не проверялся.
 
 ### `catalog.ServerEditor.v1` (admin only)
 - `create_server(actor_admin_id, payload) -> ServerSummary`.
