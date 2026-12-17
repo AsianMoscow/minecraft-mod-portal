@@ -24,7 +24,7 @@
 
 | ID | Задача | Результат / проверка | Статус |
 |---|---|---|---|
-| FIX-001 | Аудит репозитория и истории Git на секреты | нет приватных ключей/токенов в истории; отчёт в HANDOFF | TODO |
+| FIX-001 | Аудит репозитория и истории Git на секреты | нет приватных ключей/токенов в истории; отчёт в HANDOFF | DONE |
 | FIX-002 | Очистить публичную документацию от инфраструктурных деталей | grep по IP/туннелям/чужим сервисам — пусто | TODO |
 | FIX-003 | Приватная ops-документация вне Git | `.private/` в `.gitignore`, детали сохранены локально | DONE |
 | FIX-004 | Удалить устаревший API-ключ Tokenator | `~/.config/opencode/opencode.json` без провайдера и ключа | DONE |
@@ -41,15 +41,15 @@
 | FIX-016 | Актуализировать SPEC/CONTRACTS/DATA_MODEL | accounts/spec, contracts, data model соответствуют коду | TODO |
 | FIX-017 | Зафиксировать согласованные исключения в ADR | ADR: prod-разработка на одном VPS, SSH-туннель, отключённый VLESS | TODO |
 | FIX-018 | Синхронизировать CHANGELOG | записи соответствуют коммитам | TODO |
-| FIX-019 | Исключить production-реквизиты в тестах | тесты не используют prod `.env`/сеть | TODO |
-| FIX-020 | Отдельное тестовое окружение | `pytest` в `portal-dev` через dev-compose | TODO |
-| FIX-021 | Негативные CSRF-тесты | POST без токена → 403 | TODO |
-| FIX-022 | Тесты cookies/сессии | Secure/HttpOnly/SameSite проверены | TODO |
-| FIX-023 | Проверка обязательности email | `create_user` без email → ошибка | TODO |
-| FIX-024 | Расширить тесты матрицы полномочий | все права/роли/аноним/неактивный покрыты | TODO |
-| FIX-026 | Health 503 интеграционно в dev | останов redis/dev → 503, запуск → 200 | TODO |
-| FIX-028 | Зафиксировать версии зависимостей | точные версии в pyproject/requirements, образ собирается | TODO |
-| FIX-029 | Полный регрессионный прогон | `pytest`, `ruff`, `makemigrations --check` в dev | TODO |
+| FIX-019 | Исключить production-реквизиты в тестах | тесты не используют prod `.env`/сеть | DONE |
+| FIX-020 | Отдельное тестовое окружение | `pytest` в `portal-dev` через dev-compose | DONE |
+| FIX-021 | Негативные CSRF-тесты | POST без токена → 403 | DONE |
+| FIX-022 | Тесты cookies/сессии | Secure/HttpOnly/SameSite проверены | DONE |
+| FIX-023 | Проверка обязательности email | `create_user` без email → ошибка | DONE |
+| FIX-024 | Расширить тесты матрицы полномочий | все права/роли/аноним/неактивный покрыты | DONE |
+| FIX-026 | Health 503 интеграционно в dev | останов redis/dev → 503, запуск → 200 | DONE |
+| FIX-028 | Зафиксировать версии зависимостей | точные версии в `pyproject.toml`, полный `constraints.txt` (+`PIP_CONSTRAINT` в Dockerfile); образ собирается | DONE |
+| FIX-029 | Полный регрессионный прогон | `pytest`, `ruff`, `makemigrations --check` в dev | DONE |
 | FIX-030 | GitHub Actions CI | workflow запускается на PR | TODO |
 | FIX-031 | CI: pytest/ruff/migrations | job зелёный | TODO |
 | FIX-032 | CI: проверка утечек секретов | secret-scan job зелёный | TODO |
