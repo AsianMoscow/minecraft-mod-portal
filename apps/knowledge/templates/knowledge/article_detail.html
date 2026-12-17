@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load knowledge %}
+
+{% block title %}{{ article.title }} — База знаний — Minecraft Mod Portal{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Навигация по разделу">
+    <ol>
+      <li><a href="{% url 'home' %}">Главная</a></li>
+      <li>База знаний</li>
+      <li aria-current="page">{{ article.title }}</li>
+    </ol>
+  </nav>
+
+  <article class="card knowledge-article" data-article-id="{{ article.id }}">
+    <header class="knowledge-article-header">
+      <h1>{{ article.title }}</h1>
+      {% if article.summary %}
+        <p class="knowledge-summary">{{ article.summary }}</p>
+      {% endif %}
+      <p class="muted knowledge-meta">
+        {% if article.category %}
+          Категория: <strong>{{ article.category.name }}</strong> ·
+        {% endif %}
+        {% if article.published_at %}
+          Опубликовано:
+          <time datetime="{{ article.published_at|date:'c' }}">{{ article.published_at|date:"Y-m-d H:i" }} UTC</time>
+        {% endif %}
+        {% if article.updated_at %}
+          · Обновлено:
+          <time datetime="{{ article.updated_at|date:'c' }}">{{ article.updated_at|date:"Y-m-d H:i" }} UTC</time>
+        {% endif %}
+      </p>
+    </header>
+    <div class="knowledge-body">{{ article.body|render_markdown }}</div>
+  </article>
+{% endblock %}
