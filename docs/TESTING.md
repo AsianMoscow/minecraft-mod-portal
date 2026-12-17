@@ -29,16 +29,21 @@
 
 Только тестовая PostgreSQL/Redis и фикстуры. Никаких внешних реальных запросов к Minecraft-серверам в unit tests: мок/локальный тестовый сервер и снимки данных. Тесты веб-паука работают по локальным HTML-фикстурам; live-check — отдельная одобренная интеграционная проверка.
 
-## Команды (заполнить после появления контейнеров)
+## Команды (фактические, проверенные 2026-12-17)
+
+В каталоге приложения на VPS (`/opt/mmp/app`), `dev`-образ с pytest/ruff:
 
 ```bash
-# Пример ожидаемых команд: агент должен адаптировать к реальному Compose конфигу
-docker compose -p portal-dev -f compose.dev.yaml run --rm web pytest
-docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py check
-docker compose -p portal-dev -f compose.dev.yaml run --rm web python manage.py makemigrations --check --dry-run
+docker build --target dev -t mmp-web:dev .
+docker run --rm mmp-web:dev pytest
+docker run --rm mmp-web:dev ruff check .
+docker run --rm mmp-web:dev python manage.py check
+docker run --rm mmp-web:dev python manage.py makemigrations --check --dry-run
 ```
 
-Не выдавать эти команды за уже работающие: Compose-файлы пока отсутствуют. Все реально выполненные команды и результаты фиксировать в TASKS/HANDOFF.
+Локально (Windows, Python 3.12 venv): `py -3.12 -m venv .venv`, `.venv\Scripts\python -m pip install -e ".[dev]"`, затем `.venv\Scripts\python -m pytest`, `manage.py check`, `.venv\Scripts\ruff check .`.
+
+`compose.dev.yaml` (T-003) ещё не создан; команды с `-p portal-dev` появятся после него. Каждый запуск фиксировать в TASKS/HANDOFF.
 
 ## Quality gate
 

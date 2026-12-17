@@ -80,12 +80,12 @@
 
 ### T-007 — Настроить pytest-django, lint, миграционные проверки
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 003
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 003
 - **Действие:** Настроить pytest-django, lint, миграционные проверки.
-- **Ожидаемый результат:** Базовый quality gate.
+- **Ожидаемый результат:** Базовый quality gate (`dev`-образ с pytest/ruff; конфиг в `pyproject.toml`; кэши не пишутся в `/app`).
 - **Критерий приёмки / проверка:** `pytest`, `ruff check`, `makemigrations --check --dry-run` проходят.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** на VPS в `dev`-образе `mmp-web:dev`: `docker run --rm mmp-web:dev pytest` → 8 passed; `docker run --rm mmp-web:dev ruff check .` → All checks passed; `docker run --rm mmp-web:dev python manage.py makemigrations --check --dry-run` → No changes detected; `manage.py check` → no issues. Команды зафиксированы в `docs/TESTING.md`.
 
 ### T-008 — Настроить Git Flow protected-branch process и шаблоны MR
 

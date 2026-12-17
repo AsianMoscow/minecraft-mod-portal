@@ -39,4 +39,7 @@ USER root
 RUN pip install --no-cache-dir ".[dev]"
 USER app
 
+ENV PYTEST_ADDOPTS="-p no:cacheprovider" \
+    RUFF_CACHE_DIR=/tmp/ruff-cache
+
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
