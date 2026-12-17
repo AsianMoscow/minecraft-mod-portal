@@ -1,5 +1,7 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
+**18.12.2026 · feature/catalog-foundation · LOCAL-03 STRONG BLOCKED** от `0f56de1`. На Pi локальная `.env.dev` из примера (600, игнорируется), Compose 2.26.1-4 `config -q` OK. Для текущей оболочки: `export PATH="$HOME/.cache/mmp-local/tools/usr/bin:$PATH" DOCKER_CONFIG="$HOME/.cache/mmp-local/docker" DOCKER_HOST=unix:///var/run/docker.sock`. `docker info` не подключается: нужен локальный Engine, LOCAL-04 заблокирован до его появления. Далее LOCAL-05, LOCAL-06 запущен через check-local. LIGHT AUD-01.2a.
+
 **18.12.2026 · feature/catalog-foundation · LOCAL-02 STRONG DONE** от `fab0be6`. Реальные подключения Django и Celery на Pi: apps/core 12 passed, check/migrations/Ruff OK. Далее LOCAL-03, независимые LOCAL-05/06. LIGHT AUD-01.2a.
 
 **18.12.2026 · feature/catalog-foundation · LOCAL-01 STRONG DONE** от `04fc0f2`. ADR-0007: Raspberry Pi для обеих очередей, сверены 5 инструкций и 3 ADR. Следом STRONG LOCAL-02, LIGHT AUD-01.2a локально. Без доступа к VPS. Docker отсутствует; тестовые инструменты на Pi есть.
