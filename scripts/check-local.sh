@@ -25,6 +25,8 @@ fi
 unset DJANGO_SECRET_KEY DJANGO_DEBUG DJANGO_ALLOWED_HOSTS DJANGO_CSRF_TRUSTED_ORIGINS
 unset POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD POSTGRES_HOST POSTGRES_PORT
 unset REDIS_URL DATABASE_URL PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE
+unset CELERY_BROKER_URL CELERY_RESULT_BACKEND CELERY_TASK_ALWAYS_EAGER
+unset MEDIA_ROOT BACKUP_STORAGE_ROOT
 
 tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/mmp-local-check.XXXXXX")"
 redis_pid=""
@@ -59,6 +61,12 @@ if [[ ! -S "$tmpdir/redis.sock" ]]; then
 fi
 
 export REDIS_URL="unix://$tmpdir/redis.sock"
+export CELERY_BROKER_URL="redis+socket://$tmpdir/redis.sock?virtual_host=1"
+export CELERY_RESULT_BACKEND="redis+socket://$tmpdir/redis.sock?virtual_host=2"
+export CELERY_TASK_ALWAYS_EAGER=1
+export MEDIA_ROOT="$tmpdir/media"
+export BACKUP_STORAGE_ROOT="$tmpdir/backups"
+mkdir -p "$MEDIA_ROOT" "$BACKUP_STORAGE_ROOT"
 
 pg_virtualenv bash -c '
   set -euo pipefail
