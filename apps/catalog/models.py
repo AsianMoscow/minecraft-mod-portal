@@ -338,3 +338,76 @@ class Modpack(models.Model):
         elif self.download_url is not None:
             self.download_url = normalize_http_url(self.download_url)
         super().clean()
+
+
+class ServerMod(models.Model):
+    """Назначение мода серверу, при необходимости в рамках его сборки."""
+
+    server = models.ForeignKey(
+        Server,
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="server_mods",
+    )
+    modpack = models.ForeignKey(
+        Modpack,
+        verbose_name="сборка модов",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        default=None,
+        related_name="server_mods",
+    )
+    mod = models.ForeignKey(
+        Mod,
+        verbose_name="мод",
+        on_delete=models.CASCADE,
+        related_name="server_mods",
+    )
+    mod_version = models.CharField(  # noqa: DJ001 — отсутствие версии = NULL
+        "версия мода", max_length=64, null=True, blank=True, default=None
+    )
+    verified_at = models.DateTimeField(
+        "подтверждено", null=True, blank=True, default=None
+    )
+
+    class Meta:
+        verbose_name = "мод сервера"
+        verbose_name_plural = "моды серверов"
+        ordering = ("server_id", "modpack_id", "mod_id", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("server", "modpack", "mod"),
+                nulls_distinct=False,
+                name="catalog_servermod_unique_assignment",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.server_id}: {self.mod}"
+
+    def save(self, *args, **kwargs):
+        self._normalize_optional_fields()
+        self._validate_modpack_server()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        self._normalize_optional_fields()
+        self._validate_modpack_server()
+        super().clean()
+
+    def _normalize_optional_fields(self) -> None:
+        if self.mod_version == "":
+            self.mod_version = None
+
+    def _validate_modpack_server(self) -> None:
+        if self.modpack_id is None or self.server_id is None:
+            return
+        if (
+            Modpack.objects.filter(pk=self.modpack_id)
+            .exclude(server_id=self.server_id)
+            .exists()
+        ):
+            raise ValidationError(
+                {"modpack": "Сборка модов должна принадлежать тому же серверу."}
+            )
