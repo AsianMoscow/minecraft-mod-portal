@@ -107,21 +107,21 @@
 
 ### T-010 — Реализовать login/logout и session policy
 
-- **Статус:** TODO · **Модуль:** `accounts` · **Зависит от:** 009
+- **Статус:** DONE · **Модуль:** `accounts` · **Зависит от:** 009
 - **Действие:** Реализовать login/logout и session policy.
 - **Ожидаемый результат:** Защищённые представления и CSRF формы.
 - **Критерий приёмки / проверка:** Тест аноним/авторизован, cookie Secure на production.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** добавлены `/login/` (LoginView + `registration/login.html` с CSRF), `/logout/` (только POST), публичная главная `/` с шаблоном `base.html` (светлая тема), `LOGIN_URL`/`LOGIN_REDIRECT_URL`/`LOGOUT_REDIRECT_URL`, `SESSION_COOKIE_HTTPONLY=True`, `SameSite=Lax`, `SESSION_COOKIE_SECURE`/`CSRF_COOKIE_SECURE` = `not DEBUG` (в production `1` из `.env`). В `dev`-образе на тестовой БД: `pytest` → 25 passed (включая login/logout/CSRF/403); `ruff` ok; `makemigrations --check` — No changes. На VPS prod после пересборки и `migrate` (accounts.0002): `/` → 200, `/login/` → 200, `/health/ready` → 200.
 
 ### T-011 — Реализовать роли admin/user и permission guard
 
-- **Статус:** TODO · **Модуль:** `accounts` · **Зависит от:** 010
+- **Статус:** DONE · **Модуль:** `accounts` · **Зависит от:** 010
 - **Действие:** Реализовать роли admin/user и permission guard.
 - **Ожидаемый результат:** Сервис проверки полномочий, матрица ролей.
 - **Критерий приёмки / проверка:** Unit + HTTP 403 для пользователя при admin-action.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** модель `User.Role` (`user`/`admin`, по умолчанию `user`, индекс; `create_superuser` задаёт `admin`), миграция `accounts.0002`; `apps/accounts/permissions.py`: `PERMISSION_MATRIX` (`catalog.manage`, `moderation.decide`, `backup.export` — только admin; `profile.view_self` — user/admin; неизвестное право запрещено), `has_permission`, `require_permission`, декоратор `permission_required`, `PublicProfile`/`get_public_profile` (только id/username/date_joined; неактивный/отсутствующий → None). Тесты: unit-матрица, HTTP через тестовый URL (`user` POST/GET → 403, admin → 200, аноним → 403), публичный профиль не раскрывает email/password/flags. `pytest` в `dev`-образе → 25 passed; на VPS prod миграция `accounts.0002` применена, образ пересобран, стек healthy.
 
 ### T-012 — Создать Server, Endpoint и индексы/unique ограничения
 

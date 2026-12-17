@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Главная — Minecraft Mod Portal{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <h1>Каталог модовых Minecraft-серверов</h1>
+    <p class="muted">
+      Портал находится в разработке: здесь появятся каталог серверов, сборки и моды,
+      история вайпов, мониторинг онлайна, отзывы и база знаний.
+    </p>
+    {% if user.is_authenticated %}
+      <p>Вы успешно вошли как <strong>{{ user.username }}</strong>.</p>
+    {% else %}
+      <p><a class="btn btn-primary" href="{% url 'login' %}">Войти в аккаунт</a></p>
+    {% endif %}
+  </section>
+{% endblock %}

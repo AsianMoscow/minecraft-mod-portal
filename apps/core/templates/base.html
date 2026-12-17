@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Minecraft Mod Portal{% endblock %}</title>
+  <style>
+    :root {
+      --page: #f5f7fb; --surface: #ffffff; --surface-muted: #edf2f8;
+      --text: #172338; --text-muted: #5d7087; --accent: #2867e8;
+      --accent-hover: #194dc0; --accent-secondary: #168a75; --danger: #be3548;
+      --border: #dce5ef; --radius-card: 14px; --radius-control: 10px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--page); color: var(--text); line-height: 1.5; }
+    a { color: var(--accent); }
+    a:hover { color: var(--accent-hover); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .site-header { background: var(--surface); border-bottom: 1px solid var(--border); }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; flex-wrap: wrap; }
+    .brand { font-weight: 800; letter-spacing: .01em; text-decoration: none; color: var(--text); font-size: 1.15rem; }
+    .brand span { color: var(--accent); }
+    .nav { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    main { padding: 32px 0 56px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 24px; box-shadow: 0 1px 2px rgba(23, 35, 56, .04); }
+    .muted { color: var(--text-muted); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: var(--radius-control); padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+    .btn-ghost { background: var(--surface-muted); color: var(--text); border-color: var(--border); }
+    .field { display: grid; gap: 6px; margin-bottom: 14px; }
+    label { font-weight: 600; }
+    input[type="text"], input[type="password"], input[type="email"] { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); font: inherit; background: #fff; }
+    .errorlist { color: var(--danger); margin: 0; padding-left: 18px; }
+    .messages { list-style: none; padding: 0; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{% url 'home' %}">Minecraft <span>Mod Portal</span></a>
+      <nav class="nav" aria-label="Основная навигация">
+        <a href="{% url 'home' %}">Главная</a>
+        {% if user.is_authenticated %}
+          <span class="muted">Вы вошли как <strong>{{ user.username }}</strong></span>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="btn btn-ghost" type="submit">Выйти</button>
+          </form>
+        {% else %}
+          <a class="btn btn-primary" href="{% url 'login' %}">Войти</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
