@@ -1,5 +1,6 @@
 import ipaddress
 import re
+import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 
 from django.core.exceptions import ValidationError
@@ -198,6 +199,75 @@ class Endpoint(models.Model):
     def clean(self) -> None:
         if self.hostname:
             self.hostname = normalize_hostname(self.hostname)
+        super().clean()
+
+
+def normalize_mod_name(value: str) -> str:
+    """Нормализовать имя мода: Unicode NFKC, регистр и пробелы."""
+    if not isinstance(value, str):
+        raise ValidationError("Имя мода должно быть строкой.")
+    normalized = unicodedata.normalize("NFKC", value).casefold().strip()
+    normalized = " ".join(normalized.split())
+    if not normalized:
+        raise ValidationError("Укажите имя мода.")
+    if len(normalized) > 150:
+        raise ValidationError("Имя мода должно быть длиной до 150 символов.")
+    if any(unicodedata.category(char).startswith("C") for char in normalized):
+        raise ValidationError("Имя мода содержит недопустимые управляющие символы.")
+    return normalized
+
+
+def validate_mod_name(value: str) -> None:
+    normalize_mod_name(value)
+
+
+class ModQuerySet(models.QuerySet):
+    def search_by_name(self, query: str):
+        """Найти моды по части нормализованного имени."""
+        if not isinstance(query, str) or not query.strip():
+            return self.none()
+        try:
+            normalized = normalize_mod_name(query)
+        except ValidationError:
+            return self.none()
+        return self.filter(canonical_name__contains=normalized)
+
+
+class Mod(models.Model):
+    """Мод с уникальным нормализованным именем для дедупликации."""
+
+    canonical_name = models.CharField(
+        "нормализованное имя",
+        max_length=150,
+        unique=True,
+        validators=[validate_mod_name],
+    )
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    objects = ModQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "мод"
+        verbose_name_plural = "моды"
+        ordering = ("canonical_name", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(canonical_name=""),
+                name="catalog_mod_canonical_name_not_empty",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.canonical_name
+
+    def save(self, *args, **kwargs):
+        self.canonical_name = normalize_mod_name(self.canonical_name)
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        if self.canonical_name:
+            self.canonical_name = normalize_mod_name(self.canonical_name)
         super().clean()
 
 
