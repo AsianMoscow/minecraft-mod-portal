@@ -1,7 +1,9 @@
+from datetime import UTC, datetime
+
 import pytest
 from django.test import Client
 
-from apps.catalog.models import Endpoint, Mod, Modpack, Server, ServerMod
+from apps.catalog.models import Endpoint, Mod, Modpack, Server, ServerMod, WipeEvent
 from apps.catalog.reader import NotFound, ServerReader
 
 
@@ -275,3 +277,147 @@ def test_server_detail_mods_escape_and_hide_unsafe_download_url(client):
     assert "user:pass@" not in body
     detail = ServerReader.get_server_detail("unsafe-mods")
     assert detail.modpacks[0].download_url is None
+
+
+@pytest.mark.django_db
+def test_server_detail_wipes_block_shows_history_last_and_confirmed_next(client):
+    server = make_server("wipes")
+    older = WipeEvent.objects.create(
+        server=server,
+        status=WipeEvent.Status.OCCURRED,
+        occurred_at=datetime(2026, 1, 10, 12, 0, tzinfo=UTC),
+        wipe_type="Полный",
+        note="Первый вайп",
+    )
+    latest = WipeEvent.objects.create(
+        server=server,
+        status=WipeEvent.Status.OCCURRED,
+        occurred_at=datetime(2026, 2, 10, 12, 0, tzinfo=UTC),
+        wipe_type="Модовый",
+        note="Второй вайп",
+        source_ref="https://example.com/wipe?x=1&y=2",
+    )
+    later_announced = WipeEvent.objects.create(
+        server=server,
+        status=WipeEvent.Status.ANNOUNCED,
+        announced_for=datetime(2026, 5, 1, 12, 0, tzinfo=UTC),
+        wipe_type="Летний",
+    )
+    next_announced = WipeEvent.objects.create(
+        server=server,
+        status=WipeEvent.Status.ANNOUNCED,
+        announced_for=datetime(2026, 4, 1, 12, 0, tzinfo=UTC),
+        wipe_type="Весенний",
+    )
+    unknown = WipeEvent.objects.create(
+        server=server,
+        status=WipeEvent.Status.UNKNOWN,
+        wipe_type="Неизвестный",
+        note="Дата не подтверждена",
+    )
+
+    response = client.get("/servers/wipes/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert 'id="vaipy"' in body
+    assert "Вайпы" in body
+    assert "Последний вайп" in body
+    assert "Модовый" in body
+    assert "2026-02-10 12:00 UTC" in body
+    assert "Второй вайп" in body
+    assert "Следующий вайп" in body
+    assert "Весенний" in body
+    assert "2026-04-01 12:00 UTC" in body
+    assert "Летний" in body
+    assert "2026-05-01 12:00 UTC" in body
+    assert "История вайпов" in body
+    assert "Прошедший" in body
+    assert "Объявленный" in body
+    assert "Неизвестный" in body
+    assert "дата неизвестна" in body
+    assert "Первый вайп" in body
+    assert "Источник: https://example.com/wipe?x=1&amp;y=2" in body
+    assert "Изменения модпака" in body
+    assert "Данные об изменениях модпака не заполнены." in body
+
+    detail = ServerReader.get_server_detail("wipes")
+    assert detail.last_wipe is not None and detail.last_wipe.id == latest.id
+    assert detail.next_wipe is not None and detail.next_wipe.id == next_announced.id
+    assert [wipe.id for wipe in detail.wipes] == [
+        latest.id,
+        older.id,
+        later_announced.id,
+        next_announced.id,
+        unknown.id,
+    ]
+
+
+@pytest.mark.django_db
+def test_server_detail_wipes_empty_state_has_no_invented_dates(client):
+    make_server("no-wipes")
+
+    response = client.get("/servers/no-wipes/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "Подтверждённых прошедших вайпов нет." in body
+    assert "Подтверждённых анонсов следующего вайпа нет." in body
+    assert "Данные о вайпах не заполнены." in body
+    assert " UTC" not in body
+
+    detail = ServerReader.get_server_detail("no-wipes")
+    assert detail.wipes == ()
+    assert detail.last_wipe is None
+    assert detail.next_wipe is None
+
+
+@pytest.mark.django_db
+def test_server_detail_wipes_unknown_is_not_last_or_next_and_other_server_isolated(client):
+    server = make_server("only-unknown")
+    WipeEvent.objects.create(server=server, status=WipeEvent.Status.UNKNOWN)
+    other = make_server("other-wipes")
+    WipeEvent.objects.create(
+        server=other,
+        status=WipeEvent.Status.OCCURRED,
+        occurred_at=datetime(2026, 3, 1, 12, 0, tzinfo=UTC),
+        wipe_type="Чужой",
+    )
+
+    response = client.get("/servers/only-unknown/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "Подтверждённых прошедших вайпов нет." in body
+    assert "Подтверждённых анонсов следующего вайпа нет." in body
+    assert "Чужой" not in body
+    date_text = "2026-03-01 12:00 UTC"
+    assert date_text not in body
+    detail = ServerReader.get_server_detail("only-unknown")
+    assert detail.last_wipe is None
+    assert detail.next_wipe is None
+    assert len(detail.wipes) == 1
+
+
+@pytest.mark.django_db
+def test_server_detail_wipes_escape_fields_and_source(client):
+    server = make_server("unsafe-wipes")
+    WipeEvent.objects.create(
+        server=server,
+        status=WipeEvent.Status.OCCURRED,
+        occurred_at=datetime(2026, 2, 10, 12, 0, tzinfo=UTC),
+        wipe_type="<b>Тип</b>",
+        note="<script>alert('x')</script>",
+        source_ref="<img src=x onerror=alert(1)>",
+    )
+
+    response = client.get("/servers/unsafe-wipes/")
+    body = response.content.decode()
+
+    assert response.status_code == 200
+    assert "<b>Тип</b>" not in body
+    assert "&lt;b&gt;Тип&lt;/b&gt;" in body
+    assert "<script>alert('x')</script>" not in body
+    assert "&lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt;" in body
+    assert "<img src=x" not in body
+    assert "&lt;img src=x onerror=alert(1)&gt;" in body

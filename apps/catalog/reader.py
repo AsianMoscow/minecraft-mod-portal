@@ -13,7 +13,7 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, F, OuterRef
 from django.db.models.functions import Trim
 
 from apps.catalog.models import (
@@ -78,6 +78,18 @@ class ModInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class WipeInfo:
+    id: int
+    status: str
+    status_label: str
+    wipe_type: str | None
+    occurred_at: datetime | None
+    announced_for: datetime | None
+    source_ref: str | None
+    note: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class ServerDetail:
     """Публичные данные карточки сервера по всем информационным блокам."""
 
@@ -91,6 +103,9 @@ class ServerDetail:
     endpoint: EndpointInfo | None
     modpacks: tuple[ModpackInfo, ...]
     mods: tuple[ModInfo, ...]
+    wipes: tuple[WipeInfo, ...]
+    last_wipe: WipeInfo | None
+    next_wipe: WipeInfo | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,6 +388,19 @@ def list_servers(
     )
 
 
+def _wipe_info(wipe: WipeEvent) -> WipeInfo:
+    return WipeInfo(
+        id=wipe.pk,
+        status=wipe.status,
+        status_label=wipe.get_status_display(),
+        wipe_type=wipe.wipe_type.strip() or None if wipe.wipe_type else None,
+        occurred_at=wipe.occurred_at,
+        announced_for=wipe.announced_for,
+        source_ref=wipe.source_ref.strip() or None if wipe.source_ref else None,
+        note=wipe.note.strip() or None,
+    )
+
+
 def get_server_detail(slug: str) -> ServerDetail:
     """Вернуть публичную карточку опубликованного сервера по slug."""
     if not isinstance(slug, str) or not slug.strip():
@@ -406,6 +434,22 @@ def get_server_detail(slug: str) -> ServerDetail:
         .select_related("mod", "modpack")
         .order_by("mod__canonical_name", "pk")
     )
+    wipes = tuple(
+        _wipe_info(wipe)
+        for wipe in WipeEvent.objects.filter(server_id=server.pk).order_by(
+            F("occurred_at").desc(nulls_last=True),
+            F("announced_for").desc(nulls_last=True),
+            "pk",
+        )
+    )
+    occurred_wipes = [wipe for wipe in wipes if wipe.status == WipeEvent.Status.OCCURRED]
+    announced_wipes = [wipe for wipe in wipes if wipe.status == WipeEvent.Status.ANNOUNCED]
+    last_wipe = occurred_wipes[0] if occurred_wipes else None
+    next_wipe = (
+        min(announced_wipes, key=lambda wipe: (wipe.announced_for, wipe.id))
+        if announced_wipes
+        else None
+    )
     return ServerDetail(
         id=server.pk,
         slug=server.slug,
@@ -417,6 +461,9 @@ def get_server_detail(slug: str) -> ServerDetail:
         endpoint=_endpoint_info(server),
         modpacks=modpacks,
         mods=mods,
+        wipes=wipes,
+        last_wipe=last_wipe,
+        next_wipe=next_wipe,
     )
 
 

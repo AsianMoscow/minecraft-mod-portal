@@ -89,6 +89,56 @@
       {% endif %}
     </section>
 
+    <section class="server-section" id="vaipy" aria-labelledby="vaipy-title">
+      <h2 id="vaipy-title">Вайпы</h2>
+      <h3>Последний вайп</h3>
+      {% if server.last_wipe %}
+        <p>
+          {% if server.last_wipe.wipe_type %}<strong>{{ server.last_wipe.wipe_type }}</strong> · {% endif %}
+          <time datetime="{{ server.last_wipe.occurred_at|date:'c' }}">{{ server.last_wipe.occurred_at|date:"Y-m-d H:i" }} UTC</time>
+        </p>
+        {% if server.last_wipe.note %}<p>{{ server.last_wipe.note }}</p>{% endif %}
+      {% else %}
+        <p class="muted">Подтверждённых прошедших вайпов нет.</p>
+      {% endif %}
+
+      <h3>Следующий вайп</h3>
+      {% if server.next_wipe %}
+        <p>
+          {% if server.next_wipe.wipe_type %}<strong>{{ server.next_wipe.wipe_type }}</strong> · {% endif %}
+          <time datetime="{{ server.next_wipe.announced_for|date:'c' }}">{{ server.next_wipe.announced_for|date:"Y-m-d H:i" }} UTC</time>
+        </p>
+        {% if server.next_wipe.note %}<p>{{ server.next_wipe.note }}</p>{% endif %}
+      {% else %}
+        <p class="muted">Подтверждённых анонсов следующего вайпа нет.</p>
+      {% endif %}
+
+      <h3>История вайпов</h3>
+      {% if server.wipes %}
+        <ul class="server-list">
+          {% for wipe in server.wipes %}
+            <li>
+              <span class="badge">{{ wipe.status_label }}</span>
+              {% if wipe.wipe_type %}<strong>{{ wipe.wipe_type }}</strong>{% endif %}
+              {% if wipe.occurred_at %}
+                <span>Дата: <time datetime="{{ wipe.occurred_at|date:'c' }}">{{ wipe.occurred_at|date:"Y-m-d H:i" }} UTC</time></span>
+              {% elif wipe.announced_for %}
+                <span>Объявлен на: <time datetime="{{ wipe.announced_for|date:'c' }}">{{ wipe.announced_for|date:"Y-m-d H:i" }} UTC</time></span>
+              {% else %}
+                <span class="muted">дата неизвестна</span>
+              {% endif %}
+              {% if wipe.source_ref %}<span class="muted">Источник: {{ wipe.source_ref }}</span>{% endif %}
+              {% if wipe.note %}<span>{{ wipe.note }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Данные о вайпах не заполнены.</p>
+      {% endif %}
+      <h3>Изменения модпака</h3>
+      <p class="muted">Данные об изменениях модпака не заполнены.</p>
+    </section>
+
     <section class="server-section" id="opisanie" aria-labelledby="opisanie-title">
       <h2 id="opisanie-title">Описание</h2>
       {% if server.description %}
