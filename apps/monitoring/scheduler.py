@@ -5,34 +5,32 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
-from apps.catalog.models import Endpoint, Server
+from apps.catalog.reader import list_published_endpoints
 from apps.monitoring.models import CheckDispatch, PollBackoff, StatusSample
 from apps.monitoring.sampler import window_start_for
 
 
-def due_endpoints(now: datetime):
-    """Вернуть опубликованные endpoint без sample в текущем 5-минутном окне.
+def due_endpoints(now: datetime) -> list[int]:
+    """Вернуть pk опубликованных endpoint без sample в текущем 5-минутном окне.
 
     Endpoint с активным backoff (``PollBackoff.retry_at`` в будущем) не
     считается due, чтобы не опрашивать недоступный сервер слишком часто.
     """
     window_start = window_start_for(now)
-    sampled = StatusSample.objects.filter(
-        endpoint_id=OuterRef("pk"), window_start=window_start
+    published = [endpoint.id for endpoint in list_published_endpoints()]
+    sampled = set(
+        StatusSample.objects.filter(
+            endpoint_id__in=published, window_start=window_start
+        ).values_list("endpoint_id", flat=True)
     )
-    backed_off = PollBackoff.objects.filter(
-        endpoint_id=OuterRef("pk"), retry_at__gt=now
+    backed_off = set(
+        PollBackoff.objects.filter(
+            endpoint_id__in=published, retry_at__gt=now
+        ).values_list("endpoint_id", flat=True)
     )
-    return (
-        Endpoint.objects.filter(
-            server__visibility=Server.Visibility.PUBLISHED
-        )
-        .filter(~Exists(sampled), ~Exists(backed_off))
-        .order_by("pk")
-    )
+    return [eid for eid in published if eid not in sampled and eid not in backed_off]
 
 
 def dispatch_due_endpoints(
@@ -48,7 +46,7 @@ def dispatch_due_endpoints(
     """
     current = now if now is not None else timezone.now()
     window_start = window_start_for(current)
-    endpoint_ids = list(due_endpoints(current).values_list("pk", flat=True))
+    endpoint_ids = due_endpoints(current)
     if enqueue is None:
         from apps.monitoring.tasks import check_endpoint_task
 

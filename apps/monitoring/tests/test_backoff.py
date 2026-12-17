@@ -108,11 +108,11 @@ def test_backed_off_endpoint_is_not_due_for_dispatch():
         retry_at=now + timedelta(minutes=10),
     )
 
-    due = list(scheduler.due_endpoints(now).values_list("pk", flat=True))
+    due = scheduler.due_endpoints(now)
     assert endpoint.pk not in due
     assert scheduler.dispatch_due_endpoints(now, enqueue=lambda _: None) == []
 
     # Когда backoff истёк, endpoint снова становится due.
     future = now + timedelta(minutes=11)
-    due_after = list(scheduler.due_endpoints(future).values_list("pk", flat=True))
+    due_after = scheduler.due_endpoints(future)
     assert endpoint.pk in due_after

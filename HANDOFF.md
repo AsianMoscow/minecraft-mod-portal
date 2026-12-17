@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · AUD-03.3 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `8bbffb2` (AUD-03.3 rate-limit) поверх `8e8bc65` (AUD-03.3 backoff). Результатов LIGHT на приёмку нет.
+**18.12.2026 · AUD-03.4 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-03.4. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -12,13 +12,14 @@
 | AUD-03.1 · `ed081f0` | Java/Bedrock: проверка всех адресов цели и закрепление IP. `apps/monitoring` — 77 passed. |
 | AUD-03.2 · `fb9d2e2` | Конкурентный опрос одного endpoint в одном окне сериализуется advisory lock PostgreSQL. |
 | AUD-03.3 · `8bbffb2` | Экспоненциальный backoff при сбоях + rate-limit задач проверки. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
+| AUD-03.4 · `HEAD` | Мониторинг читает каталог только через контракт `catalog.ServerReader.v1` (`get_published_endpoint`/`list_published_endpoints`/`published_server_ids`); прямые импорты `catalog.models` из sampler/scheduler/reader убраны. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
 
 Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-03.4 — границы модулей мониторинга (затем AUD-03.5 тесты `apps/monitoring apps/catalog`).
-- **Причина:** закрыть оставшиеся шаги AUD-03 до финальной приёмки.
+- **Задача:** AUD-03.5 — тесты `apps/monitoring apps/catalog` (затем AUD-06 применение/откат связанных полей).
+- **Причина:** закрыть финальную приёмку AUD-03.
 - **Можно начинать:** ДА.
 
 ### 🟢 LIGHT — ДОСТУПНА

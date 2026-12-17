@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
-from apps.catalog.models import Endpoint
+from apps.catalog.reader import get_published_endpoint
 from apps.monitoring.bedrock import ping_bedrock
 from apps.monitoring.java import StatusSnapshot, ping_java
 from apps.monitoring.models import PollBackoff, StatusSample
@@ -41,10 +41,10 @@ def backoff_retry_at(consecutive_failures: int, now: datetime) -> datetime:
     return now + timedelta(seconds=seconds)
 
 
-def snapshot_from_sample(sample: StatusSample) -> StatusSnapshot:
+def snapshot_from_sample(sample: StatusSample, *, server_id: int) -> StatusSnapshot:
     """Преобразовать сохранённый sample в публичный DTO."""
     return StatusSnapshot(
-        server_id=sample.endpoint.server_id,
+        server_id=server_id,
         checked_at=sample.checked_at.astimezone(UTC),
         availability=sample.availability,
         players_online=sample.players_online,
@@ -71,32 +71,30 @@ def check_endpoint(
     уровне базы данных. Уникальный индекс по ``(endpoint, window_start)``
     дополнительно защищает от дублей. Удалённый endpoint даёт ``None``.
     """
-    endpoint = (
-        Endpoint.objects.select_related("server").filter(pk=endpoint_id).first()
-    )
+    endpoint = get_published_endpoint(endpoint_id)
     if endpoint is None:
         return None
 
     current = now if now is not None else timezone.now()
     window_start = window_start_for(current)
     existing = StatusSample.objects.filter(
-        endpoint=endpoint, window_start=window_start
+        endpoint_id=endpoint.id, window_start=window_start
     ).first()
     if existing is not None:
-        return snapshot_from_sample(existing)
+        return snapshot_from_sample(existing, server_id=endpoint.server_id)
 
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                [f"monitoring:sample:{endpoint.pk}:{window_start.isoformat()}"],
+                [f"monitoring:sample:{endpoint.id}:{window_start.isoformat()}"],
             )
 
         existing = StatusSample.objects.filter(
-            endpoint=endpoint, window_start=window_start
+            endpoint_id=endpoint.id, window_start=window_start
         ).first()
         if existing is not None:
-            return snapshot_from_sample(existing)
+            return snapshot_from_sample(existing, server_id=endpoint.server_id)
 
         java_func = ping_java_func if ping_java_func is not None else ping_java
         bedrock_func = ping_bedrock_func if ping_bedrock_func is not None else ping_bedrock
@@ -109,7 +107,7 @@ def check_endpoint(
         )
 
         sample, _created = StatusSample.objects.get_or_create(
-            endpoint=endpoint,
+            endpoint_id=endpoint.id,
             window_start=window_start,
             defaults={
                 "checked_at": snapshot.checked_at,
@@ -120,12 +118,12 @@ def check_endpoint(
                 "error_code": snapshot.error_code,
             },
         )
-        _update_backoff(endpoint, snapshot.availability, current)
-        return snapshot_from_sample(sample)
+        _update_backoff(endpoint.id, snapshot.availability, current)
+        return snapshot_from_sample(sample, server_id=endpoint.server_id)
 
 
 def _update_backoff(
-    endpoint: Endpoint, availability: str, now: datetime
+    endpoint_id: int, availability: str, now: datetime
 ) -> None:
     """Обновить состояние backoff по результату опроса.
 
@@ -135,14 +133,14 @@ def _update_backoff(
     endpoint исключены.
     """
     online = availability == StatusSample.Availability.ONLINE
-    backoff = PollBackoff.objects.filter(endpoint=endpoint).first()
+    backoff = PollBackoff.objects.filter(endpoint_id=endpoint_id).first()
     if online:
         if backoff is not None:
             backoff.delete()
         return
     failures = (backoff.consecutive_failures if backoff is not None else 0) + 1
     PollBackoff.objects.update_or_create(
-        endpoint=endpoint,
+        endpoint_id=endpoint_id,
         defaults={
             "consecutive_failures": failures,
             "retry_at": backoff_retry_at(failures, now),

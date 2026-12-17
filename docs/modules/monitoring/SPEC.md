@@ -38,7 +38,7 @@ Public user читает только summary/series. Сервис worker пиш
 
 ## 7. Зависимости и границы владения
 
-Читает catalog.EndpointInfo.v1, пишет только свои таблицы; dashboard/catalog отображают через StatusReader; event audit на конфигурационные операции, а не обязательно на каждый ping.
+Читает catalog.EndpointInfo.v1, пишет только свои таблицы; dashboard/catalog отображают через StatusReader; event audit на конфигурационные операции, а не обязательно на каждый ping. **Статус: DONE (AUD-03.4)** — sampler/scheduler/reader читают endpoint и опубликованные серверы только через `catalog.ServerReader.v1` (`get_published_endpoint`, `list_published_endpoints`, `published_server_ids`).
 
 **Запрет скрытых зависимостей:** другие приложения читают/пишут только через документированные interfaces и не модифицируют приватные модели модуля напрямую; shared core не содержит бизнес-логики.
 

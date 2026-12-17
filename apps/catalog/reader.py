@@ -18,6 +18,7 @@ from django.db.models import Exists, F, OuterRef
 from django.db.models.functions import Trim
 
 from apps.catalog.models import (
+    Endpoint,
     GameFeature,
     MediaAsset,
     Modpack,
@@ -272,18 +273,63 @@ def _safe_external_url(value: str | None) -> str | None:
     return text
 
 
-def _endpoint_info(server: Server) -> EndpointInfo | None:
-    endpoint = server.endpoints.order_by("-is_primary", "pk").first()
-    if endpoint is None:
-        return None
+def _endpoint_dto(endpoint: Endpoint) -> EndpointInfo:
     return EndpointInfo(
         id=endpoint.pk,
-        server_id=server.pk,
+        server_id=endpoint.server_id,
         hostname=endpoint.hostname,
         port=endpoint.port,
         edition=endpoint.edition,
         is_primary=endpoint.is_primary,
         last_validated_at=endpoint.last_validated_at,
+    )
+
+
+def _endpoint_info(server: Server) -> EndpointInfo | None:
+    endpoint = server.endpoints.order_by("-is_primary", "pk").first()
+    if endpoint is None:
+        return None
+    return _endpoint_dto(endpoint)
+
+
+def get_published_endpoint(endpoint_id: int) -> EndpointInfo | None:
+    """Вернуть endpoint опубликованного сервера по pk или ``None``.
+
+    Скрытые и архивные серверы не отличаются от отсутствующих и дают
+    ``None``. Используется смежными модулями для чтения адреса без прямого
+    доступа к модели ``Endpoint``.
+    """
+    endpoint = (
+        Endpoint.objects.filter(
+            pk=endpoint_id,
+            server__visibility=Server.Visibility.PUBLISHED,
+        )
+        .select_related("server")
+        .first()
+    )
+    if endpoint is None:
+        return None
+    return _endpoint_dto(endpoint)
+
+
+def list_published_endpoints() -> tuple[EndpointInfo, ...]:
+    """Вернуть все endpoint опубликованных серверов в стабильном порядке по pk."""
+    return tuple(
+        _endpoint_dto(endpoint)
+        for endpoint in Endpoint.objects.filter(
+            server__visibility=Server.Visibility.PUBLISHED
+        )
+        .select_related("server")
+        .order_by("pk")
+    )
+
+
+def published_server_ids() -> tuple[int, ...]:
+    """Вернуть pk опубликованных серверов в порядке возрастания."""
+    return tuple(
+        Server.objects.filter(visibility=Server.Visibility.PUBLISHED)
+        .order_by("pk")
+        .values_list("pk", flat=True)
     )
 
 
@@ -613,3 +659,6 @@ class ServerReader:
     list_servers = staticmethod(list_servers)
     get_endpoint = staticmethod(get_endpoint)
     get_public_version = staticmethod(get_public_version)
+    get_published_endpoint = staticmethod(get_published_endpoint)
+    list_published_endpoints = staticmethod(list_published_endpoints)
+    published_server_ids = staticmethod(published_server_ids)

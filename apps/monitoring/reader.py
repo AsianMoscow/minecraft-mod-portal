@@ -5,9 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from django.db.models import OuterRef, Subquery
-
-from apps.catalog.models import Server
+from apps.catalog.reader import published_server_ids
 from apps.monitoring.java import StatusSnapshot
 from apps.monitoring.models import StatusSample
 
@@ -33,11 +31,13 @@ class StatusPoint:
     players_max: int | None
 
 
+def _published(server_id: int) -> bool:
+    """Проверить, что сервер опубликован, через контракт каталога."""
+    return server_id in published_server_ids()
+
+
 def _published_samples(server_id: int):
-    return StatusSample.objects.filter(
-        endpoint__server_id=server_id,
-        endpoint__server__visibility=Server.Visibility.PUBLISHED,
-    )
+    return StatusSample.objects.filter(endpoint__server_id=server_id)
 
 
 def _require_aware(value: datetime, field_name: str) -> datetime:
@@ -55,6 +55,8 @@ def latest(server_id: int) -> StatusSnapshot | None:
     последний статус сервера не теряются. Если замеров нет или сервер не
     опубликован, возвращается ``None``.
     """
+    if not _published(server_id):
+        return None
     sample = (
         _published_samples(server_id)
         .order_by("-checked_at", "-pk")
@@ -98,6 +100,8 @@ def series(
     end = _require_aware(to_utc, "to_utc")
     if start >= end:
         raise ValueError("Начало интервала должно быть раньше конца.")
+    if not _published(server_id):
+        return ()
     try:
         step = GRANULARITY_STEPS[granularity]
     except KeyError as exc:
@@ -141,21 +145,26 @@ def overview(now: datetime | None = None) -> StatusOverview:
         now = datetime.now(UTC)
     else:
         _require_aware(now, "now")
-    latest = StatusSample.objects.filter(endpoint__server=OuterRef("pk")).order_by(
-        "-checked_at", "-pk"
-    )
+    published = published_server_ids()
+    if not published:
+        return StatusOverview(0, 0, 0, 0, 0, 0)
     rows = (
-        Server.objects.filter(visibility=Server.Visibility.PUBLISHED)
-        .annotate(
-            latest_availability=Subquery(latest.values("availability")[:1]),
-            latest_checked_at=Subquery(latest.values("checked_at")[:1]),
-        )
-        .values_list("latest_availability", "latest_checked_at")
+        StatusSample.objects.filter(endpoint__server_id__in=published)
+        .order_by("endpoint__server_id", "-checked_at", "-pk")
+        .values_list("endpoint__server_id", "availability", "checked_at")
     )
+    latest_availability: dict[int, str] = {}
+    latest_checked_at: dict[int, datetime] = {}
+    for server_id, availability, checked_at in rows:
+        if server_id not in latest_availability:
+            latest_availability[server_id] = availability
+            latest_checked_at[server_id] = checked_at
     total = online = offline = error = unknown = stale = 0
     stale_before = now - STALE_AFTER
-    for availability, checked_at in rows:
+    for server_id in published:
         total += 1
+        availability = latest_availability.get(server_id)
+        checked_at = latest_checked_at.get(server_id)
         if availability == "online":
             online += 1
         elif availability == "offline":
