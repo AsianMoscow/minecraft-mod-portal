@@ -13,11 +13,13 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.accounts.permissions import permission_required
 from apps.audit.reader import AuditFilters, query_events
 from apps.audit.reader import NotFound as AuditNotFound
+from apps.audit.recorder import AuditRecorder
 from apps.catalog.editor import Conflict, create_server, update_server
 from apps.catalog.editor import NotFound as CatalogNotFound
 from apps.catalog.models import Server
 from apps.community.moderation import overview as community_overview
 from apps.crawler.metrics import crawl_summary
+from apps.crawler.models import CrawlSource
 from apps.dashboard.batch import ConfirmationRequired, batch_proposals
 from apps.moderation.models import ChangeProposal
 from apps.moderation.service import conflicted_count, pending_count
@@ -375,7 +377,59 @@ def community(request: HttpRequest) -> HttpResponse:
 
 
 @permission_required("catalog.manage")
-@require_GET
+@require_http_methods(["GET", "POST"])
+def crawler_sources(request: HttpRequest) -> HttpResponse:
+    errors: list[str] = []
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        if action == "create":
+            server_id = request.POST.get("server_id", "")
+            url = request.POST.get("url", "").strip()
+            server = Server.objects.filter(pk=server_id).first() if server_id.isdigit() else None
+            if server is None:
+                errors.append("Выберите существующий сервер.")
+            else:
+                try:
+                    source = CrawlSource(server=server, url=url, is_approved=False, enabled=True)
+                    source.full_clean()
+                    source.save()
+                except ValidationError as exc:
+                    errors = exc.messages
+                else:
+                    AuditRecorder.record_event(
+                        request.user.pk, "crawler.source.added.v1", "crawl_source",
+                        str(source.pk), f"dashboard.crawler_source.add:{source.pk}", None, None,
+                        {"server_id": server.pk, "url": source.url},
+                    )
+                    messages.success(request, "Источник добавлен и ожидает одобрения.")
+                    return redirect("dashboard:crawler")
+        elif action in {"approve", "revoke", "toggle"}:
+            source = CrawlSource.objects.filter(pk=request.POST.get("source_id", "")).first()
+            if source is None:
+                raise Http404
+            if action == "approve":
+                source.is_approved = True
+            elif action == "revoke":
+                source.is_approved = False
+            else:
+                source.enabled = not source.enabled
+            source.full_clean()
+            source.save()
+            AuditRecorder.record_event(
+                request.user.pk, "crawler.source.updated.v1", "crawl_source",
+                str(source.pk), f"dashboard.crawler_source.{action}:{source.pk}", None, None,
+                {"approved": source.is_approved, "enabled": source.enabled},
+            )
+            return redirect("dashboard:crawler")
+    sources = list(
+        CrawlSource.objects.select_related("server").order_by("server__name", "url", "pk")
+    )
+    servers = list(Server.objects.order_by("name", "pk").values("id", "name", "slug"))
+    return render_control(
+        request, "dashboard/crawler_sources.html", active_section="crawler",
+        extra={"sources": sources, "servers": servers, "errors": errors},
+    )
+
 def server_list(request: HttpRequest) -> HttpResponse:
     servers = list(
         Server.objects.order_by("name", "pk").values(
