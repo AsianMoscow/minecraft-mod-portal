@@ -69,15 +69,17 @@ def test_all_nav_sections_are_admin_only_and_have_active_state(users):
     admin_client.force_login(admin)
     user_client = Client()
     user_client.force_login(user)
-    keys = ["crawler"]
-    for key in keys:
-        url = reverse(f"dashboard:{key}")
-        response = admin_client.get(url)
-        assert response.status_code == 200
-        html = response.content.decode()
-        assert "Раздел ещё не подключён." in html
-        assert f'href="{url}" aria-current="page"' in html
-        assert user_client.get(url).status_code == 403
+    url = reverse("dashboard:crawler")
+    response = admin_client.get(url)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "<h1>Источники веб-паука</h1>" in html
+    form = html.split('<h1>Источники веб-паука</h1>', 1)[1].split("</form>", 1)[0]
+    assert '<form method="post">' in form
+    assert 'id="source-url" name="url"' in form
+    assert 'name="csrfmiddlewaretoken"' in form
+    assert f'href="{url}" aria-current="page"' in html
+    assert user_client.get(url).status_code == 403
     for key in ["servers", "community", "audit", "users"]:
         url = reverse(f"dashboard:{key}")
         response = admin_client.get(url)
@@ -103,3 +105,49 @@ def test_unknown_section_is_not_found_for_admin(users):
     client = Client()
     client.force_login(admin)
     assert client.get("/control/unknown/").status_code == 404
+
+
+def test_control_route_permissions_methods_and_csrf(users):
+    admin, user = users
+    guest = Client()
+    player = Client()
+    player.force_login(user)
+    manager = Client()
+    manager.force_login(admin)
+    csrf_manager = Client(enforce_csrf_checks=True)
+    csrf_manager.force_login(admin)
+
+    # Несуществующий ID: доступ и метод проверяются до поиска объекта.
+    routes = {
+        "GET": [
+            "dashboard:home", "dashboard:servers", "dashboard:community",
+            "dashboard:audit", "dashboard:users", "backup:status",
+            "moderation:proposal-list", "dashboard:audit-detail", "backup:download",
+            "moderation:proposal-detail", "crawler:source-status", "crawler:run-status",
+        ],
+        "GET, POST": [
+            "dashboard:batch", "dashboard:server-create", "dashboard:server-edit",
+            "dashboard:crawler",
+        ],
+        "POST": ["backup:export", "moderation:proposal-decide", "crawler:manual-refresh"],
+    }
+    detail_routes = {
+        "dashboard:audit-detail", "backup:download", "moderation:proposal-detail",
+        "crawler:source-status", "crawler:run-status", "dashboard:server-edit",
+        "moderation:proposal-decide", "crawler:manual-refresh",
+    }
+    for allowed, names in routes.items():
+        for name in names:
+            args = [999999] if name in detail_routes else []
+            url = reverse(name, args=args)
+            for client in (guest, player):
+                assert client.get(url).status_code == 403, name
+                assert client.post(url).status_code == 403, name
+            if "GET" in allowed:
+                assert manager.get(url).status_code == (404 if args else 200), name
+            if "POST" in allowed:
+                assert csrf_manager.post(url).status_code == 403, name
+            invalid = {"GET": manager.post, "POST": manager.get, "GET, POST": manager.put}
+            response = invalid[allowed](url)
+            assert response.status_code == 405, name
+            assert response.headers["Allow"] == allowed, name
