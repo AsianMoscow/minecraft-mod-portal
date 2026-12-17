@@ -14,7 +14,7 @@
 | REV-04 backup | REV-03 | rev02: восстановление Django под другой ролью psql ON_ERROR_STOP, migrate --check, ORM OK, SHA256 пользователей и миграций совпал, gzip -t отклонил обрезанный поток | DONE |
 | REV-05 dev | — | Код 59f48e5 без prod env; config -q, inspect revision, ps Networks rev02_default, pytest 49 passed, Ruff, check, makemigrations --check --dry-run OK | DONE |
 | REV-06 deploy | REV-05 | git archive 506d91a без Git на цели: SHA256 Compose fc63eea8 совпал, inspect web/worker/beat git-506d91a… ID 0b21488a; bash -n OK, при неверной сумме и отсутствии манифеста отказ до up | DONE |
-| REV-07 Celery | REV-06 | Холодный старт при целевых лимитах up --wait --wait-timeout 300, поочерёдные STOP/CONT в test с обязательным восстановлением, inspect health | TODO |
+| REV-07 Celery | REV-06 | rev02 start_period 150s: up --force-recreate --wait --wait-timeout 300 OK; STOP 165с worker → unhealthy только worker, beat → оба (нет задач); после каждого CONT через 80с оба healthy | DONE |
 | REV-08 deploy | REV-06/07 | Проверить A→B→A с разными образами и Compose: inspect web/worker/beat, ready 200 и status ready, маркер БД сохранён; без прежнего Compose отказ до смены | TODO |
 | REV-09 accounts | REV-05 | Единое требование email для четырёх sync/async методов; pytest apps/accounts/tests/test_user_model.py: пустой/отсутствующий отклонён до записи, валидный принят | TODO |
 | REV-10 accounts | REV-05 | Одобрено: superuser admin, конфликт отклонить; pytest apps/accounts: оба метода, флаги, полномочия, staff без повышения | TODO |
