@@ -665,13 +665,13 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-054 — Проверить контраст, no-JS/HTMX, мобильность, SEO
 
-- **Статус:** TODO · **Модуль:** `hardening` · **Зависит от:** 017,018,043,040,052
+- **Статус:** BLOCKED (исправления и Django-проверки выполнены; Playwright/Node/browser отсутствуют — требуется решение владельца) · **Модуль:** `hardening` · **Зависит от:** 017,018,043,040,052
 - **Действие:** Проверить контраст, no-JS/HTMX, мобильность, SEO.
 - **Ожидаемый результат:** Accessibility/SEO отчёт, исправления.
 - **Критерий приёмки / проверка:** Playwright keyboard/mobile, sitemap/canonical checks.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
-
+- **Фактические тесты / коммит:** `bash scripts/check-local.sh apps/catalog/tests/test_seo_accessibility.py` — 5 passed in 5.44s; отчёт `docs/ACCESSIBILITY_SEO_REPORT.md`; частичный коммит T-054; Playwright keyboard/mobile не выполнен (нет Node/Playwright/browser, установка не согласована).
+ Смежный прогон `apps/catalog apps/knowledge apps/core apps/community` — 431 passed in 385.62s, check/makemigrations/Ruff OK.
 ### T-055 — Выполнить cross-module regression и security checks
 
 - **Статус:** TODO · **Модуль:** `hardening` · **Зависит от:** 025,032,037,040,043,045,048,049,052,054

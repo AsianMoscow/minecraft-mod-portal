@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import render
+from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from apps.catalog.monitoring import get_monitoring_info
@@ -106,6 +107,7 @@ def server_list(request: HttpRequest) -> HttpResponse:
         "previous_url": previous_url,
         "next_url": next_url,
         "first_url": first_url,
+        "canonical_url": request.build_absolute_uri(reverse("catalog:list")),
     }
     template_name = (
         "catalog/_server_results.html"
@@ -169,6 +171,7 @@ def build_server_detail_context(
         "review_form": review_form,
         "review_error": review_error,
         "report_error": report_error,
+        "canonical_url": request.build_absolute_uri(reverse("server-detail", args=[slug])),
     }
 
 

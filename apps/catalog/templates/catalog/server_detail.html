@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
 {% block title %}{{ server.name }} — Minecraft Mod Portal{% endblock %}
+{% block meta_description %}<meta name="description" content="{{ server.name }} — карточка Minecraft-сервера: издание, версия, моды, вайпы и мониторинг.">{% endblock %}
+{% block extra_head %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
 
 {% block content %}
   <nav class="breadcrumbs" aria-label="Навигация по разделу">

@@ -4,10 +4,11 @@ from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 
 from apps.catalog import views as catalog_views
+from apps.catalog.sitemaps import ServerSitemap
 from apps.core import views as core_views
 from apps.knowledge.sitemaps import ArticleSitemap
 
-sitemaps = {"articles": ArticleSitemap}
+sitemaps = {"articles": ArticleSitemap, "servers": ServerSitemap}
 
 urlpatterns = [
     path("", core_views.home, name="home"),

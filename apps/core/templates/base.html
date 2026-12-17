@@ -7,8 +7,8 @@
   <style>
     :root {
       --page: #f5f7fb; --surface: #ffffff; --surface-muted: #edf2f8;
-      --text: #172338; --text-muted: #5d7087; --accent: #2867e8;
-      --accent-hover: #194dc0; --accent-secondary: #168a75; --danger: #be3548;
+      --text: #172338; --text-muted: #52647a; --accent: #1d59c9;
+      --accent-hover: #1546a3; --accent-secondary: #0f766e; --danger: #be3548;
       --border: #dce5ef; --radius-card: 14px; --radius-control: 10px;
     }
     * { box-sizing: border-box; }
@@ -132,10 +132,27 @@
       .server-grid { grid-template-columns: minmax(0, 1fr); }
       .server-hero { grid-template-columns: 1fr; }
     }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 1000;
+      padding: 10px 14px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 0 0 var(--radius-control) 0;
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 0; }
+
   </style>
+  {% block meta_description %}
+    <meta name="description" content="Minecraft Mod Portal — каталог модовых Minecraft-серверов и база знаний.">
+  {% endblock %}
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Перейти к содержимому</a>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="{% url 'home' %}">Minecraft <span>Mod Portal</span></a>
@@ -154,7 +171,7 @@
       </nav>
     </div>
   </header>
-  <main class="container">
+  <main id="main-content" class="container" tabindex="-1">
     {% if messages %}
       <ul class="messages" role="status">
         {% for message in messages %}
