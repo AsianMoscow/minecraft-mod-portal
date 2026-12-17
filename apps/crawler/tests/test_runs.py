@@ -1,0 +1,312 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+
+from apps.catalog.models import Server
+from apps.crawler.models import CrawlRun, CrawlSource
+from apps.crawler.queue import (
+    RunnerUnavailable,
+    SourceNotEligible,
+    enqueue_crawl,
+    process_crawl_run,
+)
+from apps.crawler.tasks import process_crawl_run_task
+
+
+def make_source(slug="crawl-run-server", **kwargs):
+    server = Server.objects.create(
+        slug=slug,
+        name=f"Сервер {slug}",
+        edition=Server.Edition.JAVA,
+        visibility=Server.Visibility.HIDDEN,
+    )
+    defaults = {
+        "server": server,
+        "url": "https://example.com/news",
+        "is_approved": True,
+        "enabled": True,
+    }
+    defaults.update(kwargs)
+    return CrawlSource.objects.create(**defaults)
+
+
+@pytest.mark.django_db
+def test_create_queued_run_defaults():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    run = CrawlRun.objects.create(source=source, started_at=now)
+    run.refresh_from_db()
+
+    assert run.outcome == CrawlRun.Outcome.QUEUED
+    assert run.started_at == now
+    assert run.completed_at is None
+    assert run.pages_count == 0
+    assert run.bytes_count == 0
+    assert run.error_code == ""
+    assert run.extractor_version == ""
+    assert str(run) == f"{source.pk}: queued ({run.pk})"
+
+
+@pytest.mark.django_db
+def test_duplicate_active_run_constraint_rejected():
+    source = make_source()
+    CrawlRun.objects.create(source=source, outcome=CrawlRun.Outcome.QUEUED)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CrawlRun.objects.create(source=source, outcome=CrawlRun.Outcome.RUNNING)
+
+
+@pytest.mark.django_db
+def test_new_active_run_allowed_after_terminal():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    finished = CrawlRun.objects.create(
+        source=source,
+        outcome=CrawlRun.Outcome.SUCCEEDED,
+        completed_at=now + timedelta(minutes=1),
+    )
+    active = CrawlRun.objects.create(source=source, outcome=CrawlRun.Outcome.QUEUED)
+    assert finished.pk != active.pk
+    assert CrawlRun.objects.filter(source=source).count() == 2
+
+
+@pytest.mark.django_db
+def test_different_sources_can_have_active_runs():
+    first = make_source("first")
+    second = make_source("second", url="https://example.com/other")
+    CrawlRun.objects.create(source=first, outcome=CrawlRun.Outcome.QUEUED)
+    CrawlRun.objects.create(source=second, outcome=CrawlRun.Outcome.QUEUED)
+    assert CrawlRun.objects.filter(outcome=CrawlRun.Outcome.QUEUED).count() == 2
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "outcome,completed_at",
+    [
+        ("queued", datetime(2026, 12, 17, tzinfo=UTC)),
+        ("running", datetime(2026, 12, 17, tzinfo=UTC)),
+        ("succeeded", None),
+        ("failed", None),
+        ("blocked", None),
+        ("unknown", None),
+    ],
+)
+def test_run_clean_rejects_inconsistent_state(outcome, completed_at):
+    source = make_source()
+    run = CrawlRun(source=source, outcome=outcome, completed_at=completed_at)
+    with pytest.raises(ValidationError):
+        run.full_clean()
+
+
+@pytest.mark.django_db
+def test_terminal_completed_at_check_constraint():
+    source = make_source()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CrawlRun.objects.create(source=source, outcome=CrawlRun.Outcome.FAILED)
+
+
+@pytest.mark.django_db
+def test_enqueue_creates_one_active_run_and_deduplicates():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    enqueued = []
+
+    run, created = enqueue_crawl(source.pk, now=now, enqueue=enqueued.append)
+    duplicate, duplicate_created = enqueue_crawl(
+        source.pk, now=now + timedelta(seconds=10), enqueue=enqueued.append
+    )
+
+    assert created is True
+    assert duplicate_created is False
+    assert duplicate.pk == run.pk
+    assert enqueued == [run.pk]
+    assert CrawlRun.objects.filter(source=source).count() == 1
+    assert run.started_at == now
+
+
+@pytest.mark.django_db
+def test_enqueue_allowed_again_after_run_finished():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    first, _ = enqueue_crawl(source.pk, now=now, enqueue=lambda pk: None)
+    process_crawl_run(
+        first.pk,
+        now=now + timedelta(minutes=1),
+        runner=lambda run: {"pages_count": 1, "bytes_count": 10, "extractor_version": "v1"},
+    )
+
+    second, created = enqueue_crawl(
+        source.pk, now=now + timedelta(minutes=2), enqueue=lambda pk: None
+    )
+    assert created is True
+    assert second.pk != first.pk
+
+
+@pytest.mark.django_db
+def test_enqueue_failure_removes_queued_run_for_retry():
+    source = make_source()
+
+    def fail_enqueue(run_id):
+        raise RuntimeError("broker down")
+
+    with pytest.raises(RuntimeError, match="broker down"):
+        enqueue_crawl(source.pk, enqueue=fail_enqueue)
+    assert not CrawlRun.objects.filter(source=source).exists()
+
+    retried = []
+    run, created = enqueue_crawl(source.pk, enqueue=retried.append)
+    assert created is True
+    assert retried == [run.pk]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"is_approved": False},
+        {"enabled": False},
+    ],
+)
+def test_enqueue_rejects_ineligible_source(changes):
+    source = make_source(**changes)
+    with pytest.raises(SourceNotEligible):
+        enqueue_crawl(source.pk, enqueue=lambda pk: None)
+    assert not CrawlRun.objects.exists()
+
+
+@pytest.mark.django_db
+def test_enqueue_missing_source_rejected():
+    with pytest.raises(SourceNotEligible):
+        enqueue_crawl(999999, enqueue=lambda pk: None)
+
+
+@pytest.mark.django_db
+def test_process_success_updates_history_and_is_idempotent():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    run, _ = enqueue_crawl(source.pk, now=now, enqueue=lambda pk: None)
+    calls = []
+
+    def runner(item):
+        calls.append(item.pk)
+        return {"pages_count": 3, "bytes_count": 2048, "extractor_version": "parser-v1"}
+
+    finished = process_crawl_run(
+        run.pk, now=now + timedelta(seconds=5), runner=runner
+    )
+    finished.refresh_from_db()
+
+    assert calls == [run.pk]
+    assert finished.outcome == CrawlRun.Outcome.SUCCEEDED
+    assert finished.completed_at == now + timedelta(seconds=5)
+    assert finished.pages_count == 3
+    assert finished.bytes_count == 2048
+    assert finished.extractor_version == "parser-v1"
+    assert finished.error_code == ""
+
+    again = process_crawl_run(run.pk, now=now + timedelta(minutes=1), runner=runner)
+    assert again.pk == run.pk
+    assert calls == [run.pk]
+
+
+@pytest.mark.django_db
+def test_process_timeout_marks_failed_without_counters():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    run, _ = enqueue_crawl(source.pk, now=now, enqueue=lambda pk: None)
+
+    def timeout_runner(item):
+        raise TimeoutError("slow site")
+
+    failed = process_crawl_run(run.pk, now=now + timedelta(seconds=30), runner=timeout_runner)
+    failed.refresh_from_db()
+    assert failed.outcome == CrawlRun.Outcome.FAILED
+    assert failed.error_code == "timeout"
+    assert failed.completed_at == now + timedelta(seconds=30)
+    assert failed.pages_count == 0
+    assert failed.bytes_count == 0
+
+
+@pytest.mark.django_db
+def test_process_celery_soft_timeout_marks_timeout():
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    run, _ = enqueue_crawl(source.pk, now=now, enqueue=lambda pk: None)
+
+    def timeout_runner(item):
+        raise SoftTimeLimitExceeded()
+
+    failed = process_crawl_run(run.pk, now=now + timedelta(seconds=30), runner=timeout_runner)
+    failed.refresh_from_db()
+    assert failed.outcome == CrawlRun.Outcome.FAILED
+    assert failed.error_code == "timeout"
+
+
+@pytest.mark.django_db
+def test_process_runner_error_uses_safe_code():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    run, _ = enqueue_crawl(source.pk, now=now, enqueue=lambda pk: None)
+
+    def broken(item):
+        raise RuntimeError("secret-looking details")
+
+    failed = process_crawl_run(run.pk, now=now + timedelta(seconds=1), runner=broken)
+    failed.refresh_from_db()
+    assert failed.outcome == CrawlRun.Outcome.FAILED
+    assert failed.error_code == "runner_error"
+    assert "secret" not in failed.error_code
+
+
+@pytest.mark.django_db
+def test_process_invalid_result_marks_failed():
+    source = make_source()
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    run, _ = enqueue_crawl(source.pk, now=now, enqueue=lambda pk: None)
+
+    failed = process_crawl_run(run.pk, now=now, runner=lambda item: {"pages_count": -1})
+    failed.refresh_from_db()
+    assert failed.outcome == CrawlRun.Outcome.FAILED
+    assert failed.error_code == "invalid_result"
+
+
+@pytest.mark.django_db
+def test_default_runner_marks_unavailable(monkeypatch):
+    source = make_source()
+    run, _ = enqueue_crawl(source.pk, enqueue=lambda pk: None)
+    failed = process_crawl_run(run.pk)
+    failed.refresh_from_db()
+    assert failed.outcome == CrawlRun.Outcome.FAILED
+    assert failed.error_code == RunnerUnavailable.code
+
+
+@pytest.mark.django_db
+def test_celery_task_wrapper_returns_run_summary(monkeypatch):
+    source = make_source()
+    run, _ = enqueue_crawl(
+        source.pk, now=datetime(2026, 12, 17, 12, 0, tzinfo=UTC), enqueue=lambda pk: None
+    )
+
+    def fake_runner(item):
+        return {"pages_count": 2, "bytes_count": 100, "extractor_version": "v2"}
+
+    monkeypatch.setattr("apps.crawler.queue.default_runner", fake_runner)
+    result = process_crawl_run_task.run(
+        run.pk, now_iso=datetime(2026, 12, 17, 12, 1, tzinfo=UTC).isoformat()
+    )
+    assert result["id"] == run.pk
+    assert result["outcome"] == "succeeded"
+    assert result["error_code"] == ""
+    assert process_crawl_run_task.run(999999) is None
+
+
+def test_task_declares_configured_soft_and_hard_timeouts():
+    from apps.crawler.tasks import TASK_HARD_TIME_LIMIT, TASK_SOFT_TIME_LIMIT
+
+    assert TASK_SOFT_TIME_LIMIT > 0
+    assert TASK_HARD_TIME_LIMIT > TASK_SOFT_TIME_LIMIT
+    assert process_crawl_run_task.soft_time_limit == TASK_SOFT_TIME_LIMIT
+    assert process_crawl_run_task.hard_time_limit == TASK_HARD_TIME_LIMIT

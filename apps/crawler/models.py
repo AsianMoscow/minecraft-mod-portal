@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.crawler.ssrf import UnsafeUrlError, normalize_url
 
@@ -89,3 +90,103 @@ class CrawlSource(models.Model):
             raise ValidationError({"robots_state": "Неизвестное состояние robots.txt."})
         if self.schedule_slot is not None and not (0 <= self.schedule_slot <= MAX_SCHEDULE_SLOT):
             raise ValidationError({"schedule_slot": "Слот должен быть в диапазоне 0–287."})
+
+
+class CrawlRun(models.Model):
+    """Один запуск обхода источника с историей результата."""
+
+    class Outcome(models.TextChoices):
+        QUEUED = "queued", "В очереди"
+        RUNNING = "running", "Выполняется"
+        SUCCEEDED = "succeeded", "Успешно"
+        FAILED = "failed", "Ошибка"
+        BLOCKED = "blocked", "Заблокирован"
+
+    ACTIVE_OUTCOMES = (Outcome.QUEUED, Outcome.RUNNING)
+    TERMINAL_OUTCOMES = (Outcome.SUCCEEDED, Outcome.FAILED, Outcome.BLOCKED)
+
+    source = models.ForeignKey(
+        CrawlSource,
+        verbose_name="источник",
+        on_delete=models.CASCADE,
+        related_name="runs",
+    )
+    started_at = models.DateTimeField("начат", default=timezone.now)
+    completed_at = models.DateTimeField("завершён", null=True, blank=True, default=None)
+    outcome = models.CharField(
+        "результат",
+        max_length=16,
+        choices=Outcome.choices,
+        default=Outcome.QUEUED,
+    )
+    pages_count = models.PositiveIntegerField("страниц обработано", default=0)
+    bytes_count = models.PositiveBigIntegerField("байт получено", default=0)
+    error_code = models.CharField("код ошибки", max_length=64, blank=True, default="")
+    extractor_version = models.CharField("версия извлечения", max_length=64, blank=True, default="")
+    created_at = models.DateTimeField("создано", auto_now_add=True)
+    updated_at = models.DateTimeField("обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "запуск обхода"
+        verbose_name_plural = "запуски обхода"
+        ordering = ("-started_at", "-pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    outcome__in=[
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "blocked",
+                    ]
+                ),
+                name="crawl_run_outcome_valid",
+            ),
+            models.UniqueConstraint(
+                fields=("source",),
+                condition=Q(outcome__in=["queued", "running"]),
+                name="crawl_run_unique_active_source",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        outcome__in=["queued", "running"],
+                        completed_at__isnull=True,
+                    )
+                    | Q(
+                        outcome__in=["succeeded", "failed", "blocked"],
+                        completed_at__isnull=False,
+                    )
+                ),
+                name="crawl_run_completed_consistency",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("source", "-started_at"),
+                name="crawl_run_source_time_idx",
+            ),
+            models.Index(
+                fields=("outcome", "started_at"),
+                name="crawl_run_outcome_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_id}: {self.outcome} ({self.pk})"
+
+    def clean(self) -> None:
+        if self.outcome not in self.Outcome.values:
+            raise ValidationError({"outcome": "Неизвестный результат запуска."})
+        if self.outcome in self.ACTIVE_OUTCOMES and self.completed_at is not None:
+            raise ValidationError(
+                {"completed_at": "Активный запуск не может иметь время завершения."}
+            )
+        if self.outcome in self.TERMINAL_OUTCOMES and self.completed_at is None:
+            raise ValidationError(
+                {"completed_at": "Завершённый запуск должен иметь время завершения."}
+            )
+        self.error_code = (self.error_code or "").strip()
+        self.extractor_version = (self.extractor_version or "").strip()
+        super().clean()

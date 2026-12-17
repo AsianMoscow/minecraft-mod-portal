@@ -423,12 +423,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-027 — Создать модель CrawlRun и очередь задания с дедупликацией
 
-- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 026
+- **Статус:** DONE · **Модуль:** `crawler` · **Зависит от:** 026
 - **Действие:** Создать модель CrawlRun и очередь задания с дедупликацией.
 - **Ожидаемый результат:** История запусков, unique active job.
 - **Критерий приёмки / проверка:** Integration duplicate enqueue и timeout.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** добавлены модель `CrawlRun` (source FK, `started_at`, `completed_at?`, `outcome` queued/running/succeeded/failed/blocked, `pages_count`, `bytes_count`, `error_code`, `extractor_version`, timestamps; partial unique на один активный запуск источника, DB check согласованности outcome/completed_at, индексы source/-started_at и outcome/started_at; миграция `crawler.0002_crawlrun`), очередь `apps/crawler/queue.py` (`enqueue_crawl` с дедупликацией активного запуска и откатом отметки при ошибке брокера, `process_crawl_run` с атомарным claim и обработкой timeout/ошибок/некорректного результата, `SourceNotEligible`, `RunnerUnavailable`) и Celery tasks `apps/crawler/tasks.py` (`crawler.process_crawl_run` с soft/hard timeout из настроек, `crawler.enqueue_source`). Тесты `test_runs.py` — 20 tests; в изолированном окружении `scripts/check-local.sh apps/crawler` — 71 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-027.
 
 ### T-028 — Реализовать распределение суточных запусков
 
