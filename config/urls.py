@@ -8,6 +8,7 @@ from apps.core import views as core_views
 urlpatterns = [
     path("", core_views.home, name="home"),
     path("catalog/", include("apps.catalog.urls")),
+    path("manage/crawler/", include("apps.crawler.urls")),
     path("servers/<slug:slug>/", catalog_views.server_detail, name="server-detail"),
     path(
         "login/",

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Статус обхода — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<div class="card">
+  <p class="breadcrumbs"><a href="{% url 'crawler:source-status' source.pk %}">Источник и задания</a></p>
+  <h1>Задание обхода #{{ run.pk }}</h1>
+  <dl class="server-facts">
+    <div><dt>Источник</dt><dd>{{ source.url }}</dd></div>
+    <div><dt>Сервер</dt><dd>{{ source.server.name }}</dd></div>
+    <div><dt>Состояние</dt><dd>{{ run.get_outcome_display }}</dd></div>
+    <div><dt>Начат</dt><dd>{{ run.started_at|date:"Y-m-d H:i:s T" }}</dd></div>
+    <div><dt>Завершён</dt><dd>{% if run.completed_at %}{{ run.completed_at|date:"Y-m-d H:i:s T" }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Страниц</dt><dd>{{ run.pages_count }}</dd></div>
+    <div><dt>Байт</dt><dd>{{ run.bytes_count }}</dd></div>
+    <div><dt>Ошибка</dt><dd>{% if run.error_code %}{{ run.error_code }}{% else %}—{% endif %}</dd></div>
+  </dl>
+</div>
+{% endblock %}

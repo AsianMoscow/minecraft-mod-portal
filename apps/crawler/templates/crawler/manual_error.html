@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Обход недоступен — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<div class="card error-panel">
+  <h1>Обход недоступен</h1>
+  <p>{{ message }}</p>
+  <p><a href="{% url 'crawler:source-status' source.pk %}">Вернуться к источнику</a></p>
+</div>
+{% endblock %}

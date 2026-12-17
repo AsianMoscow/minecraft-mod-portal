@@ -468,12 +468,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-032 — Добавить ручной refresh из админки с throttling
 
-- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 027,011,029,046
+- **Статус:** DONE · **Модуль:** `crawler` · **Зависит от:** 027,011,029,046 (T-046 — layout/навигация ещё TODO; action пока доступен по защищённому `/manage/crawler/`)
 - **Действие:** Добавить ручной refresh из админки с throttling.
 - **Ожидаемый результат:** Защищённая action, job status.
 - **Критерий приёмки / проверка:** HTTP 403 user; admin enqueue; повтор ограничен.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** `apps/crawler/manual.py` (`request_manual_crawl(actor, source_id, now?, enqueue?)`, `RateLimited(retry_after_seconds, latest_run)`, cooldown `CRAWLER_MANUAL_REFRESH_COOLDOWN_SECONDS` по умолчанию 600 с); `apps/crawler/views.py` и `urls.py`: POST `/manage/crawler/sources/<id>/refresh/` только admin (`catalog.manage`), редирект на статус задания, 429 + Retry-After при повторе, 409 для неодобренного/выключенного источника; GET `/manage/crawler/runs/<id>/` и `/manage/crawler/sources/<id>/status/` со статусом job. Тесты `test_manual_refresh.py` — 13 passed; `apps/crawler` — 119 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-032.
 
 ### T-033 — Создать Proposal/FieldDiff/Decision модели
 
