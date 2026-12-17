@@ -6,6 +6,9 @@ import pytest
 from apps.crawler.extract import (
     EXTRACTOR_VERSION,
     extract_discovered_facts,
+    extract_gameplay_facts,
+    extract_mod_facts,
+    extract_modpack_facts,
     extract_source_link_facts,
     extract_wipe_facts,
     make_fact,
@@ -200,6 +203,83 @@ def test_fingerprint_is_stable_and_depends_on_fact_identity():
     assert first.fingerprint != other_value.fingerprint
     assert first.fingerprint != other_server.fingerprint
     assert first.fingerprint != other_source.fingerprint
+
+
+def test_mods_are_normalized_from_explicit_section_and_aliases_deduplicated():
+    facts = extract_mod_facts(
+        fixture("modpack_features.html"),
+        server_id=8,
+        source_url=SOURCE_URL,
+        fetched_at=FETCHED_AT,
+    )
+
+    values = [fact.value for fact in facts]
+    assert values == [
+        "just enough items",
+        "sodium",
+        "sodium extra",
+        "fabric api",
+        "create",
+    ]
+    assert all(fact.field_key == "mods.list" for fact in facts)
+    assert facts[0].evidence == "JEI"
+    assert facts[2].evidence == "Sodium Extra"
+
+
+def test_modpack_and_loader_are_extracted_and_normalized():
+    facts = extract_modpack_facts(
+        fixture("modpack_features.html"),
+        server_id=8,
+        source_url=SOURCE_URL,
+        fetched_at=FETCHED_AT,
+    )
+
+    by_key = {fact.field_key: fact.value for fact in facts}
+    assert by_key == {"modpack.name": "SkyTech", "modpack.loader": "neoforge"}
+    assert all(fact.evidence in {"Название: SkyTech", "Загрузчик: NeoForge"} for fact in facts)
+
+
+def test_gameplay_features_are_normalized_key_values():
+    facts = extract_gameplay_facts(
+        fixture("modpack_features.html"),
+        server_id=8,
+        source_url=SOURCE_URL,
+        fetched_at=FETCHED_AT,
+    )
+
+    by_key = {fact.field_key: fact.value for fact in facts}
+    assert by_key == {
+        "gameplay.pvp": "Разрешён",
+        "gameplay.экономика": "С магазинами",
+    }
+
+
+def test_false_mentions_in_news_and_plans_produce_no_mod_or_pack_facts():
+    for name in ("mod_false_mentions.html", "modcast_plans_only.html"):
+        html = fixture(name)
+        assert extract_mod_facts(
+            html, server_id=8, source_url=SOURCE_URL, fetched_at=FETCHED_AT
+        ) == ()
+        assert extract_modpack_facts(
+            html, server_id=8, source_url=SOURCE_URL, fetched_at=FETCHED_AT
+        ) == ()
+        assert extract_gameplay_facts(
+            html, server_id=8, source_url=SOURCE_URL, fetched_at=FETCHED_AT
+        ) == ()
+
+
+def test_combined_extraction_includes_modpack_mods_gameplay_and_links():
+    facts = extract_discovered_facts(
+        fixture("modpack_features.html"),
+        server_id=8,
+        source_url=SOURCE_URL,
+        fetched_at=FETCHED_AT,
+    )
+    keys = [fact.field_key for fact in facts]
+    assert "modpack.name" in keys
+    assert "mods.list" in keys
+    assert "gameplay.pvp" in keys
+    assert len({fact.fingerprint for fact in facts}) == len(facts)
 
 
 def test_naive_timestamps_and_invalid_source_are_rejected():

@@ -459,12 +459,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-031 — Добавить извлечение модов/сборок/особенностей
 
-- **Статус:** TODO · **Модуль:** `crawler` · **Зависит от:** 029
+- **Статус:** DONE · **Модуль:** `crawler` · **Зависит от:** 029
 - **Действие:** Добавить извлечение модов/сборок/особенностей.
 - **Ожидаемый результат:** Нормализованные факты modpack/mod/gameplay.
 - **Критерий приёмки / проверка:** Fixture tests ложные упоминания, несовпадение алиасов.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** `apps/crawler/extract.py`: `extract_modpack_facts` (`modpack.name`, `modpack.loader` с нормализацией загрузчиков), `extract_mod_facts` (`mods.list`, NFKC/casefold/пробелы, известные алиасы JEI/REI/Fabric API, снятие версии, дедупликация, фильтр негативных формулировок), `extract_gameplay_facts` (`gameplay.<ключ>`), всё только из явных разделов, а не из новостей/планов; общий `extract_discovered_facts` включает новые экстракторы. Fixtures `modpack_features.html`, `mod_false_mentions.html`, `modcast_plans_only.html`; `test_extract.py` — 16 tests; `apps/crawler` — 106 passed, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Коммит T-031.
 
 ### T-032 — Добавить ручной refresh из админки с throttling
 

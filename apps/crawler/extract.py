@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
@@ -119,6 +120,47 @@ _VOID_TAGS = frozenset(
     }
 )
 _IGNORED_TAGS = frozenset({"script", "style", "template", "noscript"})
+_MODS_HEADING_RE = re.compile(
+    r"(?iu)^\s*(?:список\s+модов|моды(?:\s+сервера)?|установленные\s+моды|"
+    r"состав\s+сборки|mods?)\s*:?\s*$"
+)
+_MODPACK_HEADING_RE = re.compile(
+    r"(?iu)^\s*(?:сборка(?:\s+модов)?|модпак|modpack)\s*:?\s*(.*)$"
+)
+_GAMEPLAY_HEADING_RE = re.compile(
+    r"(?iu)^\s*(?:особенности(?:\s+сервера)?|геймплей|gameplay|features?)\s*:?\s*$"
+)
+_NEGATIVE_MOD_MARKERS = (
+    "предлаг",
+    "планир",
+    "новост",
+    "не входит",
+    "будет добавлен",
+    "возможно",
+    "обсужда",
+)
+_MOD_ALIASES = {
+    "jei": "just enough items",
+    "just enough items": "just enough items",
+    "rei": "roughly enough items",
+    "roughly enough items": "roughly enough items",
+    "fabric-api": "fabric api",
+    "fabric api": "fabric api",
+}
+_TRAILING_VERSION_RE = re.compile(r"\s+v?\d+(?:\.\d+)+(?:[-+~][0-9A-Za-z.-]+)?\s*$")
+_LOADER_ALIASES = {
+    "fabric": "fabric",
+    "fabric loader": "fabric",
+    "forge": "forge",
+    "minecraft forge": "forge",
+    "neoforge": "neoforge",
+    "neo forge": "neoforge",
+    "quilt": "quilt",
+    "paper": "paper",
+    "purpur": "purpur",
+    "spigot": "spigot",
+    "bukkit": "bukkit",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -465,6 +507,233 @@ def extract_source_link_facts(
     return tuple(facts.values())
 
 
+def _has_control_chars(value: str) -> bool:
+    return any(unicodedata.category(char).startswith("C") for char in value)
+
+
+def _normalize_mod_name(value: str) -> str | None:
+    normalized = unicodedata.normalize("NFKC", value).casefold().strip()
+    normalized = " ".join(normalized.split())
+    if not normalized or len(normalized) > 150 or _has_control_chars(normalized):
+        return None
+    return _MOD_ALIASES.get(normalized, normalized)
+
+
+def _normalize_loader(value: str) -> str | None:
+    normalized = " ".join(value.split()).casefold()
+    return _LOADER_ALIASES.get(normalized)
+
+
+def _normalize_gameplay_key(value: str) -> str | None:
+    key = " ".join(value.split()).casefold()
+    if not key or len(key) > 64 or _has_control_chars(key):
+        return None
+    return key
+
+
+def _is_negative_statement(text: str) -> bool:
+    lowered = text.lower()
+    return any(marker in lowered for marker in _NEGATIVE_MOD_MARKERS)
+
+
+def _heading_text(node: _Node) -> str:
+    for child in node.children:
+        if isinstance(child, _Node) and child.tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            return _node_text(child)
+    return ""
+
+
+def _definition_pairs(section: _Node) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    for node in _iter_nodes(section):
+        if node.tag == "dl":
+            children = [child for child in node.children if isinstance(child, _Node)]
+            for index, child in enumerate(children[:-1]):
+                if child.tag != "dt":
+                    continue
+                following = children[index + 1]
+                if following.tag == "dd":
+                    pairs.append((_node_text(child), _node_text(following)))
+        if node.tag in {"p", "li", "td"}:
+            text = _node_text(node)
+            if ":" in text:
+                key, value = text.split(":", 1)
+                key = key.strip()
+                value = value.strip()
+                if key and value:
+                    pairs.append((key, value))
+    return pairs
+
+
+def _section_nodes(html: str) -> list[_Node]:
+    builder = _TreeBuilder()
+    builder.feed(html or "")
+    builder.close()
+    return list(_iter_nodes(builder.root))
+
+
+def extract_modpack_facts(
+    html: str,
+    *,
+    server_id: int,
+    source_url: str,
+    fetched_at: datetime,
+    extractor_version: str = EXTRACTOR_VERSION,
+) -> tuple[DiscoveredFact, ...]:
+    """Извлекает название и загрузчик только из явного раздела сборки."""
+
+    if fetched_at.tzinfo is None:
+        raise ValueError("fetched_at должен содержать часовой пояс.")
+    if not isinstance(server_id, int) or server_id <= 0:
+        raise ValueError("server_id должен быть положительным целым.")
+    normalized_source = normalize_url(source_url)
+
+    facts: dict[str, DiscoveredFact] = {}
+    for node in _section_nodes(html):
+        if node.tag not in _BLOCK_TAGS:
+            continue
+        heading = _heading_text(node)
+        match = _MODPACK_HEADING_RE.match(heading)
+        if match is None:
+            continue
+        if any(word in heading.lower() for word in ("план", "новост", "предлаг")):
+            continue
+        candidates: list[tuple[str, str]] = []
+        remainder = match.group(1).strip()
+        if remainder and not _is_negative_statement(remainder):
+            candidates.append(("название", remainder))
+        for key, value in _definition_pairs(node):
+            candidates.append((key, value))
+        for raw_key, raw_value in candidates:
+            key = " ".join(raw_key.split()).casefold().strip(" :")
+            value = " ".join(raw_value.split()).strip()
+            if not value or _is_negative_statement(value):
+                continue
+            if key in {"название", "название сборки", "сборка", "модпак", "name"}:
+                field_key = "modpack.name"
+                if len(value) > 150 or _has_control_chars(value):
+                    continue
+            elif key in {"загрузчик", "loader"}:
+                loader = _normalize_loader(value)
+                if loader is None:
+                    continue
+                field_key = "modpack.loader"
+                value = loader
+            else:
+                continue
+            fact = make_fact(
+                server_id=server_id,
+                field_key=field_key,
+                value=value,
+                source_url=normalized_source,
+                fetched_at=fetched_at,
+                evidence=f"{raw_key.strip()}: {raw_value.strip()}"[:MAX_EVIDENCE_LENGTH],
+                extractor_version=extractor_version,
+                confidence=0.85,
+            )
+            facts.setdefault(fact.fingerprint, fact)
+    return tuple(facts.values())
+
+
+def extract_mod_facts(
+    html: str,
+    *,
+    server_id: int,
+    source_url: str,
+    fetched_at: datetime,
+    extractor_version: str = EXTRACTOR_VERSION,
+) -> tuple[DiscoveredFact, ...]:
+    """Извлекает список установленных модов из явного раздела, не из новостей."""
+
+    if fetched_at.tzinfo is None:
+        raise ValueError("fetched_at должен содержать часовой пояс.")
+    if not isinstance(server_id, int) or server_id <= 0:
+        raise ValueError("server_id должен быть положительным целым.")
+    normalized_source = normalize_url(source_url)
+
+    facts: dict[str, DiscoveredFact] = {}
+    for node in _section_nodes(html):
+        if node.tag not in _BLOCK_TAGS:
+            continue
+        heading = _heading_text(node)
+        if not _MODS_HEADING_RE.match(heading):
+            continue
+        for item in _iter_nodes(node):
+            if item.tag != "li":
+                continue
+            if any(isinstance(child, _Node) and child.tag == "li" for child in item.children):
+                continue
+            item_text = _node_text(item)
+            if not item_text or _is_negative_statement(item_text):
+                continue
+            raw_name = item.attrs.get("data-mod", "").strip()
+            if not raw_name:
+                candidate = re.sub(r"^\s*\d+[.)]\s*", "", item_text)
+                candidate = re.split(r"\s+(?:—|–|-|\|)\s+", candidate, maxsplit=1)[0]
+                candidate = re.sub(r"\s*\([^)]*\)\s*$", "", candidate)
+                candidate = _TRAILING_VERSION_RE.sub("", candidate)
+                raw_name = candidate.strip()
+            normalized_name = _normalize_mod_name(raw_name)
+            if normalized_name is None:
+                continue
+            fact = make_fact(
+                server_id=server_id,
+                field_key="mods.list",
+                value=normalized_name,
+                source_url=normalized_source,
+                fetched_at=fetched_at,
+                evidence=item_text[:MAX_EVIDENCE_LENGTH],
+                extractor_version=extractor_version,
+                confidence=0.85,
+            )
+            facts.setdefault(fact.fingerprint, fact)
+    return tuple(facts.values())
+
+
+def extract_gameplay_facts(
+    html: str,
+    *,
+    server_id: int,
+    source_url: str,
+    fetched_at: datetime,
+    extractor_version: str = EXTRACTOR_VERSION,
+) -> tuple[DiscoveredFact, ...]:
+    """Извлекает пары ключ/значение игровых особенностей из явного раздела."""
+
+    if fetched_at.tzinfo is None:
+        raise ValueError("fetched_at должен содержать часовой пояс.")
+    if not isinstance(server_id, int) or server_id <= 0:
+        raise ValueError("server_id должен быть положительным целым.")
+    normalized_source = normalize_url(source_url)
+
+    facts: dict[str, DiscoveredFact] = {}
+    for node in _section_nodes(html):
+        if node.tag not in _BLOCK_TAGS:
+            continue
+        heading = _heading_text(node)
+        if not _GAMEPLAY_HEADING_RE.match(heading):
+            continue
+        for raw_key, raw_value in _definition_pairs(node):
+            if _is_negative_statement(raw_value):
+                continue
+            key = _normalize_gameplay_key(raw_key)
+            value = " ".join(raw_value.split()).strip()
+            if key is None or not value or len(value) > 500 or _has_control_chars(value):
+                continue
+            fact = make_fact(
+                server_id=server_id,
+                field_key=f"gameplay.{key}",
+                value=value,
+                source_url=normalized_source,
+                fetched_at=fetched_at,
+                evidence=f"{raw_key.strip()}: {raw_value.strip()}"[:MAX_EVIDENCE_LENGTH],
+                extractor_version=extractor_version,
+                confidence=0.85,
+            )
+            facts.setdefault(fact.fingerprint, fact)
+    return tuple(facts.values())
+
+
 def extract_discovered_facts(
     html: str,
     *,
@@ -476,15 +745,39 @@ def extract_discovered_facts(
     max_links: int = MAX_SOURCE_LINKS,
 ) -> tuple[DiscoveredFact, ...]:
     facts: dict[str, DiscoveredFact] = {}
-    for fact in extract_wipe_facts(
-        html,
-        server_id=server_id,
-        source_url=source_url,
-        fetched_at=fetched_at,
-        published_at=published_at,
-        extractor_version=extractor_version,
+    for extractor in (
+        lambda: extract_wipe_facts(
+            html,
+            server_id=server_id,
+            source_url=source_url,
+            fetched_at=fetched_at,
+            published_at=published_at,
+            extractor_version=extractor_version,
+        ),
+        lambda: extract_modpack_facts(
+            html,
+            server_id=server_id,
+            source_url=source_url,
+            fetched_at=fetched_at,
+            extractor_version=extractor_version,
+        ),
+        lambda: extract_mod_facts(
+            html,
+            server_id=server_id,
+            source_url=source_url,
+            fetched_at=fetched_at,
+            extractor_version=extractor_version,
+        ),
+        lambda: extract_gameplay_facts(
+            html,
+            server_id=server_id,
+            source_url=source_url,
+            fetched_at=fetched_at,
+            extractor_version=extractor_version,
+        ),
     ):
-        facts.setdefault(fact.fingerprint, fact)
+        for fact in extractor():
+            facts.setdefault(fact.fingerprint, fact)
     for fact in extract_source_link_facts(
         html,
         server_id=server_id,
