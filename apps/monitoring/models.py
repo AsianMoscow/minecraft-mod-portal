@@ -24,6 +24,9 @@ class StatusSample(models.Model):
         related_name="status_samples",
     )
     checked_at = models.DateTimeField("проверено", default=timezone.now)
+    window_start = models.DateTimeField(
+        "начало окна", null=True, blank=True, default=None
+    )
     availability = models.CharField(
         "доступность",
         max_length=16,
@@ -52,6 +55,11 @@ class StatusSample(models.Model):
             ),
         ]
         constraints = [
+            models.UniqueConstraint(
+                fields=("endpoint", "window_start"),
+                condition=Q(window_start__isnull=False),
+                name="monitoring_sample_unique_window",
+            ),
             models.CheckConstraint(
                 condition=Q(availability__in=["online", "offline", "unknown", "error"]),
                 name="monitoring_sample_availability_valid",

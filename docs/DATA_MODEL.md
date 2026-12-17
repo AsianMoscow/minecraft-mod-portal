@@ -27,7 +27,7 @@
 
 | Entity | Поля | Примечание |
 |---|---|---|
-| `StatusSample` (реализовано: `apps.monitoring`, T-019) | endpoint_id, checked_at, availability, players_online?, players_max?, latency_ms?, error_code? | `(endpoint_id,checked_at)` индекс `mon_sample_endpoint_time_idx`, UTC; availability `online`/`offline`/`unknown`/`error`; `players_online <= players_max` при обоих значениях, не-`online` хранит оба NULL; unknown != zero |
+| `StatusSample` (реализовано: `apps.monitoring`, T-019/T-022) | endpoint_id, checked_at, window_start?, availability, players_online?, players_max?, latency_ms?, error_code? | `(endpoint_id,checked_at)` индекс `mon_sample_endpoint_time_idx`, UTC; availability `online`/`offline`/`unknown`/`error`; `players_online <= players_max` при обоих значениях, не-`online` хранит оба NULL; unknown != zero; частичный unique `(endpoint_id, window_start)` для 5-минутного окна idempotent-проверки |
 | `StatusAggregate` | endpoint_id, bucket_start, resolution, min?, max?, avg?, uptime_ratio?, samples_count | optional; графики 24ч/7д/30д |
 
 ## Crawler & Moderation

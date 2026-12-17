@@ -1,0 +1,26 @@
+"""Celery-задачи мониторинга."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from apps.monitoring.sampler import check_endpoint
+from celery import shared_task
+
+
+@shared_task(name="monitoring.check_endpoint")
+def check_endpoint_task(endpoint_id: int, now_iso: str | None = None):
+    """Проверить один endpoint; повторный запуск в окне идемпотентен."""
+    now = datetime.fromisoformat(now_iso) if now_iso else None
+    snapshot = check_endpoint(endpoint_id, now=now)
+    if snapshot is None:
+        return None
+    return {
+        "server_id": snapshot.server_id,
+        "checked_at": snapshot.checked_at.isoformat(),
+        "availability": snapshot.availability,
+        "players_online": snapshot.players_online,
+        "players_max": snapshot.players_max,
+        "latency_ms": snapshot.latency_ms,
+        "error_code": snapshot.error_code,
+    }

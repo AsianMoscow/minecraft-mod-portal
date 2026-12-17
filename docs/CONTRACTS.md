@@ -45,6 +45,7 @@
 - `latest(server_id) -> StatusSnapshot | Unknown`
 - `series(server_id, from_utc, to_utc, granularity) -> Points[]`
 - `StatusSnapshot{server_id,checked_at,availability,players_online?,players_max?,latency_ms?,error_code?}`. availability = `online|offline|unknown|error`: `online` только при корректном status-ответе; `offline` при отказе/закрытии соединения; `error` при таймауте, DNS/SRV или некорректном пакете. Для не-`online` счётчики игроков `None` (не ноль); `error_code` — `timeout`, `connection_refused`, `srv_error`, `dns_error`, `malformed_response`, `network_error`. Адаптеры: `monitoring.java.ping_java` (Java TCP status + SRV) и `monitoring.bedrock.ping_bedrock` (Bedrock UDP RakNet unconnected ping/pong).
+- `sampler.check_endpoint(endpoint_id, *, now?) -> StatusSnapshot | None`: выбирает адаптер по `Endpoint.edition`, пишет один `StatusSample` на 5-минутное UTC-окно (`window_start` = начало окна); повторный запуск в том же окне возвращает существующий snapshot без сетевого запроса, unique `(endpoint, window_start)` защищает от гонки; удалённый endpoint → `None`; ошибка адаптера сохраняется в `availability=error` и `error_code`, счётчики остаются `None`. Celery task `monitoring.check_endpoint(endpoint_id, now_iso?)` — обёртка над sampler для тестов/расписания.
 
 ### `crawler.CrawlScheduler.v1`
 - `schedule_due(now_utc)` — распределённый планировщик idempotent.

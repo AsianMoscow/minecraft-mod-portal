@@ -378,12 +378,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-022 — Реализовать idempotent проверку endpoint
 
-- **Статус:** TODO · **Модуль:** `monitoring` · **Зависит от:** 020,021
+- **Статус:** DONE · **Модуль:** `monitoring` · **Зависит от:** 020,021
 - **Действие:** Реализовать idempotent проверку endpoint.
 - **Ожидаемый результат:** Celery task пишет один sample и код ошибки.
 - **Критерий приёмки / проверка:** Integration с repeated job, timeout, invalid response.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** добавлено nullable-поле `StatusSample.window_start` и частичный unique `(endpoint, window_start)` миграцией `monitoring.0002`; существующие строки не меняются, откат — удалить поле/constraint; production не затрагивается.
+- **Фактические тесты / коммит:** `apps/monitoring/tests/test_sampler.py` — 7 tests; `apps/monitoring` — 55 passed в изолированном окружении `scripts/check-local.sh`; `check`, `makemigrations --check --dry-run`, Ruff — OK; `git diff --check`, secret scan OK. Коммит T-022.
 
 ### T-023 — Настроить интервал каждые 5 минут и расписание per endpoint
 
