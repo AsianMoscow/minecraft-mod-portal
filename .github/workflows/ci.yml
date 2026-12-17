@@ -57,7 +57,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Scan tracked files for secret patterns
+        with:
+          fetch-depth: 0
+      - name: Scan tracked files and history for secret patterns
         run: bash .github/scripts/check_leaks.sh
 
   dependency-audit:
