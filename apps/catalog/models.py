@@ -628,3 +628,63 @@ class ServerLink(models.Model):
         if self.url:
             self.url = normalize_http_url(self.url)
         super().clean()
+
+
+class MediaAsset(models.Model):
+    """Медиа сервера: только внешние HTTP(S)-источники, сортировка стабильна."""
+
+    class MediaType(models.TextChoices):
+        IMAGE = "image", "Изображение"
+        VIDEO = "video", "Видео"
+
+    server = models.ForeignKey(
+        Server,
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="media_assets",
+    )
+    media_type = models.CharField("тип медиа", max_length=16, choices=MediaType.choices)
+    file_or_external_url = models.CharField(
+        "файл или внешний URL",
+        max_length=500,
+        validators=[validate_http_url],
+    )
+    attribution = models.CharField(  # noqa: DJ001 — отсутствие атрибуции = NULL
+        "атрибуция", max_length=300, null=True, blank=True, default=None
+    )
+    sort_order = models.PositiveIntegerField("порядок", default=0)
+
+    class Meta:
+        verbose_name = "медиа сервера"
+        verbose_name_plural = "медиа серверов"
+        ordering = ("server_id", "sort_order", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(media_type__in=["image", "video"]),
+                name="catalog_mediaasset_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=~Q(file_or_external_url="")
+                & (
+                    Q(file_or_external_url__startswith="http://")
+                    | Q(file_or_external_url__startswith="https://")
+                ),
+                name="catalog_mediaasset_source_scheme",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.server_id}: {self.media_type} #{self.sort_order}"
+
+    def save(self, *args, **kwargs):
+        self._normalize_fields()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        self._normalize_fields()
+        super().clean()
+
+    def _normalize_fields(self) -> None:
+        if isinstance(self.attribution, str):
+            self.attribution = self.attribution.strip() or None
+        self.file_or_external_url = normalize_http_url(self.file_or_external_url)

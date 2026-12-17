@@ -21,7 +21,7 @@
 | `WipeEvent` (реализовано: `apps.catalog`, T-014a) | server_id, wipe_type?, occurred_at?, announced_for?, source_ref?, note, status, created_at, updated_at | статус `occurred` требует `occurred_at`; `announced` требует `announced_for` и запрещает `occurred_at`; `unknown` (по умолчанию) хранит обе даты NULL — нельзя выдумывать даты; FK `Server` `related_name=wipe_events`; DB check constraints; история сортируется по датам с NULL в конце |
 | `GameFeature` (реализовано: `apps.catalog`, T-014b) | server_id, key, value | PvP, PvE, экономика, приват, квесты, донат, правила, сложность; ключ нормализуется (casefold, пробелы), непустой до 64 символов; значение непустое; unique `(server, key)`; FK `Server` `related_name=game_features` |
 | `ServerLink` (реализовано: `apps.catalog`, T-014c) | server_id, link_type, url, is_official | типы `website`/`discord`/`telegram`/`vk`; URL непустой, только внешний http/https без учётных данных, нормализуется; DB check типа и схемы; FK `Server` `related_name=links`; `is_official` по умолчанию False |
-| `MediaAsset` | server_id, media_type, file_or_external_url, attribution?, sort_order | проверка лицензии, файла и EXIF |
+| `MediaAsset` (реализовано: `apps.catalog`, T-014d) | server_id, media_type, file_or_external_url, attribution?, sort_order | типы `image`/`video`; источник непустой, только внешний http/https без учётных данных, нормализуется (локальные файлы и опасные схемы отклоняются); `attribution` пустой → NULL; `sort_order` ≥ 0, порядок стабилен по `(server_id, sort_order, pk)`; FK `Server` `related_name=media_assets`; проверка лицензии, файла и EXIF для загрузки — отдельная задача |
 
 ## Monitoring
 
