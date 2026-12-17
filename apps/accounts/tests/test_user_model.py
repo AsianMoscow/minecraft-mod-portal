@@ -3,6 +3,8 @@ from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 
+from apps.accounts.permissions import has_permission
+
 
 @pytest.mark.django_db
 def test_create_user_hashes_password_and_defaults():
@@ -21,8 +23,10 @@ def test_create_user_hashes_password_and_defaults():
 
 
 @pytest.mark.django_db
-def test_create_superuser_has_admin_flags():
-    user = get_user_model().objects.create_superuser(
+@pytest.mark.parametrize("method", ["create_superuser", "acreate_superuser"])
+def test_create_superuser_has_admin_flags(method):
+    create = getattr(get_user_model().objects, method)
+    user = (async_to_sync(create) if method.startswith("a") else create)(
         username="admin",
         email="admin@example.com",
         password="strong-password-123",
@@ -30,6 +34,22 @@ def test_create_superuser_has_admin_flags():
     assert user.is_staff is True
     assert user.is_superuser is True
     assert user.role == "admin"
+    assert has_permission(user, "catalog.manage")
+
+
+@pytest.mark.parametrize("method", ["create_superuser", "acreate_superuser"])
+def test_conflicting_role_before_db(method):
+    create = getattr(get_user_model().objects, method)
+    with pytest.raises(ValueError, match="role=admin"):
+        (async_to_sync(create) if method.startswith("a") else create)(
+            "conflict", email="conflict@example.com", role="user"
+        )
+
+
+@pytest.mark.django_db
+def test_staff_without_catalog_access():
+    staff = get_user_model().objects.create_user("staff", "staff@example.com", is_staff=True)
+    assert not has_permission(staff, "catalog.manage")
 
 
 @pytest.mark.django_db

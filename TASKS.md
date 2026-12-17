@@ -17,7 +17,7 @@
 | REV-07 Celery | REV-06 | rev02 start_period 150s: up --force-recreate --wait --wait-timeout 300 OK; STOP 165с worker → unhealthy только worker, beat → оба (нет задач); после каждого CONT через 80с оба healthy | DONE |
 | REV-08 deploy | REV-06/07 | rev02 switch.sh 506d91a→3ed053d→506d91a с разными образами и Compose: inspect web/worker/beat, curl ready и status ready, ORM rev04 сохранён; без прежнего Compose отказ до смены | DONE |
 | REV-09 accounts | REV-05 | rev02 pytest apps/accounts/tests/test_user_model.py: 18 passed, четыре метода отклоняют отсутствующий, пустой и пробельный email до записи, валидный принят | DONE |
-| REV-10 accounts | REV-05 | Одобрено: superuser admin, конфликт отклонить; pytest apps/accounts: оба метода, флаги, полномочия, staff без повышения | TODO |
+| REV-10 accounts | REV-05 | rev02 pytest 66 passed, Ruff OK: superuser admin, конфликт до записи, оба метода, флаги, полномочия, staff без повышения | DONE |
 | REV-11 docs | REV-04/05/08 | Сверить TESTING, OPERATIONS, FIX-041/042, S08 с журналом и git show origin/develop:compose.prod.yaml; разделить prod и целевые проверки | TODO |
 | REV-12 nginx | merge | Одобрен только nginx портала: один источник защитных заголовков; nginx -t и GET /, /login/, 404, статика, HSTS и редирект. Откат — прежний конфиг сайта после nginx -t | TODO |
 

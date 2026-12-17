@@ -1,6 +1,6 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
-REV-09 после 0ac5da6: rev02 модель пользователя 18 passed. Далее REV-10.
+REV-10 после 5ac7065: rev02 pytest 66 passed, Ruff OK. Далее REV-11.
 
 REV-06 после REV-04 (506d91a): rev02 комплект A, тег и ID трёх сервисов совпали, отрицательные проверки до up успешны. Далее REV-07. REV-04: ORM и SHA256 OK. REV-05: 49 passed, Ruff/check/миграции OK.
 

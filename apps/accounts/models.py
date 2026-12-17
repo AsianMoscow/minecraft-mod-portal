@@ -7,11 +7,10 @@ class UserManager(DjangoUserManager):
     def _create_user_object(self, username, email, password, **extra_fields):
         if not email or not email.strip():
             raise ValueError("Email обязателен для пользователя")
+        if extra_fields.get("is_superuser"):
+            if extra_fields.setdefault("role", User.Role.ADMIN) != User.Role.ADMIN:
+                raise ValueError("Superuser требует role=admin")
         return super()._create_user_object(username, email, password, **extra_fields)
-
-    def create_superuser(self, username, email=None, password=None, **extra_fields):
-        extra_fields.setdefault("role", "admin")
-        return super().create_superuser(username, email, password, **extra_fields)
 
 
 class User(AbstractUser):
