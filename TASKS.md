@@ -639,13 +639,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-051 — Собрать согласованный pg_dump + media + manifest/checksums
 
-- **Статус:** TODO · **Модуль:** `backup` · **Зависит от:** 050
-- **Действие:** Собрать согласованный pg_dump + media + manifest/checksums.
+- **Статус:** DONE · **Модуль:** `backup` · **Зависит от:** 050
+- **Действие:** Собрать согласованный `pg_dump` + media + manifest/checksums.
 - **Ожидаемый результат:** Скачиваемый защищённый архив.
 - **Критерий приёмки / проверка:** Integration test archive contents and SHA256.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
-
+- **Фактические тесты / коммит:** `bash scripts/check-local.sh apps/backup/tests/test_archive.py` — 4 passed in 8.78s; `bash scripts/check-local.sh apps/backup apps/audit` — 76 passed in 31.10s; Ruff OK; коммит T-051.
 ### T-052 — Реализовать status/download UI с очисткой временного файла
 
 - **Статус:** TODO · **Модуль:** `backup` · **Зависит от:** 051
