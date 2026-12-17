@@ -10,6 +10,46 @@
 | ENV-02 | ENV-01 | Дать воспроизводимый изолированный запуск полного `pytest`, `manage.py check` и `makemigrations --check --dry-run` на Raspberry Pi без Docker/root и без production-БД: временный PostgreSQL через `pg_virtualenv` и временный Redis; скрипт и команда документированы в `docs/TESTING.md`. Проверка: полный `pytest` проходит, check/migrations OK, временные кластеры и сокеты удаляются; production-службы и `.env` не затрагиваются. Риск/откат: только dev/test-скрипт и документация; удаление шага откатывает ENV-02. **DONE:** добавлен `scripts/check-local.sh`, `docs/TESTING.md` обновлён; `bash scripts/check-local.sh` — `check` OK, `No changes detected`, `396 passed in 176.17s`, Ruff `All checks passed!`; временный кластер удалён, системные PostgreSQL/Redis не затронуты. | DONE |
 | ENV-03 | ENV-02 | Проверить полный набор (pytest, Ruff, check, makemigrations, scan, git diff --check) и зафиксировать фактическое состояние Pi в HANDOFF/TESTING. Проверка: все команды выполнены с указанными результатами, рабочее дерево чистое, `MIGRATE-TO-RPI.md` не добавлен в Git. **DONE:** полный `bash scripts/check-local.sh` — 396 passed, Ruff/check/миграции OK; `bash .github/scripts/check_leaks.sh` — `secret scan: OK`; `git diff --check` OK; HANDOFF/TESTING обновлены; неотслеживаемый `MIGRATE-TO-RPI.md` сохранён вне Git. | DONE |
 
+## 0.6 — AUD: исправление результатов аудита (только dev/test)
+
+Один атомарный шаг — один проверенный коммит. Статус DONE только после фактического выполнения критериев; спорные вопросы — отдельная карточка BLOCKED, независимые задачи продолжаются. Production не деплоить; `MIGRATE-TO-RPI.md` не трогать.
+
+| ID | Цель и проверка | Статус |
+|---|---|---|
+| AUD-00 | Сверить Git/документацию и зарегистрировать AUD-00–AUD-13 с декомпозицией; проверка: `git status`, `git log`, карточки в TASKS, diff --check. | IN_PROGRESS |
+| AUD-01 | Синхронизировать HANDOFF/TASKS/CONTRACTS/SPEC с фактом: Git ahead, Playwright, незавершённые интеграции; перепроверить DONE-статусы. | TODO |
+| AUD-02 | Полная изоляция тестов: `CELERY_BROKER_URL`/`CELERY_RESULT_BACKEND`/eager, temp media/backups, тесты изоляции, базовый полный прогон. | TODO |
+| AUD-03 | Мониторинг: DNS/IP/SRV-проверка конечного адреса, закрепление адреса, атомарный sampler без повторного ping, backoff scheduler. | TODO |
+| AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | TODO |
+| AUD-05 | Модерация: реализовать propose_change/list_pending, передачу фактов crawler→moderation, дедупликацию и provenance. | TODO |
+| AUD-06 | Применение/откат: mods, modpack, wipes, gameplay, links; частичное принятие, блокировки, массовые dry-run/execute. | TODO |
+| AUD-07 | Backup: pg_dump/psql в образе, общие private/media volumes web+worker, согласованный manifest, конкурентный экспорт, зависшие задания, очистка. | TODO |
+| AUD-08 | Восстановление: отдельный Compose, сквозной экспорт worker→web, restore БД+media, повторный экспорт, инструкция. | TODO |
+| AUD-09 | Админка: создание серверов/endpoint/связей, управление источниками и одобрением, предложения, права/CSRF/HTTP. | TODO |
+| AUD-10 | Сообщество: модерация отзывов/жалоб, рейтинг только approved, Comments.v1 и UI, экранирование/rate limits. | TODO |
+| AUD-11 | Аудит/контракты: событие moderation decision/reject, проверка всех admin-операций, транзакционность, убрать нарушения границ модулей. | TODO |
+| AUD-12 | Playwright/T-054: user-space библиотеки Chromium, фиксация зависимостей, keyboard/mobile/no-JS/SEO реальные проверки, закрыть T-054. | TODO |
+| AUD-13 | Регрессия/T-055: полный pytest, миграции, security, ruff/scan, E2E-01..24, `docs/REGRESSION_REPORT.md`. | TODO |
+| T-056 | Release candidate в изолированном dev Compose: build/start/migrate/health/smoke/persistence/backup restore, checklist. | TODO |
+| T-057 | Production только после отдельного согласования владельца; не выполнять. | BLOCKED |
+
+### Декомпозиция AUD-00–AUD-13
+
+- **AUD-00.1** Сверить Git status/log/branches/ahead и не трогать `MIGRATE-TO-RPI.md`; **AUD-00.2** прочитать AGENTS/PROJECT/ARCHITECTURE/DESIGN/SECURITY/CONTRACTS/SPEC; **AUD-00.3** зарегистрировать карточки; **AUD-00.4** каждый шаг: IN_PROGRESS → реализация → целевые+смежные тесты → docs → diff/scan → DONE → отдельный коммит → HANDOFF.
+- **AUD-01.1** Исправить HANDOFF Git/ahead/Playwright/блокеры; **AUD-01.2** перепроверить T-020–054; **AUD-01.3** синхронизировать CONTRACTS/SPEC/CHANGELOG/ACCESSIBILITY_SEO_REPORT, вернуть зависимости T-054, зарегистрировать CRAWLER-07/09 и admin-сценарии.
+- **AUD-02.1** Изолировать env в check-local.sh/config; **AUD-02.2** изолировать Celery broker/result/eager; **AUD-02.3** temp media/backups; **AUD-02.4** тесты изоляции; **AUD-02.5** полный базовый `bash scripts/check-local.sh` с фиксацией результатов.
+- **AUD-03.1** Проверка DNS/IP/SRV и закрепление адреса в Java/Bedrock; **AUD-03.2** атомарный sampler без гонки; **AUD-03.3** backoff и concurrency limit; **AUD-03.4** границы модулей; **AUD-03.5** тесты `apps/monitoring apps/catalog`.
+- **AUD-04.1** Инвентаризация crawler; **AUD-04.2** добавить Scrapy и сохранить SSRF/robots/лимиты; **AUD-04.3** штатный runner/процесс; **AUD-04.4** исправить `hard_time_limit`→`time_limit` и зависшие running; **AUD-04.5** миграция/хранение DiscoveredFact; **AUD-04.6** обработка ошибок/повторов; **AUD-04.7** сквозной интеграционный тест с подменой только транспорта.
+- **AUD-05.1** Реализовать `propose_change`/`list_pending`; **AUD-05.2** сравнение с каталогом и provenance; **AUD-05.3** группировка diff; **AUD-05.4** дедупликация без блокировки повторных изменений; **AUD-05.5** связать crawler→moderation→UI.
+- **AUD-06.1** Описать пути и типы изменений; **AUD-06.2** modpack; **AUD-06.3** mods add/remove/version; **AUD-06.4** wipes; **AUD-06.5** gameplay/links; **AUD-06.6** частичное принятие; **AUD-06.7** блокировки для связанных полей; **AUD-06.8** откат каждого типа; **AUD-06.9** batch preview/execute единые проверки и тесты.
+- **AUD-07.1** pg_dump/psql в Dockerfile; **AUD-07.2** общие private/media volumes; **AUD-07.3** media worker; **AUD-07.4** согласованный manifest/checksums; **AUD-07.5** атомарный BackupJob и ошибка брокера; **AUD-07.6** зависшие задания; **AUD-07.7** очистка; тесты `apps/backup apps/audit`.
+- **AUD-08.1** отдельный Compose; **AUD-08.2** синтетические данные; **AUD-08.3** экспорт через HTTP/worker; **AUD-08.4** restore+verify; **AUD-08.5** повторный экспорт; **AUD-08.6** BACKUP_RESTORE.md.
+- **AUD-09.1** создание серверов; **AUD-09.2** endpoint; **AUD-09.3** modpack/mods/wipes/gameplay/links/media; **AUD-09.4** источники и одобрение; **AUD-09.5** UI предложений; **AUD-09.6** матрица 403/успех и CSRF/HTTP.
+- **AUD-10.1** сервис решений отзывов; **AUD-10.2** admin UI; **AUD-10.3** рейтинг после модерации; **AUD-10.4** жалобы; **AUD-10.5** Comments.v1/UI; **AUD-10.6** XSS/rate limits/ownership/CSRF.
+- **AUD-11.1** событие решения модерации включая reject; **AUD-11.2** аудит всех admin-операций; **AUD-11.3** транзакционность; **AUD-11.4** T-044b1 отдельно не ломать; **AUD-11.5** границы модулей через сервисы и контрактные тесты.
+- **AUD-12.1** проверить Playwright/Chromium/ldd; **AUD-12.2** user-space библиотеки без root; **AUD-12.3** playwright в test-зависимостях/constraints; **AUD-12.4** keyboard; **AUD-12.5** 360/390/768/1024/1440; **AUD-12.6** HTMX/no-JS; **AUD-12.7** SEO; **AUD-12.8** закрыть T-054 только после реальных проверок.
+- **AUD-13.1** полный pytest; **AUD-13.2** миграции; **AUD-13.3** безопасность; **AUD-13.4** ruff/diff/scan; **AUD-13.5** E2E-01..24; **AUD-13.6** REGRESSION_REPORT.
+
 ## 0.4 — каталог (текущий этап, только dev/test)
 
 Согласованные правила: ветка от актуальной `origin/develop`; синтетические данные, отдельные сеть, БД и `.env.dev`; не использовать production `.env`; не менять действующие стеки, ключи, парольный вход и согласованные исключения. Рискованные действия на VPS — отдельное согласование. `Endpoint.hostname` хранит DNS-имя, IPv4 или IPv6, порт отдельно; при сохранении никаких сетевых запросов. Один шаг — один проверенный коммит; DONE только после фактического прохождения критерия и обновления HANDOFF. Откат — обратный PR через рабочую ветку; обратимость миграций проверять на пустой тестовой БД, при наличии важных данных остановиться. Для моделей в том же шаге: миграция, `migrate`, `makemigrations --check --dry-run` и `pytest apps/catalog` (для audit — `apps/audit`) на PostgreSQL; перед PR — полный `pytest`, `ruff check .`, `manage.py check`, review diff и CI.
