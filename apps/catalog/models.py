@@ -576,3 +576,55 @@ class GameFeature(models.Model):
                 raise ValidationError({"value": "Значение особенности не может быть пустым."})
         elif self.value is None:
             raise ValidationError({"value": "Значение особенности не может быть пустым."})
+
+
+class ServerLink(models.Model):
+    """Внешняя ссылка сервера: разрешены только HTTP(S)-адреса."""
+
+    class LinkType(models.TextChoices):
+        WEBSITE = "website", "Сайт"
+        DISCORD = "discord", "Discord"
+        TELEGRAM = "telegram", "Telegram"
+        VK = "vk", "VK"
+
+    server = models.ForeignKey(
+        Server,
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="links",
+    )
+    link_type = models.CharField("тип ссылки", max_length=16, choices=LinkType.choices)
+    url = models.CharField(
+        "URL",
+        max_length=500,
+        validators=[validate_http_url],
+    )
+    is_official = models.BooleanField("официальная", default=False)
+
+    class Meta:
+        verbose_name = "ссылка сервера"
+        verbose_name_plural = "ссылки серверов"
+        ordering = ("server_id", "link_type", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(link_type__in=["website", "discord", "telegram", "vk"]),
+                name="catalog_serverlink_type_valid",
+            ),
+            models.CheckConstraint(
+                condition=~Q(url="")
+                & (Q(url__startswith="http://") | Q(url__startswith="https://")),
+                name="catalog_serverlink_url_scheme",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.server_id}: {self.link_type}"
+
+    def save(self, *args, **kwargs):
+        self.url = normalize_http_url(self.url)
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        if self.url:
+            self.url = normalize_http_url(self.url)
+        super().clean()

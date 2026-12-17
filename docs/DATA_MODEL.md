@@ -20,7 +20,7 @@
 | `ServerMod` (реализовано: `apps.catalog`, T-013c) | id, server_id, modpack_id?, mod_id, mod_version?, verified_at? | FK сервера, необязательный модпак (только того же сервера, проверяется валидацией и сохранением), FK мода; отсутствующие `mod_version`/`verified_at` хранятся как NULL; unique `(server, modpack, mod)` с `NULLS NOT DISTINCT` для уникальности назначения; удаление связи не удаляет мод; `related_name=server_mods` |
 | `WipeEvent` (реализовано: `apps.catalog`, T-014a) | server_id, wipe_type?, occurred_at?, announced_for?, source_ref?, note, status, created_at, updated_at | статус `occurred` требует `occurred_at`; `announced` требует `announced_for` и запрещает `occurred_at`; `unknown` (по умолчанию) хранит обе даты NULL — нельзя выдумывать даты; FK `Server` `related_name=wipe_events`; DB check constraints; история сортируется по датам с NULL в конце |
 | `GameFeature` (реализовано: `apps.catalog`, T-014b) | server_id, key, value | PvP, PvE, экономика, приват, квесты, донат, правила, сложность; ключ нормализуется (casefold, пробелы), непустой до 64 символов; значение непустое; unique `(server, key)`; FK `Server` `related_name=game_features` |
-| `ServerLink` | server_id, link_type, url, is_official | website/Discord/Telegram/VK, allowlist scheme |
+| `ServerLink` (реализовано: `apps.catalog`, T-014c) | server_id, link_type, url, is_official | типы `website`/`discord`/`telegram`/`vk`; URL непустой, только внешний http/https без учётных данных, нормализуется; DB check типа и схемы; FK `Server` `related_name=links`; `is_official` по умолчанию False |
 | `MediaAsset` | server_id, media_type, file_or_external_url, attribution?, sort_order | проверка лицензии, файла и EXIF |
 
 ## Monitoring
