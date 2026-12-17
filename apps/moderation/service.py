@@ -586,14 +586,18 @@ def propose_change(discovered_fact: Any) -> ProposalRef | Duplicate:
             entries = tuple(diff for diff in entries if diff.change_type == ADD)
         if not entries:
             raise ValidationError({"value": "Факт не изменяет данные сервера."})
-        proposal = ChangeProposal(
-            server=server,
-            source_run_id=run_id if isinstance(run_id, int) else None,
-            base_version=server.version,
+        # Между ранней проверкой и INSERT другой worker мог сохранить тот же diff.
+        proposal, created = ChangeProposal.objects.get_or_create(
             fingerprint=fingerprint,
-            status=ChangeProposal.Status.PENDING,
+            defaults={
+                "server": server,
+                "source_run_id": run_id if isinstance(run_id, int) else None,
+                "base_version": server.version,
+                "status": ChangeProposal.Status.PENDING,
+            },
         )
-        proposal.save()
+        if not created:
+            return Duplicate(proposal_id=proposal.pk)
         for position, diff in enumerate(entries):
             FieldDiff.objects.create(
                 proposal=proposal,

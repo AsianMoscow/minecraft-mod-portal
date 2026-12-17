@@ -1,5 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connections
+from django.db.models.signals import pre_save
 
 from apps.catalog.models import Mod, Server, ServerMod
 from apps.crawler.models import CrawlRun, CrawlSource, DiscoveredFact
@@ -33,6 +38,44 @@ def test_propose_change_creates_diff_without_modifying_server():
     again = propose_change(fact)
     assert isinstance(again, Duplicate)
     assert list_pending(server.pk).count() == 1
+
+    server.version += 1
+    server.name = "Revised"
+    server.save(update_fields=["version", "name"])
+    revised = propose_change(fact)
+    assert revised.proposal_id != result.proposal_id
+    assert FieldDiff.objects.get(proposal_id=revised.proposal_id).before_value == "Revised"
+    assert propose_change(fact) == Duplicate(proposal_id=revised.proposal_id)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_proposals_share_one_diff():
+    server = Server.objects.create(slug="parallel", name="Old", edition="java")
+    fact = {"server_id": server.pk, "field_key": "name", "value": "New", "fingerprint": "d" * 64}
+    inserts = Barrier(2, timeout=10)
+
+    def synchronize(**kwargs):
+        inserts.wait()
+
+    def submit():
+        try:
+            return propose_change(fact)
+        finally:
+            connections.close_all()
+
+    # Обе транзакции должны дойти до INSERT до фиксации первой из них.
+    pre_save.connect(synchronize, sender=ChangeProposal)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(submit) for _ in range(2)]
+            results = [future.result() for future in futures]
+    finally:
+        pre_save.disconnect(synchronize, sender=ChangeProposal)
+
+    proposal = ChangeProposal.objects.get(server=server)
+    assert {result.proposal_id for result in results} == {proposal.pk}
+    assert sum(isinstance(result, Duplicate) for result in results) == 1
+    assert proposal.diffs.get().after_value == "New"
 
 
 @pytest.mark.django_db
