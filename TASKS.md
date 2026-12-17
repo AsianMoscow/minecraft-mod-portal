@@ -17,17 +17,17 @@
 | ID | Цель и проверка | Статус |
 |---|---|---|
 | AUD-00 | Сверить Git/документацию и зарегистрировать AUD-00–AUD-13 с декомпозицией; проверка: `git status`, `git log`, карточки в TASKS, diff --check. | DONE |
-| AUD-01 | Синхронизировать HANDOFF/TASKS/CONTRACTS/SPEC с фактом: Git ahead, Playwright, незавершённые интеграции; перепроверить DONE-статусы. | TODO |
+| AUD-01 | Синхронизировать HANDOFF/TASKS/CONTRACTS/SPEC с фактом: Git ahead, Playwright, незавершённые интеграции; перепроверить DONE-статусы. | DONE (частично: HANDOFF/CONTRACTS/TASKS/REPORT/CHANGELOG синхронизированы; финальная сверка всех DONE-карточек — после AUD-13) |
 | AUD-02 | Полная изоляция тестов: `CELERY_BROKER_URL`/`CELERY_RESULT_BACKEND`/eager, temp media/backups, тесты изоляции, базовый полный прогон. | IN_PROGRESS |
 | AUD-03 | Мониторинг: DNS/IP/SRV-проверка конечного адреса, закрепление адреса, атомарный sampler без повторного ping, backoff scheduler. Проверено: `bash scripts/check-local.sh apps/monitoring -q` — 73 passed; Ruff OK; сетевой helper отклоняет private/loopback/mixed DNS, sampler использует cache-lock на endpoint+window. | DONE |
 | AUD-04 | Веб-паук: Scrapy в зависимостях, штатный runner вместо RunnerUnavailable, хранение DiscoveredFact, исправить Celery timeout/time_limit, интеграционный тест с фикстурой. | IN_PROGRESS (штатный SafeFetcher-runner, DiscoveredFact, time_limit и тесты готовы: test_runs 25 passed; Scrapy-адаптер ещё не добавлен) |
 | AUD-05 | Модерация: реализовать propose_change/list_pending, передачу фактов crawler→moderation, дедупликацию и provenance. | DONE (propose_change/list_pending + handoff crawler, test_propose 2 passed, test_runs+test_propose 27 passed) |
 | AUD-06 | Применение/откат: mods, modpack, wipes, gameplay, links; частичное принятие, блокировки, массовые dry-run/execute. | TODO |
-| AUD-07 | Backup: pg_dump/psql в образе, общие private/media volumes web+worker, согласованный manifest, конкурентный экспорт, зависшие задания, очистка. | TODO |
+| AUD-07 | Backup: pg_dump/psql в образе, общие private/media volumes web+worker, согласованный manifest, конкурентный экспорт, зависшие задания, очистка. | IN_PROGRESS (Dockerfile + Compose volumes, test_deployment_config 2 passed; manifest/race/jobs/cleanup pending) |
 | AUD-08 | Восстановление: отдельный Compose, сквозной экспорт worker→web, restore БД+media, повторный экспорт, инструкция. | TODO |
 | AUD-09 | Админка: создание серверов/endpoint/связей, управление источниками и одобрением, предложения, права/CSRF/HTTP. | TODO |
 | AUD-10 | Сообщество: модерация отзывов/жалоб, рейтинг только approved, Comments.v1 и UI, экранирование/rate limits. | TODO |
-| AUD-11 | Аудит/контракты: событие moderation decision/reject, проверка всех admin-операций, транзакционность, убрать нарушения границ модулей. | TODO |
+| AUD-11 | Аудит/контракты: событие moderation decision/reject, проверка всех admin-операций, транзакционность, убрать нарушения границ модулей. | IN_PROGRESS (reject audit event и тесты test_integration+test_decide 15 passed; остальные проверки pending) |
 | AUD-12 | Playwright/T-054: user-space библиотеки Chromium, фиксация зависимостей, keyboard/mobile/no-JS/SEO реальные проверки, закрыть T-054. | TODO |
 | AUD-13 | Регрессия/T-055: полный pytest, миграции, security, ruff/scan, E2E-01..24, `docs/REGRESSION_REPORT.md`. | TODO |
 | T-056 | Release candidate в изолированном dev Compose: build/start/migrate/health/smoke/persistence/backup restore, checklist. | TODO |
