@@ -35,6 +35,25 @@ def test_anonymous_inactive_and_unknown_permission_are_denied():
     assert has_permission(_actor("admin"), "unknown.permission") is False
 
 
+@pytest.mark.parametrize(
+    "permission",
+    ["catalog.manage", "moderation.decide", "backup.export"],
+)
+def test_admin_only_permissions_deny_user_and_allow_admin(permission):
+    assert has_permission(_actor("user"), permission) is False
+    assert has_permission(_actor("admin"), permission) is True
+
+
+def test_profile_view_self_allowed_for_user_and_admin():
+    assert has_permission(_actor("user"), "profile.view_self") is True
+    assert has_permission(_actor("admin"), "profile.view_self") is True
+
+
+def test_inactive_admin_is_denied_everywhere():
+    for permission in ("catalog.manage", "moderation.decide", "backup.export", "profile.view_self"):
+        assert has_permission(_actor("admin", active=False), permission) is False
+
+
 def test_require_permission_raises_for_user():
     with pytest.raises(PermissionDenied):
         require_permission(_actor("user"), "catalog.manage")
