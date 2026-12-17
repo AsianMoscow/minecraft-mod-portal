@@ -1,5 +1,44 @@
+import ipaddress
+import re
+
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+
+_DNS_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
+
+
+def normalize_hostname(value: str) -> str:
+    """Нормализовать DNS-имя, IPv4 или IPv6 без сетевых запросов."""
+    if not isinstance(value, str):
+        raise ValidationError("hostname должен быть строкой.")
+    host = value.strip().lower()
+    if not host or any(char.isspace() for char in host) or "%" in host:
+        raise ValidationError("Укажите корректное DNS-имя, IPv4 или IPv6.")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return str(address)
+    if host.endswith("."):
+        host = host[:-1]
+    if not host or len(host) > 253:
+        raise ValidationError("DNS-имя должно быть длиной до 253 символов.")
+    labels = host.split(".")
+    if any(
+        not label or len(label) > 63 or not _DNS_LABEL_RE.fullmatch(label)
+        for label in labels
+    ):
+        raise ValidationError(
+            "Укажите DNS-имя, IPv4 или IPv6 без схемы, пути и порта."
+        )
+    return host
+
+
+def validate_hostname(value: str) -> None:
+    normalize_hostname(value)
 
 
 class Server(models.Model):
@@ -59,3 +98,63 @@ class Server(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Endpoint(models.Model):
+    """Сетевой адрес сервера; порт хранится отдельно, сетевых запросов нет."""
+
+    server = models.ForeignKey(
+        Server,
+        verbose_name="сервер",
+        on_delete=models.CASCADE,
+        related_name="endpoints",
+    )
+    hostname = models.CharField(
+        "адрес",
+        max_length=253,
+        validators=[validate_hostname],
+    )
+    port = models.PositiveIntegerField(
+        "порт",
+        validators=[MinValueValidator(1), MaxValueValidator(65535)],
+    )
+    edition = models.CharField("издание", max_length=16, choices=Server.Edition.choices)
+    is_primary = models.BooleanField("основной", default=False)
+    last_validated_at = models.DateTimeField(
+        "проверен", null=True, blank=True, default=None
+    )
+
+    class Meta:
+        verbose_name = "адрес сервера"
+        verbose_name_plural = "адреса серверов"
+        ordering = ("hostname", "port", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("server", "hostname", "port"),
+                name="catalog_endpoint_unique_target",
+            ),
+            models.CheckConstraint(
+                condition=Q(port__gte=1, port__lte=65535),
+                name="catalog_endpoint_port_range",
+            ),
+            models.CheckConstraint(
+                condition=~Q(hostname=""),
+                name="catalog_endpoint_hostname_not_empty",
+            ),
+            models.CheckConstraint(
+                condition=Q(edition__in=["java", "bedrock"]),
+                name="catalog_endpoint_edition_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.hostname}:{self.port}"
+
+    def save(self, *args, **kwargs):
+        self.hostname = normalize_hostname(self.hostname)
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        if self.hostname:
+            self.hostname = normalize_hostname(self.hostname)
+        super().clean()
