@@ -360,12 +360,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-020 — Создать адаптер Java status ping с таймаутом и SRV
 
-- **Статус:** TODO · **Модуль:** `monitoring` · **Зависит от:** 019
+- **Статус:** DONE · **Модуль:** `monitoring` · **Зависит от:** 019
 - **Действие:** Создать адаптер Java status ping с таймаутом и SRV.
 - **Ожидаемый результат:** DTO StatusSnapshot для Java.
 - **Критерий приёмки / проверка:** Unit с fake TCP responses: online/offline/error.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** сетевые вызовы изолированы инъекцией connector/SRV; production не затрагивается.
+- **Фактические тесты / коммит:** `apps/monitoring/tests/test_java_adapter.py` — 14 passed в изолированном окружении `scripts/check-local.sh`; `check`, `makemigrations --check --dry-run`, Ruff — OK; `git diff --check`, secret scan OK. Коммит T-020.
 
 ### T-021 — Создать адаптер Bedrock UDP ping
 

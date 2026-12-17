@@ -44,7 +44,7 @@
 ### `monitoring.StatusReader.v1`
 - `latest(server_id) -> StatusSnapshot | Unknown`
 - `series(server_id, from_utc, to_utc, granularity) -> Points[]`
-- `StatusSnapshot{server_id,checked_at,availability,players_online?,players_max?,latency_ms?,error_code?}`. availability = `online|offline|unknown|error` — определить точную семантику в тестах.
+- `StatusSnapshot{server_id,checked_at,availability,players_online?,players_max?,latency_ms?,error_code?}`. availability = `online|offline|unknown|error`: `online` только при корректном status-ответе; `offline` при отказе/закрытии соединения; `error` при таймауте, DNS/SRV или некорректном пакете. Для не-`online` счётчики игроков `None` (не ноль); `error_code` — `timeout`, `connection_refused`, `srv_error`, `dns_error`, `malformed_response`, `network_error`.
 
 ### `crawler.CrawlScheduler.v1`
 - `schedule_due(now_utc)` — распределённый планировщик idempotent.
