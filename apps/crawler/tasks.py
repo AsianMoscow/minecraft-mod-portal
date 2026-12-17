@@ -7,6 +7,7 @@ from datetime import datetime
 from django.conf import settings
 
 from apps.crawler.queue import enqueue_crawl, process_crawl_run
+from apps.crawler.scheduler import schedule_due
 from celery import shared_task
 
 TASK_SOFT_TIME_LIMIT = int(getattr(settings, "CRAWLER_TASK_TIMEOUT_SECONDS", 120))
@@ -36,3 +37,14 @@ def enqueue_source_task(source_id: int, now_iso: str | None = None):
     now = datetime.fromisoformat(now_iso) if now_iso else None
     run, created = enqueue_crawl(source_id, now=now)
     return {"run_id": run.pk, "created": created}
+
+
+@shared_task(name="crawler.schedule_due")
+def schedule_due_task(now_iso: str | None = None):
+    """Назначить слоты и поставить просроченные источники в очередь."""
+    now = datetime.fromisoformat(now_iso) if now_iso else None
+    dispatched = schedule_due(now=now)
+    return {
+        "dispatched": len(dispatched),
+        "run_ids": [run.pk for run in dispatched],
+    }

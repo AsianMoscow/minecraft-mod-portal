@@ -179,4 +179,9 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 300,
         "options": {"expires": 240},
     },
+    "crawler-schedule-due": {
+        "task": "crawler.schedule_due",
+        "schedule": 300,
+        "options": {"expires": 240},
+    },
 }
