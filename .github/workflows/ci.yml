@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   pull_request:
@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Scan tracked files for secret patterns
-        run: bash .github/scripts/check_secrets.sh
+        run: bash .github/scripts/check_leaks.sh
 
   dependency-audit:
     runs-on: ubuntu-latest
