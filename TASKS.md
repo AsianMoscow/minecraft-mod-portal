@@ -21,6 +21,7 @@
 |---|---|---|---|---|---|---|
 | Q-01 | STRONG | P1 | решение владельца | workflow: единое правило выбора и передачи в AGENTS, WORKFLOW и шаблоне; один исполнитель, границы LIGHT, проверка STRONG | `git grep -lE 'STRONG|LIGHT'` — 3 документа; Python: передача формы при новом поле API, review; diff --check и scan OK | DONE |
 | Q-02 | STRONG | P1 | Q-01 | backlog: два списка ID в TASKS, следующие ID в HANDOFF; все открытые задачи распределены однозначно, отложенные не выдаются в работу | Python: 93 STRONG + 10 LIGHT с учётом родителей и декомпозиции AUD, пропусков и пересечений нет, зависимости первых шагов DONE; `git diff --check` OK | DONE |
+| Q-03 | STRONG | P1 | Q-02 | workflow: блок «Следующий запуск агента» в начале HANDOFF и обязательство агентов обновлять его и дублировать рекомендацию в ответе | `grep` блока в HANDOFF/AGENTS/WORKFLOW, Python: рекомендация STRONG P0 AUD-09.6a, доступность LIGHT AUD-01.2a, блокировки; `git diff --check`, scan OK | DONE |
 
 ### Как брать задачу
 
