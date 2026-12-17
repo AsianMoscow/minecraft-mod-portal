@@ -16,7 +16,7 @@ prompt_toolkit==3.0.53
 psycopg==3.3.10
 psycopg-binary==3.3.10
 Pygments==2.21.0
-pytest==8.4.2
+pytest==9.0.3
 pytest-django==4.14.0
 python-dateutil==2.9.0.post0
 redis==6.4.0
