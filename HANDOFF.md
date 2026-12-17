@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · AUD-03.5 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-03.5. AUD-03 закрыт полностью. Результатов LIGHT на приёмку нет.
+**18.12.2026 · AUD-06.1 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-06.1. AUD-03 закрыт; начат AUD-06 (таксономия связанных полей зафиксирована, modpack/links отложены как спорные). Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -14,13 +14,14 @@
 | AUD-03.3 · `8bbffb2` | Экспоненциальный backoff при сбоях + rate-limit задач проверки. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
 | AUD-03.4 · `HEAD` | Мониторинг читает каталог только через контракт `catalog.ServerReader.v1` (`get_published_endpoint`/`list_published_endpoints`/`published_server_ids`); прямые импорты `catalog.models` из sampler/scheduler/reader убраны. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
 | AUD-03.5 · `HEAD` | Приёмка AUD-03: связанный прогон `apps/monitoring apps/catalog` — 387 passed in 156.32s, check/миграции/Ruff/diff/scan OK. AUD-03 закрыт. |
+| AUD-06.1 · `HEAD` | Таксономия связанных полей: `mods.list`→ServerMod+Mod, `wipe.last/next`→WipeEvent, `gameplay.<key>`→GameFeature; `modpack.name/loader` и `source.link` отложены (BLOCKED, спорная семантика). Документация в SPEC §16. |
 
 Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-06 — применение/откат связанных полей (mods, modpack, wipes, gameplay, links), частичное принятие, блокировки, единые проверки batch preview/execute.
-- **Причина:** следующий по приоритету шаг после закрытия AUD-03.
+- **Задача:** AUD-06.3 — применение/откат `mods.list` (add/remove/version) через `catalog.ServerEditor.apply_approved_patch`; затем 06.4 wipes, 06.5 gameplay, 06.6–06.9.
+- **Причина:** AUD-06.1 таксономия зафиксирована; mods — первый полностью определённый связанный тип.
 - **Можно начинать:** ДА.
 
 ### 🟢 LIGHT — ДОСТУПНА

@@ -125,3 +125,45 @@ Typed diff scalar/sets/modversions, same fingerprint dedup, idempotency, admin p
 ## 15. История изменений ТЗ
 
 - 2026-12-17 — первоначальная редакция по интервью; код и тесты не созданы.
+
+## 16. Таксономия связанных полей (AUD-06)
+
+Назначение: определить, как каждый `field_key`, извлекаемый веб-пауком, применяется к моделям каталога при решении администратора и как откатывается. Применение выполняется только через `catalog.ServerEditor.v1` (не прямыми записями в чужие модели).
+
+### 16.1 Скалярные поля сервера
+
+`slug`, `name`, `edition`, `minecraft_version`, `description`, `logo`, `visibility` — `PATCHABLE_SERVER_FIELDS`. Применяются через `apply_approved_patch` (`Server`). `add`/`replace` → setattr; `remove` → пустая строка. Уже реализовано.
+
+### 16.2 `mods.list` (kind=mods) → `ServerMod` + `Mod`
+
+- `add` → `Mod.objects.get_or_create(canonical_name)` + `ServerMod.objects.get_or_create(server, mod, mod_version=version)`.
+- `replace` → обновить `ServerMod.mod_version` на новую версию.
+- `remove` → удалить `ServerMod` (мод по canonical_name; если мода нет — нечего удалять).
+- Значения FieldDiff: `before_value`/`after_value` = `{"name": ..., "version": ...}`.
+
+### 16.3 `wipe.last` / `wipe.next` (kind=date) → `WipeEvent`
+
+- `wipe.last` → `WipeEvent(status=OCCURRED, occurred_at)`. Цель — последний OCCURRED-вайп (max `occurred_at`, затем max pk) или новый.
+- `wipe.next` → `WipeEvent(status=ANNOUNCED, announced_for)`. Цель — ближайший ANNOUNCED-вайп (min `announced_for`, затем min pk) или новый.
+- `add` → создать событие; `replace` → обновить дату; `remove` → удалить событие.
+- Требует исправления `_server_current_value` (сейчас для `wipe.*` возвращает `None`, из-за чего diff всегда `add`).
+
+### 16.4 `gameplay.<key>` (kind=scalar) → `GameFeature`
+
+- `add` → `GameFeature.objects.create(server, key=<key>, value=<value>)`.
+- `replace` → обновить `value`.
+- `remove` → удалить `GameFeature(server, key)`.
+- Ключ нормализуется `normalize_feature_key`; хранится как `gameplay.<key>` в FieldDiff.field_path.
+- Требует исправления `_server_current_value` (сейчас для `gameplay.*` возвращает `None`).
+
+### 16.5 Отложенные пути (BLOCKED, требуют решения владельца)
+
+- **`modpack.name` / `modpack.loader`** — неоднозначная семантика: сервер может иметь несколько `Modpack`, и модель требует непустой `loader`, поэтому единичный факт `modpack.name` не может создать сборку без кросс-полевого объединения с `modpack.loader`. Требуется решение о «primary modpack» и правилах создания.
+- **`source.link`** — веб-паук извлекает все http(s)-ссылки страницы без классификации `link_type` (`website/discord/telegram/vk`) и признака `is_official`. Применение шумного потока ссылок к `ServerLink` без классификации опасно. Требуется решение о классификации/фильтрации.
+
+### 16.6 Сквозные требования AUD-06.6–06.9
+
+- Частичное принятие: применяются только пути из `accepted_paths`, каждый тип обрабатывается независимо.
+- Ручные блокировки `ManualFieldLock` распространяются на связанные пути (`mods.list`, `wipe.last`, `wipe.next`, `gameplay.<key>`).
+- Откат `revert_decision` обращает каждый тип (add↔remove, replace↔replace со старым значением).
+- Массовые `dashboard.BatchService` используют те же проверки применимости путей, что и `decide_proposal`.
