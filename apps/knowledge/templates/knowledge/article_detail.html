@@ -3,6 +3,10 @@
 
 {% block title %}{{ article.title }} — База знаний — Minecraft Mod Portal{% endblock %}
 
+{% block extra_head %}
+  {% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
+{% endblock %}
+
 {% block content %}
   <nav class="breadcrumbs" aria-label="Навигация по разделу">
     <ol>

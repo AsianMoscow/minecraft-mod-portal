@@ -1,9 +1,13 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
+from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 
 from apps.catalog import views as catalog_views
 from apps.core import views as core_views
+from apps.knowledge.sitemaps import ArticleSitemap
+
+sitemaps = {"articles": ArticleSitemap}
 
 urlpatterns = [
     path("", core_views.home, name="home"),
@@ -11,6 +15,8 @@ urlpatterns = [
     path("control/moderation/", include("apps.moderation.urls")),
     path("control/", include("apps.dashboard.urls")),
     path("manage/crawler/", include("apps.crawler.urls")),
+    path("knowledge/", include("apps.knowledge.urls")),
+    path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
     path("servers/<slug:slug>/", catalog_views.server_detail, name="server-detail"),
     path("servers/<slug:slug>/", include("apps.community.urls")),
     path(
