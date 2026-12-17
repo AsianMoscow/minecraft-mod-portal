@@ -1,5 +1,22 @@
 # OPERATIONS.md — один Linux VPS, Docker Compose, релизы
 
+## REV-12 — заголовки nginx
+
+После merge и согласования сохранить закрытую копию файла сайта вне каталогов nginx.
+Только в location приложения перед proxy_pass добавить:
+
+```nginx
+proxy_hide_header X-Content-Type-Options;
+proxy_hide_header X-Frame-Options;
+proxy_hide_header Referrer-Policy;
+```
+
+Сохранить серверные add_header always. Выполнить `nginx -t`, затем `systemctl reload nginx`.
+GET главной, входа, отсутствующей страницы и CSS админки: 200/200/404/200,
+по одному nosniff, DENY и same-origin. Сравнить HSTS с исходным ответом каждого URL
+(статика без HSTS), HTTP → HTTPS 301. При ошибке восстановить файл из копии,
+повторить проверку конфигурации и плавную перезагрузку.
+
 ## Организация окружений
 
 На одном Linux VPS работают два изолированных Compose-проекта:
