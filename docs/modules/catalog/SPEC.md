@@ -24,7 +24,7 @@
 
 ## 5. Модель данных, миграции и индексы
 
-`Server(id,slug,name,edition,minecraft_version,description,logo,visibility,version)`, `Endpoint(server_id,host,port,edition,is_primary)`, `Modpack(loader,name,version?,download_url?)`, `Mod`, `ServerMod`, `WipeEvent(occurred_at?,announced_for?,status)`, `GameFeature(key,value)`, `ServerLink`, `MediaAsset`. Unique slug; нормализованный список модов; внешние URL валидировать; soft archive сохраняет исторические связи.
+`Server(id,slug,name,edition,minecraft_version,description,logo,visibility,version)`, `Endpoint(server_id,hostname,port,edition,is_primary)` (`hostname` — DNS-имя, IPv4 или IPv6; порт отдельно; без сетевых запросов при сохранении), `Modpack(loader,name,version?,download_url?)`, `Mod`, `ServerMod`, `WipeEvent(occurred_at?,announced_for?,status)`, `GameFeature(key,value)`, `ServerLink`, `MediaAsset`. Unique slug; нормализованный список модов; внешние URL валидировать; soft archive сохраняет исторические связи.
 
 **Миграции:** выполнять в отдельном атомарном шаге; индексировать реальные запросы, `makemigrations --check --dry-run` и `migrate` в dev. Для удаления/пересоздания данных готовить план отката, не накатывать миграцию в production без approval.
 

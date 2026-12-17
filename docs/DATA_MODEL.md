@@ -14,7 +14,7 @@
 | Entity | Поля (ключевые) | Ограничения/заметки |
 |---|---|---|
 | `Server` | id, slug, name, edition, minecraft_version, description, logo, visibility, version, created_at, updated_at | slug unique; version increment on curated edits; soft archive |
-| `Endpoint` | server_id, hostname, port, edition, is_primary, last_validated_at | DNS/name validation; нет секретов |
+| `Endpoint` | server_id, hostname, port, edition, is_primary, last_validated_at | `hostname` — DNS-имя, IPv4 или IPv6; порт 1–65535 отдельно; нормализация без сетевых запросов; нет секретов |
 | `Modpack` | id, server_id, name, loader, loader_version?, version?, download_url?, updated_at | ссылки валидируются |
 | `Mod` | id, canonical_name, aliases?, source_ref? | нормализация алиасов |
 | `ServerMod` | server_id, modpack_id?, mod_id, mod_version?, verified_at? | уникальность назначения |
