@@ -1,4 +1,5 @@
 import pytest
+from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 
@@ -43,13 +44,22 @@ def test_email_is_unique():
         )
 
 
-def test_create_user_without_email_raises():
+@pytest.mark.parametrize(
+    "method", ["create_user", "acreate_user", "create_superuser", "acreate_superuser"]
+)
+@pytest.mark.parametrize("kwargs", [{}, {"email": ""}, {"email": "   "}])
+def test_missing_email_rejected_before_db(method, kwargs):
+    create = getattr(get_user_model().objects, method)
     with pytest.raises(ValueError, match="Email"):
-        get_user_model().objects.create_user(
-            username="noemail",
-            email="",
-            password="strong-password-123",
-        )
+        (async_to_sync(create) if method.startswith("a") else create)("noemail", **kwargs)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["acreate_user", "acreate_superuser"])
+def test_async_email_saved(method):
+    users = get_user_model().objects
+    user = async_to_sync(getattr(users, method))("valid", email="valid@EXAMPLE.COM")
+    assert users.get(pk=user.pk).email == "valid@example.com"
 
 
 def test_auth_user_model_is_accounts_user(settings):
