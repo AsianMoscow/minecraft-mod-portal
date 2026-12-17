@@ -647,12 +647,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 - **Фактические тесты / коммит:** `bash scripts/check-local.sh apps/backup/tests/test_archive.py` — 4 passed in 8.78s; `bash scripts/check-local.sh apps/backup apps/audit` — 76 passed in 31.10s; Ruff OK; коммит T-051.
 ### T-052 — Реализовать status/download UI с очисткой временного файла
 
-- **Статус:** TODO · **Модуль:** `backup` · **Зависит от:** 051
+- **Статус:** DONE · **Модуль:** `backup` · **Зависит от:** 051
 - **Действие:** Реализовать status/download UI с очисткой временного файла.
 - **Ожидаемый результат:** Кнопка «скачать все данные», прогресс/ошибки.
 - **Критерий приёмки / проверка:** E2E admin download; timeout/expired/403 tests.
 - **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Фактические тесты / коммит:** `bash scripts/check-local.sh apps/backup apps/dashboard` — 45 passed in 101.88s; целевые `apps/backup/tests/test_status_download.py apps/dashboard/tests/test_control_layout.py` — 12 passed in 44.67s; ruff OK; коммит T-052.
 
 ### T-053 — Проверить restore на отдельной тестовой БД
 

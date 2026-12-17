@@ -69,7 +69,7 @@ def test_all_nav_sections_are_admin_only_and_have_active_state(users):
     admin_client.force_login(admin)
     user_client = Client()
     user_client.force_login(user)
-    keys = ["crawler", "backup"]
+    keys = ["crawler"]
     for key in keys:
         url = reverse(f"dashboard:{key}")
         response = admin_client.get(url)
@@ -83,6 +83,13 @@ def test_all_nav_sections_are_admin_only_and_have_active_state(users):
         response = admin_client.get(url)
         assert response.status_code == 200
         assert user_client.get(url).status_code == 403
+    backup_url = reverse("dashboard:backup")
+    backup_response = admin_client.get(backup_url)
+    assert backup_response.status_code == 200
+    backup_html = backup_response.content.decode()
+    assert "Резервные копии" in backup_html
+    assert f'href="{backup_url}" aria-current="page"' in backup_html
+    assert user_client.get(backup_url).status_code == 403
     moderation_url = reverse("moderation:proposal-list")
     moderation_response = admin_client.get(moderation_url)
     assert moderation_response.status_code == 200
