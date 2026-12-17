@@ -1,5 +1,7 @@
 # HANDOFF.md — передача состояния между ИИ-агентами
 
+**18.12.2026 · feature/catalog-foundation · LOCAL-06 STRONG BLOCKED** от `2510df6`. На Pi `bash scripts/check-local.sh --tb=short`: 848 passed, 2 failed за 617,75 с; Django check и проверка миграций OK. Временный кластер удалён. STRONG P0: AUD-09.6a — `test_audit_users_edit.py:129`, обычный пользователь получает 200 вместо 403 на `/control/servers/`; затем AUD-09.6 — `test_control_layout.py:78` ожидает заглушку вместо страницы источников, сохранить проверки доступа и активной навигации. После исправлений повторить весь LOCAL-06. LIGHT независимо: AUD-01.2a. LOCAL-03/04 ждут локального Docker Engine.
+
 **18.12.2026 · feature/catalog-foundation · LOCAL-05 STRONG DONE** от `1c1fa79`. Chromium 160.0.8195.19 offline Tab/Enter/360 OK, запуск см. `docs/ACCESSIBILITY_SEO_REPORT.md`. T-054 IN_PROGRESS до E2E портала. Далее LOCAL-06 (запущен), STRONG AUD-09.6a, LIGHT AUD-01.2a. LOCAL-03/04 ждут Engine на Pi.
 
 **18.12.2026 · feature/catalog-foundation · LOCAL-03 STRONG BLOCKED** от `0f56de1`. На Pi локальная `.env.dev` из примера (600, игнорируется), Compose 2.26.1-4 `config -q` OK. Для текущей оболочки: `export PATH="$HOME/.cache/mmp-local/tools/usr/bin:$PATH" DOCKER_CONFIG="$HOME/.cache/mmp-local/docker" DOCKER_HOST=unix:///var/run/docker.sock`. `docker info` не подключается: нужен локальный Engine, LOCAL-04 заблокирован до его появления. Далее LOCAL-05, LOCAL-06 запущен через check-local. LIGHT AUD-01.2a.
