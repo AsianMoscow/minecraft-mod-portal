@@ -2,22 +2,23 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · AUD-03.2 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `ed081f0` (AUD-03.1) + незакоммиченный AUD-03.2 (advisory lock). Результатов LIGHT на приёмку нет.
+**18.12.2026 · AUD-03.3 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `8bbffb2` (AUD-03.3 rate-limit) поверх `8e8bc65` (AUD-03.3 backoff). Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
 | AUD-09.6a / AUD-09.6 · `db7d3d3` | Доступ к списку серверов закрыт для гостей и обычных пользователей. Матрица прав, методов и CSRF для 19 маршрутов; 226 тестов прошли. |
 | LOCAL-06 · `db7d3d3` | `bash scripts/check-local.sh --tb=short` — 851 тест прошёл **до** последующих изменений модерации и мониторинга. |
 | AUD-05 · `a750be7` | Обход → предложения → интерфейс: группировка модов, защита от дублей, страницы очереди и источники. `bash scripts/check-local.sh apps/crawler apps/moderation apps/dashboard --tb=short` — 203 теста прошли. |
-| AUD-03.1 · `ed081f0` | Java/Bedrock: проверка всех адресов цели и закрепление IP. `bash scripts/check-local.sh apps/monitoring --tb=short` — 77 тестов прошли, Django check, миграции и Ruff — OK. |
-| AUD-03.2 · (в работе) | Конкурентный опрос одного endpoint в одном окне сериализуется advisory lock PostgreSQL; `apps/monitoring` — 78 passed. |
+| AUD-03.1 · `ed081f0` | Java/Bedrock: проверка всех адресов цели и закрепление IP. `apps/monitoring` — 77 passed. |
+| AUD-03.2 · `fb9d2e2` | Конкурентный опрос одного endpoint в одном окне сериализуется advisory lock PostgreSQL. |
+| AUD-03.3 · `8bbffb2` | Экспоненциальный backoff при сбоях + rate-limit задач проверки. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
 
 Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-03.3 — backoff и ограничение конкурентности опроса.
-- **Причина:** нет контролируемого backoff при недоступности серверов и лимита параллельных проверок.
+- **Задача:** AUD-03.4 — границы модулей мониторинга (затем AUD-03.5 тесты `apps/monitoring apps/catalog`).
+- **Причина:** закрыть оставшиеся шаги AUD-03 до финальной приёмки.
 - **Можно начинать:** ДА.
 
 ### 🟢 LIGHT — ДОСТУПНА
