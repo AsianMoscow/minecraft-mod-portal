@@ -1,0 +1,20 @@
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
+
+from apps.core import health
+
+
+@require_GET
+def live(request):
+    return JsonResponse({"status": "ok"})
+
+
+@require_GET
+def ready(request):
+    checks = {
+        "database": health.check_database(),
+        "redis": health.check_redis(),
+    }
+    if all(checks.values()):
+        return JsonResponse({"status": "ready", "checks": checks})
+    return JsonResponse({"status": "not_ready", "checks": checks}, status=503)
