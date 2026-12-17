@@ -369,12 +369,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-021 — Создать адаптер Bedrock UDP ping
 
-- **Статус:** TODO · **Модуль:** `monitoring` · **Зависит от:** 019
+- **Статус:** DONE · **Модуль:** `monitoring` · **Зависит от:** 019
 - **Действие:** Создать адаптер Bedrock UDP ping.
 - **Ожидаемый результат:** DTO StatusSnapshot для Bedrock.
 - **Критерий приёмки / проверка:** Unit с mock UDP и timeout.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** сетевой сокет изолирован инъекцией `socket_factory`; production не затрагивается.
+- **Фактические тесты / коммит:** `apps/monitoring/tests/test_bedrock_adapter.py` — 18 passed, `apps/monitoring` — 48 passed в изолированном окружении `scripts/check-local.sh`; `check`, `makemigrations --check --dry-run`, Ruff — OK; `git diff --check`, secret scan OK. Коммит T-021.
 
 ### T-022 — Реализовать idempotent проверку endpoint
 

@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- T-021: добавлен адаптер Bedrock UDP ping (`apps.monitoring.bedrock.ping_bedrock`) с DTO `StatusSnapshot`, таймаутом и измерением задержки; корректный RakNet pong с `players` даёт online, таймаут/некорректный пакет — error с `None` вместо нулевого онлайна.
 - T-020: добавлен адаптер Java status ping (`apps.monitoring.java.ping_java`) с DTO `StatusSnapshot`, таймаутом, измерением задержки и поддержкой SRV; ошибки DNS/SRV/таймаута/протокола не превращаются в online с нулевыми игроками.
 - T-019: добавлена модель `monitoring.StatusSample` для замеров доступности endpoint с UTC-временем, nullable-счётчиками игроков/задержки/кода ошибки, индексом `(endpoint, checked_at)` и DB-ограничениями: неизвестный статус не равен нулевому онлайну, не-`online` замер не хранит числа игроков, `players_online <= players_max`.
 
