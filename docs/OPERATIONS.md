@@ -37,6 +37,29 @@
 
 Healthchecks web/db/redis/worker/beat, рестарт-политики, лимиты памяти/CPU, логирование с ротацией, пространство диска, queue depth, долгие job, Mongo? **Нет**: не добавлять ненужные базы. На начальном этапе необходимы резервные экспортные проверки и оповещение хотя бы в dashboard; внешние Telegram-уведомления только после отдельного решения пользователя.
 
+## Конфигурация окружения (фактические имена переменных)
+
+Полный шаблон без секретов — `.env.example` в корне репозитория. Рабочий `.env` создаётся на сервере вручную (`chmod 600`) и в Git не попадает.
+
+| Переменная | Назначение | Пример (prod) |
+|---|---|---|
+| `DJANGO_DEBUG` | Режим отладки; в production `0` | `0` |
+| `DJANGO_SECRET_KEY` | Секретный ключ Django (обязателен при `DJANGO_DEBUG=0`) | случайная строка |
+| `DJANGO_ALLOWED_HOSTS` | Разрешённые Host через запятую | `mmp.big-black.store` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Доверенные origins для CSRF | `https://mmp.big-black.store` |
+| `DJANGO_SECURE_COOKIES` | Secure-cookie для сессий/CSRF | `1` |
+| `DJANGO_SSL_REDIRECT` | Редирект HTTP→HTTPS на уровне Django (за nginx уже редиректит nginx) | `1` |
+| `DJANGO_HSTS_SECONDS` | HSTS | `31536000` |
+| `DJANGO_LOG_LEVEL` | Уровень логов | `INFO` |
+| `DJANGO_DB_CONN_MAX_AGE` | Время жизни соединения с БД, сек | `60` |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Учётные данные PostgreSQL | `mmp` / `mmp` / секрет |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | Адрес БД внутри Compose-сети | `db` / `5432` |
+| `REDIS_URL` | Общий Redis URL (резерв под кэш/очереди) | `redis://redis:6379/0` |
+| `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` | Брокер/результаты Celery | `redis://redis:6379/1`, `/2` |
+| `WEB_PORT` | Порт приложения на `127.0.0.1` для nginx | `8001` |
+
+Фактическое размещение на VPS: приложение — `/opt/mmp/app`, статика — `/opt/mmp/staticfiles`, медиа — `/opt/mmp/media`, nginx-сайт — `/etc/nginx/sites-available/mmp.big-black.store`, секреты — `/opt/mmp/.env` (вне Git).
+
 ## Эксплуатационные команды
 
 Документировать после создания реальных Compose-файлов: `up -d`, `ps`, `logs`, `exec web manage.py migrate`, `collectstatic`, `pytest` в dev, `backup export`, `restore verify`, `rollback`. **Не подставлять вымышленные рабочие команды** в продуктивные инструкции до существования скриптов.

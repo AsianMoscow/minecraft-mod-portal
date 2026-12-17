@@ -14,6 +14,7 @@
 
 - T-001: заложен минимальный Django-проект (`config/`, `apps/core`, `pyproject.toml`, настройки из окружения, `pytest` и `ruff`), приложение `core` зарегистрировано; пользовательских функций пока нет.
 - T-002: добавлен многостадийный `Dockerfile` (`prod`/`dev`) с непривилегированным пользователем `app` (UID 10001).
+- T-005: добавлен `.env.example` и таблица переменных окружения в `docs/OPERATIONS.md` (без секретов).
 - Инфраструктура VPS: установлен `docker-compose-v2`, swap увеличена до 2G, для `mmp.big-black.store` настроен nginx с HTTPS Let's Encrypt (HTTP→HTTPS, proxy на `127.0.0.1:8001`), по решению владельца отключён `x-ui`/VLESS на 443; SSH-доступ идёт через постоянный туннель роутера `openwrt-one`.
 
 ### Product
