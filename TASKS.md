@@ -18,7 +18,7 @@
 | S08 db | up --wait --force-recreate --no-deps db: 9a6996f922cc → d54e282cd8ee, тот же portal-dev_pgdata, маркер совпал, тестовая таблица удалена. | DONE |
 | S09 deploy | Исправлены SSL, приоритет env, сборка git archive с OCI revision. Dev inspect 2b029f3, config --images: три совпадения. | DONE |
 | S10 deploy | Dev web f21fb572→ee0c95e2→f21fb572, inspect и ready 200 трижды. Web/worker/beat совпадают с тегом dev; после временного unhealthy при холодном старте все healthy. | DONE |
-| S10a dev | Увеличить стартовый период Celery; одновременный up --force-recreate --wait worker beat должен пройти без ложной ошибки. | TODO |
+| S10a dev | Стартовый период Celery 150s; совместный up --force-recreate --wait worker beat → оба Healthy. | DONE |
 | S11 docs | Сверить публичные документы и историю по git grep, зафиксировать остатки и решения владельца. | TODO |
 | S12 QA | pytest, ruff, migrations, review diff и PR с обязательными checks; merge только после успеха. | TODO |
 | S13 ops | Только с отдельным разрешением после merge: deploy, inspect SHA, check --deploy и HTTP; откат на предыдущий образ. | BLOCKED |
