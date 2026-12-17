@@ -531,12 +531,12 @@ T-018 декомпозирован на T-018a–T-018h без выдуманн�
 
 ### T-039 — Реализовать отзывы/оценки с backend-проверкой
 
-- **Статус:** TODO · **Модуль:** `community` · **Зависит от:** 038
+- **Статус:** DONE · **Модуль:** `community` · **Зависит от:** 038
 - **Действие:** Реализовать отзывы/оценки с backend-проверкой.
 - **Ожидаемый результат:** Оставить/прочитать/отправить жалобу.
 - **Критерий приёмки / проверка:** Permission + spam/rate tests, HTML output escaped.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** схема БД не менялась; откат — revert коммита; production не затрагивается.
+- **Фактические тесты / коммит:** добавлен `apps/community/services.py` (`community.Reviews.v1`): `add_review(actor, server_id, rating, text, now=?)` создаёт `pending`-отзыв только для активного пользователя и опубликованного сервера (`ServerReader.get_server`), отклоняет дубль `(server,user)` типизированным `DuplicateReview(review_id)`, валидирует оценку 1–5 и текст, ограничивает частоту настройками `COMMUNITY_REVIEW_RATE_LIMIT`/`COMMUNITY_REVIEW_RATE_WINDOW_SECONDS` (по умолчанию 5/час) с `RateLimited(retry_after_seconds)`; `update_review` меняет только свой отзыв и сбрасывает статус в `pending`; `list_approved_reviews(server_id, page, page_size=20)` возвращает только `approved`-отзывы опубликованного сервера с пагинацией и `RatingSummary`; `rating_summary` считает average/count только по `approved` (пусто → `average=None, count=0`); `report_content(actor, target_type, target_id, reason)` создаёт `open`-жалобу на существующий отзыв/комментарий, идемпотентно возвращает существующую открытую жалобу, ограничен rate limit `COMMUNITY_REPORT_RATE_LIMIT`/`COMMUNITY_REPORT_RATE_WINDOW_SECONDS` (по умолчанию 10/час); DTO `ReviewInfo`, `ReviewPage`, `RatingSummary`, `ReportInfo`, ошибки `NotFound`, `DuplicateReview`, `RateLimited`, `PermissionDenied`, `ValidationError`. В `apps/community/tests/test_services.py` — 22 tests (permissions, validation, duplicate policy, ownership, rate limits, aggregate, pagination, escaping, reports). `bash scripts/check-local.sh apps/community` — 51 passed in 91.35s, check/makemigrations --dry-run/Ruff OK; `git diff --check`, secret scan OK. Обновлены TASKS, HANDOFF, CHANGELOG, CONTRACTS, SPEC community. Коммит T-039.
 
 ### T-040 — Добавить публичный UI отзывов и историю модерации
 
