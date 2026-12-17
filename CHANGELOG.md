@@ -19,6 +19,7 @@
 - T-004: добавлен `compose.prod.yaml` (web, db, redis, worker, beat; БД/Redis без внешних портов, healthchecks, volume `pgdata`) и `config/celery.py`. Стек запущен на VPS под проектом `portal-prod`: миграции применены, статика собрана, `https://mmp.big-black.store/health/live` и `/health/ready` отвечают 200, `/django-admin/login/` доступен. Пользовательских страниц пока нет.
 - T-007: подтверждён quality gate в `dev`-образе (`pytest` 8 passed, `ruff` ok, `makemigrations --check --dry-run` — No changes detected), команды описаны в `docs/TESTING.md`.
 - T-009: добавлено приложение `accounts` с custom-моделью `User` (`AUTH_USER_MODEL=accounts.User`, уникальные `username` и `email`) и миграцией `0001_initial`. На VPS образ пересобран, пустая БД `mmp` пересоздана по согласованию, миграции применены, стек healthy.
+- T-003: добавлен `compose.dev.yaml` + `.env.dev.example` для изолированного окружения `portal-dev` (отдельные сеть/volume, loopback-порт 8002); на VPS запущены web/db/redis/worker/beat, миграции применены, health 200.
 - Инфраструктура VPS: установлен `docker-compose-v2`, swap увеличена до 2G, для `mmp.big-black.store` настроен nginx с HTTPS Let's Encrypt (HTTP→HTTPS, proxy на `127.0.0.1:8001`), по решению владельца отключён `x-ui`/VLESS на 443; SSH-доступ идёт через постоянный туннель роутера `openwrt-one`.
 
 ### Product

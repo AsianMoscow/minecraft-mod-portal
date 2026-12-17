@@ -44,12 +44,12 @@
 
 ### T-003 — Создать Compose development с web/db/redis/worker/beat
 
-- **Статус:** TODO · **Модуль:** `foundation` · **Зависит от:** 002
+- **Статус:** DONE · **Модуль:** `foundation` · **Зависит от:** 002
 - **Действие:** Создать Compose development с web/db/redis/worker/beat.
-- **Ожидаемый результат:** compose.dev.yaml, изолированные volume/networks.
+- **Ожидаемый результат:** `compose.dev.yaml` (project `portal-dev`, собственные network/volume, `127.0.0.1:8002`, `.env.dev` без production-секретов), `.env.dev.example`.
 - **Критерий приёмки / проверка:** `docker compose -p portal-dev -f compose.dev.yaml config` и `up -d` успешны.
-- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`.
-- **Фактические тесты / коммит:** не выполнялись / отсутствует.
+- **Риски / откат:** перед миграцией или внешним запросом определить отдельно; не затрагивать production; общее правило `AGENTS.md`. Откат: `docker compose -p portal-dev -f compose.dev.yaml down` (volume `portal-dev_pgdata` не удалять без согласования).
+- **Фактические тесты / коммит:** на VPS: `docker compose -p portal-dev -f compose.dev.yaml config -q` → ok; `up -d --build` → 5 сервисов; `ps` → db/redis healthy, web/worker/beat Up; `migrate` → OK (accounts.0001 → admin/sessions); `curl 127.0.0.1:8002/health/live` → 200; `/health/ready` → 200 (database/redis true); сети `portal-dev_default` и `portal-prod_default` раздельны, volume `portal-dev_pgdata` и `portal-prod_pgdata` раздельны. Production `.env`/БД/порт не затрагивались.
 
 ### T-004 — Создать production Compose с proxy, секретами и раздельными томами
 
