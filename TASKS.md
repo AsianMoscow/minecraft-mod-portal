@@ -15,6 +15,20 @@
 | MVP-06b | STRONG | P0 | MVP-06a | ci/debug: по аннотациям установить и исправить оставшееся падение job `lint-test`/Pytest в GitHub Actions; локально не воспроизводится (check-local 902 passed; CI-подобно с dead Redis и TZ=UTC — 901 passed, 1 skipped на Python 3.13.5 и 3.12.16) | Зелёный `lint-test` (Ruff/Django check/migrations/Pytest) на PR #9 после пуша фикса | TODO / BLOCKED (ждёт MVP-06a) |
 | MVP-06c | STRONG | P0 | MVP-06b | git/release: merge PR #9 → `develop`, затем PR `release/0.2.0` → `main`, синхронизировать локальные ветки, обновить TASKS/HANDOFF | PR merge выполнен, все 3 проверки зелёные, ветки синхронизированы | TODO (ждёт MVP-06b) |
 
+## VPS — адаптация после переезда OpenCode (18.12.2026)
+
+| ID | MODEL | PRIORITY | После | Модуль / результат и приёмка | Проверка | Статус |
+|---|---|---|---|---|---|---|
+| VPS-01 | LIGHT | P0 | переезд OpenCode | инфраструктура: аудит нового окружения OpenCode (ОС, CPU/RAM/swap/диск, Python, инструменты, Docker, SSH, sudo, расположение проекта и production, состояние Git) | Вывод команд `uname`, `free`, `df`, `command -v`, `git status/log`, `systemctl --failed`; секреты не выводить | DONE: `fix-vpn`, Ubuntu 24.04, 1 CPU, 961 MiB RAM, swap 2.5 GiB, диск 20G (свободно 12G), Python 3.12.3, нет Docker/pip/pytest/ruff/gh/uv/.venv и SSH-ключей, sudo без пароля недоступен, `/opt/mmp` отсутствует; репозиторий в `/opt/projects/minecraft-mod-portal-agent-kit`, ветка `release/0.2.0` с локальными `5cfc03d` и `a936fc8`, кроме пользовательского `MIGRATE-TO-RPI.md` чисто; `cloud-init.service` failed; расхождение с `.private/INFRASTRUCTURE.md` (VPS `poland2` с Docker и `/opt/mmp`) — нужен ответ владельца |
+| VPS-02 | LIGHT | P0 | VPS-01 | git: проверить целостность репозитория, ветки, remotes и сохранность пользовательских файлов после переезда | `git fsck`, `git status`, `git branch -vv`, `git remote -v`, `git log`; `MIGRATE-TO-RPI.md` не трогать | TODO |
+| VPS-03 | STRONG | P0 | VPS-01, ответ владельца | инфраструктура: определить расположение production относительно нового окружения OpenCode и согласовать схему доступа, не меняя production | Сверка с владельцем и приватной ops-документацией; без SSH/деплоя до согласования | BLOCKED (обнаружено расхождение: текущий хост не содержит Docker и `/opt/mmp`) |
+| VPS-04 | STRONG | P0 | VPS-03 | архитектура: согласовать новую схему изолированной dev/test-среды на VPS с учётом ресурсов, безопасности и ограничений AGENTS | Утверждённое владельцем описание среды и границ; при изменении правил — ADR | TODO |
+| VPS-05 | STRONG | P0 | VPS-04 | доступ: настроить GitHub SSH-доступ с нового окружения без копирования приватных ключей и без отключения проверки host key | `ssh -T git@github.com`, `git ls-remote origin`, отпечаток ключа подтверждён | TODO |
+| VPS-06 | STRONG | P0 | VPS-04, VPS-05 | dev/env: подготовить изолированное окружение разработки и тестирования (отдельные сеть, БД, volume, env; свои учётные данные) | Запуск целевых тестов в изолированной среде; проверка отсутствия доступа к production env/network/БД | TODO |
+| VPS-07 | STRONG | P0 | VPS-06 | безопасность: проверить разделение dev и production (сеть, БД, volumes, переменные, права) | Список сервисов/сетей/volume без вывода секретов; тест изоляции | TODO |
+| VPS-08 | LIGHT | P1 | VPS-04, VPS-07 | docs: обновить AGENTS.md, ARCHITECTURE.md, HANDOFF.md, TASKS.md и ADR под новую инфраструктуру | `git diff --check`, secret scan; сверка документации с фактической средой | TODO |
+| VPS-09 | LIGHT | P0 | VPS-06, VPS-08 | test: проверить работоспособность локального запуска целевых тестов в новой изолированной среде | `pytest` целевого набора в dev-окружении; зафиксировать команду и результат | TODO |
+
 ## LOCAL — переход обеих очередей на Raspberry Pi (18.12.2026)
 
 Согласованное продолжение организации среды Q-02 в `feature/catalog-foundation`. Все шаги STRONG P0. Только локальные ресурсы, без SSH, переноса production-данных и правок VPS. Откат — revert отдельного шага, остановка только созданных dev-сервисов с сохранением томов; не переключаться автоматически на VPS.
