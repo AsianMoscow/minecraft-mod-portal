@@ -22,9 +22,9 @@ RUN apt-get update \
     && groupadd --gid "${APP_UID}" app \
     && useradd --uid "${APP_UID}" --gid app --create-home --shell /usr/sbin/nologin app
 
-COPY pyproject.toml constraints.txt manage.py ./
-COPY apps ./apps
-COPY config ./config
+COPY --chown=app:app pyproject.toml constraints.txt manage.py ./
+COPY --chown=app:app apps ./apps
+COPY --chown=app:app config ./config
 
 RUN pip install --no-cache-dir . \
     && mkdir -p /app/staticfiles /app/media /app/.private/backups \
