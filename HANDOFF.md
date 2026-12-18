@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · MVP-03/04 DONE (минимальный production).** Релиз `0.2.0` развёрнут на VPS: образ `mmp-web:git-316a74084a2d0dc421178c3a0a50004c0c742020` (revision `316a740`), миграции применены, `collectstatic` — 129 файлов, все 5 контейнеров portal-prod `healthy`; публичный HTTPS smoke с VPS — 200 на `/`, `/catalog/`, `/health/live`, `/health/ready`, `/login/`, `/django-admin/login/`, `/sitemap.xml`, `/static/admin/css/base.css`, 403 на `/control/`, 404 на `/servers/nonexistent/` (серверов в БД пока нет). Backup БД и копии кода 0.1.0 сохранены для отката. Владелец согласовал деплой T-057 после зелёного smoke; push `main`/`develop`/`v0.2.0` в origin не выполнен (нет credentials у Git на Pi) — ожидает решения владельца. В production 0 пользователей — создание администратора ожидает решения владельца (вход в `/login/` и `/django-admin/login/` отдаёт 200, но фактический вход не проверен). AUD-06.8/06.9 остаются в backlog вне минимального гейта. Результатов LIGHT на приёмку нет.
+**18.12.2026 · MVP-03/04 DONE (минимальный production).** Релиз `0.2.0` развёрнут на VPS: образ `mmp-web:git-316a74084a2d0dc421178c3a0a50004c0c742020` (revision `316a740`), миграции применены, `collectstatic` — 129 файлов, все 5 контейнеров portal-prod `healthy`; публичный HTTPS smoke с VPS — 200 на `/`, `/catalog/`, `/health/live`, `/health/ready`, `/login/`, `/django-admin/login/`, `/sitemap.xml`, `/static/admin/css/base.css`, 403 на `/control/`, 404 на `/servers/nonexistent/` (серверов в БД пока нет). Backup БД и копии кода 0.1.0 сохранены для отката. Владелец согласовал деплой T-057 после зелёного smoke. Создан суперпользователь `admin` (`admin@mmp.big-black.store`), начальный пароль — только в root-only файле на VPS `/root/mmp-admin-initial-password.txt` (0600, в чат не выводился); фактический HTTPS-вход проверен: POST `/login/` — 302, `GET /control/` — 200, `GET /django-admin/` — 200. Push `main`/`develop`/`v0.2.0` в origin ожидает добавления GitHub SSH-ключа Pi (`~/.ssh/id_ed25519_github_mmp`) в аккаунт GitHub; remote переключён на `git@github.com:AsianMoscow/minecraft-mod-portal.git`. AUD-06.8/06.9 остаются в backlog вне минимального гейта. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -22,15 +22,15 @@
 | AUD-06.7 · `HEAD` | Блокировки связанных полей: `_normalize_lock_path` допускает `mods.list`/`wipe.last`/`wipe.next`/`gameplay.<key>` (ключ gameplay нормализуется, регистронезависимо), `decide_proposal` поднимает `FieldLocked` при блокировке связанного пути. Тесты `test_lock_related.py` (6 тестов). focused 24 passed, Ruff OK; полный `apps/moderation apps/catalog` — 392 passed. |
 | MVP-01 · `HEAD` | Целевой гейт MVP-модулей: `apps/catalog apps/monitoring apps/dashboard apps/moderation apps/audit apps/core apps/accounts` — **632 passed in 347.72s**. Исправлена регрессия `monitoring.reader.overview` (число запросов KPI теперь не зависит от наличия опубликованных серверов). focused `test_kpi.py apps/monitoring` — 89 passed; Ruff/check/миграции/diff/scan OK. |
 | MVP-02 · `v0.2.0` | Релиз `0.2.0`: release-коммит `443f7dc`, merge в `main` (`316a740`), тег `v0.2.0`, обратный merge в `develop` (`cafdc7d`). `APP_VERSION=0.2.0`; CHANGELOG `[0.2.0] - 2026-12-18`; release-проверки OK (`apps/backup/tests/test_archive.py apps/core` — 17 passed). |
-| MVP-03 / MVP-04 · VPS | `0.2.0` развёрнут на VPS: образ `mmp-web:git-316a740…`, `migrate` + `migrate --check`, `collectstatic` 129 файлов, все 5 контейнеров portal-prod healthy; публичный HTTPS smoke с VPS: 200 на `/`, `/catalog/`, `/health/live`, `/health/ready`, `/login/`, `/django-admin/login/`, `/sitemap.xml`, `/static/admin/css/base.css`; 403 `/control/`, 404 `/servers/nonexistent/`. Backup БД и копии кода/образа 0.1.0 сохранены. Push в origin не выполнен; администратор в production ожидает решения владельца. |
+| MVP-03 / MVP-04 · VPS | `0.2.0` развёрнут на VPS: образ `mmp-web:git-316a740…`, `migrate` + `migrate --check`, `collectstatic` 129 файлов, все 5 контейнеров portal-prod healthy; публичный HTTPS smoke с VPS: 200 на `/`, `/catalog/`, `/health/live`, `/health/ready`, `/login/`, `/django-admin/login/`, `/sitemap.xml`, `/static/admin/css/base.css`; 403 `/control/`, 404 `/servers/nonexistent/`. Backup БД и копии кода/образа 0.1.0 сохранены. Создан суперпользователь `admin`, пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS, не в чате); HTTPS-вход `POST /login/` → 302, `/control/` → 200, `/django-admin/` → 200. Push в origin ожидает добавления GitHub SSH-ключа Pi. |
 
 Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка тестов — локально на Pi. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** завершить административный доступ production: по решению владельца создать администратора (или получить его учётные данные безопасным способом) и проверить фактический вход в `/control/` и `/django-admin/`; после этого — вернуть backlog AUD-06.8/06.9 (откат смешанных предложений, batch) и полный регресс/AUD-13 по плану.
-- **Причина:** MVP-01..MVP-04 закрыты: целевой гейт 632 passed, релиз `0.2.0` развёрнут на VPS, smoke зелёный, все контейнеры healthy; остался только фактический вход администратора и публикация коммитов в origin.
-- **Можно начинать:** после решения владельца по администратору и push.
+- **Задача:** после добавления владельцем GitHub SSH-ключа Pi выполнить `git push origin main develop v0.2.0` и обновить HANDOFF; далее вернуть backlog AUD-06.8/06.9 (откат смешанных предложений, batch) и полный регресс/AUD-13 по плану.
+- **Причина:** MVP-01..MVP-04 закрыты: целевой гейт 632 passed, релиз `0.2.0` развёрнут на VPS, smoke зелёный, все контейнеры healthy, суперпользователь `admin` создан и фактический HTTPS-вход проверен; остался только push коммитов в origin после добавления SSH-ключа.
+- **Можно начинать:** после добавления GitHub SSH-ключа Pi владельцем.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
 ### 🟢 LIGHT — ДОСТУПНА
@@ -44,8 +44,8 @@ Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), 
 - LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
 - T-054 — IN_PROGRESS до браузерных E2E портала (AUD-12); Chromium на Pi работает (LOCAL-05).
 - S13/T-057 — T-057 выполнен (согласование владельца получено, production `0.2.0` развёрнут); S13 остаётся BLOCKED до отдельного решения. T-044b1 отложен.
-- Push `main`, `develop`, тега `v0.2.0` в origin не выполнен: на Pi нет credentials для GitHub (`could not read Username for 'https://github.com'`); нужно решение владельца (push с Windows или настроить доступ).
-- Production: 0 пользователей и 0 серверов; вход администратора фактически не проверен — нужно решение владельца о создании администратора.
+- Push `main`, `develop`, тега `v0.2.0` в origin не выполнен: remote переключён на SSH `git@github.com:AsianMoscow/minecraft-mod-portal.git`, ключ Pi `~/.ssh/id_ed25519_github_mmp` сгенерирован, но ещё не добавлен владельцем в GitHub.
+- Production: суперпользователь `admin` создан, начальный пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS); владельцу нужно сменить пароль после первого входа. Серверов в БД 0 — каталог пока пустой.
 
 ### Правила передачи
 - Обновлять этот блок перед завершением каждой сессии.
