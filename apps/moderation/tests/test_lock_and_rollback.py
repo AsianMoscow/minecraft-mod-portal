@@ -114,7 +114,7 @@ def test_lock_field_permission_and_validation():
     with pytest.raises(PermissionDenied):
         lock_field(user, server.pk, "name")
     with pytest.raises(ValidationError):
-        lock_field(admin, server.pk, "mods.list")
+        lock_field(admin, server.pk, "modpack.name")
     with pytest.raises(NotFound):
         lock_field(admin, 999999, "name")
     lock = lock_field(admin, server.pk, "name", "  причина  ")

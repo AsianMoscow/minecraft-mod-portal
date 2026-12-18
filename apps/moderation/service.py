@@ -20,7 +20,7 @@ from apps.catalog.editor import (
     UpdatedServer,
     apply_approved_patch,
 )
-from apps.catalog.models import Server
+from apps.catalog.models import Server, normalize_feature_key
 from apps.catalog.reader import (
     get_server_feature_value,
     get_server_last_wipe_date,
@@ -54,6 +54,9 @@ MOD_LIST_PATHS = frozenset({"mods.list", "mods"})
 
 # Пути, применяемые как событие вайпа (WipeEvent) через catalog.ServerEditor.
 WIPE_PATHS = frozenset({"wipe.last", "wipe.next"})
+
+# Префикс путей игровых особенностей (GameFeature) — `gameplay.<ключ>`.
+GAMEPLAY_PREFIX = "gameplay."
 
 
 class NotFound(Exception):
@@ -319,9 +322,26 @@ def decide_proposal(
 
 
 def _normalize_lock_path(value: object) -> str:
-    if not isinstance(value, str) or value.strip() not in PATCHABLE_SERVER_FIELDS:
-        raise ValidationError({"field_path": "Поле нельзя заблокировать или путь недопустим."})
-    return value.strip()
+    """Нормализовать путь ручной блокировки: скалярное поле или связанный путь.
+
+    Связанные пути, применяемые через catalog.ServerEditor (mods.list, wipe.*,
+    gameplay.<ключ>), блокируются тем же механизмом ManualFieldLock, что и прямые
+    поля сервера.
+    """
+    error = ValidationError({"field_path": "Поле нельзя заблокировать или путь недопустим."})
+    if not isinstance(value, str):
+        raise error
+    path = value.strip()
+    if path in PATCHABLE_SERVER_FIELDS or path in MOD_LIST_PATHS or path in WIPE_PATHS:
+        return path
+    if path.startswith(GAMEPLAY_PREFIX):
+        key = path[len(GAMEPLAY_PREFIX):]
+        try:
+            normalized_key = normalize_feature_key(key)
+        except ValidationError as exc:
+            raise error from exc
+        return GAMEPLAY_PREFIX + normalized_key
+    raise error
 
 
 def lock_field(
