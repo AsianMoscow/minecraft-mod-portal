@@ -22,12 +22,14 @@ from django.utils import timezone
 from apps.accounts.permissions import require_permission
 from apps.audit.recorder import AuditRecorder
 from apps.catalog.models import (
+    GameFeature,
     Mod,
     Modpack,
     Server,
     ServerLink,
     ServerMod,
     WipeEvent,
+    normalize_feature_key,
     normalize_mod_name,
 )
 from apps.catalog.reader import NotFound, ServerSummary
@@ -84,6 +86,10 @@ _MOD_CHANGE_TYPES = frozenset({"add", "remove", "replace"})
 # Пути, которые трактуются как событие вайпа (WipeEvent), а не скалярное поле.
 _WIPE_PATHS = frozenset({"wipe.last", "wipe.next"})
 _WIPE_CHANGE_TYPES = frozenset({"add", "remove", "replace"})
+
+# Префикс путей игровых особенностей (GameFeature) и допустимые типы изменений.
+_GAMEPLAY_PREFIX = "gameplay."
+_GAMEPLAY_CHANGE_TYPES = frozenset({"add", "remove", "replace"})
 
 
 def _require_admin(actor_admin_id: object) -> int:
@@ -270,6 +276,45 @@ def _apply_wipes(server: Server, wipe_ops: Mapping[str, dict[str, Any]]) -> None
                 raise ValidationError({path: "Нет события вайпа для замены."})
             setattr(target, date_field, new_date)
             target.save()
+
+
+def _clean_gameplay_patch(key: str, value: object) -> dict[str, Any]:
+    """Нормализовать одно изменение игровой особенности в ``{change_type, key, value?}``."""
+    feature_key = key[len(_GAMEPLAY_PREFIX):]
+    try:
+        normalized_key = normalize_feature_key(feature_key)
+    except ValidationError as exc:
+        raise ValidationError({key: "Некорректный ключ особенности."}) from exc
+    if not isinstance(value, Mapping):
+        raise ValidationError({key: "Изменение особенности должно быть объектом."})
+    change = value.get("change_type")
+    if change not in _GAMEPLAY_CHANGE_TYPES:
+        raise ValidationError({key: "Недопустимый тип изменения особенности."})
+    if change == "remove":
+        return {"change_type": change, "key": normalized_key}
+    after = value.get("after")
+    if change == "add" and after is None:
+        raise ValidationError({key: "add требует after (значение)."})
+    if change == "replace" and (after is None or value.get("before") is None):
+        raise ValidationError({key: "replace требует before и after."})
+    if not isinstance(after, str) or not after.strip():
+        raise ValidationError({key: "Значение особенности должно быть непустой строкой."})
+    return {"change_type": change, "key": normalized_key, "value": after.strip()}
+
+
+def _apply_gameplay(server: Server, gameplay_ops: Mapping[str, dict[str, Any]]) -> None:
+    """Применить операции над игровыми особенностями (add/replace/remove) в БД."""
+    for op in gameplay_ops.values():
+        change = op["change_type"]
+        key = op["key"]
+        if change == "remove":
+            GameFeature.objects.filter(server=server, key=key).delete()
+            continue
+        GameFeature.objects.update_or_create(
+            server=server,
+            key=key,
+            defaults={"value": op["value"]},
+        )
 
 
 def _summary_for(server: Server) -> ServerSummary:
@@ -509,16 +554,19 @@ def apply_approved_patch(
     mods_path: str | None = None
     mods_ops: list[dict[str, Any]] | None = None
     wipe_ops: dict[str, dict[str, Any]] = {}
+    gameplay_ops: dict[str, dict[str, Any]] = {}
     for key, value in patch.items():
         if key in _MOD_LIST_PATHS:
             mods_path = key
             mods_ops = _clean_mods_patch(value)
         elif key in _WIPE_PATHS:
             wipe_ops[key] = _clean_wipe_patch(value)
+        elif key.startswith(_GAMEPLAY_PREFIX):
+            gameplay_ops[key] = _clean_gameplay_patch(key, value)
         else:
             scalar_patch[key] = value
     data = _clean_payload(scalar_patch)
-    if not data and mods_ops is None and not wipe_ops:
+    if not data and mods_ops is None and not wipe_ops and not gameplay_ops:
         raise ValidationError({"patch": "Нужно изменить хотя бы одно поле."})
     allowed_paths = frozenset(
         path for path in context.accepted_paths if isinstance(path, str)
@@ -527,6 +575,7 @@ def apply_approved_patch(
         set(data)
         | ({mods_path} if mods_path is not None else set())
         | set(wipe_ops)
+        | set(gameplay_ops)
     )
     if not applied_paths.issubset(allowed_paths):
         raise PermissionDenied("Патч содержит поля, не одобренные модерацией.")
@@ -534,6 +583,7 @@ def apply_approved_patch(
         sorted(data)
         + ([mods_path] if mods_path is not None else [])
         + sorted(wipe_ops)
+        + sorted(gameplay_ops)
     )
     audit_request_id = (
         f"catalog.apply_approved_patch:{target_proposal_id}:"
@@ -553,6 +603,8 @@ def apply_approved_patch(
             _apply_mods(server, mods_ops)
         if wipe_ops:
             _apply_wipes(server, wipe_ops)
+        if gameplay_ops:
+            _apply_gameplay(server, gameplay_ops)
         server.full_clean()
         update_kwargs: dict[str, Any] = dict(data)
         update_kwargs.update(version=F("version") + 1, updated_at=timezone.now())

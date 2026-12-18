@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · AUD-06.4 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-06.4. AUD-03 закрыт; AUD-06.1 (таксономия), AUD-06.3 (`mods.list`) и AUD-06.4 (wipes) выполнены; gameplay в работе, modpack/links отложены как спорные. Результатов LIGHT на приёмку нет.
+**18.12.2026 · AUD-06.5 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-06.5. AUD-03 закрыт; AUD-06.1 (таксономия), AUD-06.3 (`mods.list`), AUD-06.4 (wipes) и AUD-06.5 (gameplay) выполнены; остаются 06.6 частичное принятие, 06.7 блокировки связанных полей, 06.8 откат, 06.9 batch; modpack/links отложены как спорные. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -17,13 +17,14 @@
 | AUD-06.1 · `HEAD` | Таксономия связанных полей: `mods.list`→ServerMod+Mod, `wipe.last/next`→WipeEvent, `gameplay.<key>`→GameFeature; `modpack.name/loader` и `source.link` отложены (BLOCKED, спорная семантика). Документация в SPEC §16. |
 | AUD-06.3 · `HEAD` | Применение/откат `mods.list`: add/remove/replace через `apply_approved_patch` (remove удаляет только связь ServerMod, мод остаётся; replace обновляет версию), `_build_patch` и `revert_decision` поддерживают операции модов. `apps/moderation apps/catalog` — 367 passed, check/миграции/Ruff/diff/scan OK. |
 | AUD-06.4 · `HEAD` | Применение/откат `wipe.last`/`wipe.next`: `_server_current_value` читает дату вайпа через `catalog.reader.get_server_last_wipe_date`/`get_server_next_wipe_date` (гранулярность дня), `apply_approved_patch` применяет add/replace/remove по `WipeEvent` (UTC-aware datetime), `_build_patch`/`revert_decision` формируют и обращают операции вайпов (`_reverse_change`). `apps/moderation apps/catalog` — 374 passed, focused 32 passed, check/миграции/Ruff/diff/scan OK. |
+| AUD-06.5 · `HEAD` | Применение/откат `gameplay.<key>`: `_server_current_value` читает значение через `catalog.reader.get_server_feature_value`, `apply_approved_patch` применяет add/replace/remove по `GameFeature`, `_build_patch`/`revert_decision` формируют и обращают операции. `apps/moderation apps/catalog` — 380 passed, focused 38 passed, check/миграции/Ruff/diff/scan OK. |
 
 Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-06.5 — применение/откат `gameplay.<key>` (починить `_server_current_value` для `gameplay.*`, сейчас возвращает None → diff всегда add); затем 06.6 частичное принятие, 06.7 блокировки связанных полей, 06.8 откат, 06.9 batch.
-- **Причина:** AUD-06.3 (mods.list) и AUD-06.4 (wipes) закрыты; gameplay — следующий определённый связанный тип с известным дефектом `_server_current_value`.
+- **Задача:** AUD-06.6 — частичное принятие связанных полей (проверить, что подмножество `accepted_paths` корректно применяет только одобренные типы и не трогает остальные); затем 06.7 блокировки связанных полей (`_normalize_lock_path`), 06.8 откат каждого типа (уже частично), 06.9 batch.
+- **Причина:** AUD-06.3 (mods.list), AUD-06.4 (wipes) и AUD-06.5 (gameplay) закрыты; частичное принятие и блокировки связанных полей — следующие определённые шаги.
 - **Можно начинать:** ДА.
 
 ### 🟢 LIGHT — ДОСТУПНА

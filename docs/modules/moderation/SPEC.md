@@ -147,15 +147,15 @@ Typed diff scalar/sets/modversions, same fingerprint dedup, idempotency, admin p
 - `wipe.last` → `WipeEvent(status=OCCURRED, occurred_at)`. Цель — последний OCCURRED-вайп (max `occurred_at`, затем max pk) или новый.
 - `wipe.next` → `WipeEvent(status=ANNOUNCED, announced_for)`. Цель — ближайший ANNOUNCED-вайп (min `announced_for`, затем min pk) или новый.
 - `add` → создать событие; `replace` → обновить дату; `remove` → удалить событие.
-- Требует исправления `_server_current_value` (сейчас для `wipe.*` возвращает `None`, из-за чего diff всегда `add`).
+- **Статус: DONE (AUD-06.4)** — `_server_current_value` читает дату через `catalog.reader.get_server_last_wipe_date`/`get_server_next_wipe_date` (гранулярность дня), `apply_approved_patch` применяет add/replace/remove по `WipeEvent` (UTC-aware datetime), `revert_decision` обращает операции. Проверено `apps/moderation apps/catalog` — 374 passed.
 
 ### 16.4 `gameplay.<key>` (kind=scalar) → `GameFeature`
 
-- `add` → `GameFeature.objects.create(server, key=<key>, value=<value>)`.
+- `add` → создать `GameFeature(server, key, value)` (или обновить значение при гонке).
 - `replace` → обновить `value`.
 - `remove` → удалить `GameFeature(server, key)`.
 - Ключ нормализуется `normalize_feature_key`; хранится как `gameplay.<key>` в FieldDiff.field_path.
-- Требует исправления `_server_current_value` (сейчас для `gameplay.*` возвращает `None`).
+- **Статус: DONE (AUD-06.5)** — `_server_current_value` читает значение через `catalog.reader.get_server_feature_value(server_id, key)`, `apply_approved_patch` применяет add/replace/remove по `GameFeature`, `revert_decision` обращает операции. Проверено `apps/moderation apps/catalog` — 380 passed.
 
 ### 16.5 Отложенные пути (BLOCKED, требуют решения владельца)
 

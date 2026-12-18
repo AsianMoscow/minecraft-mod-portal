@@ -22,6 +22,7 @@ from apps.catalog.editor import (
 )
 from apps.catalog.models import Server
 from apps.catalog.reader import (
+    get_server_feature_value,
     get_server_last_wipe_date,
     get_server_mods_snapshot,
     get_server_next_wipe_date,
@@ -155,6 +156,20 @@ def _build_patch(
             ]
             continue
         if path in WIPE_PATHS:
+            if len(entries) != 1:
+                raise ValidationError(
+                    {
+                        "accepted_field_paths": f"Поле {path!r} должно иметь одно изменение."
+                    }
+                )
+            diff = entries[0]
+            patch[path] = {
+                "change_type": diff.change_type,
+                "before": diff.before_value,
+                "after": diff.after_value,
+            }
+            continue
+        if path.startswith("gameplay."):
             if len(entries) != 1:
                 raise ValidationError(
                     {
@@ -477,6 +492,22 @@ def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
                 }
                 reverse_diffs.append((path, reverse_change, before_value, after_value))
                 continue
+            if path.startswith("gameplay."):
+                if len(entries) != 1:
+                    raise ValidationError(
+                        {"accepted_paths": f"Поле {path!r} должно иметь одно изменение."}
+                    )
+                diff = entries[0]
+                reverse_change, before_value, after_value = _reverse_change(
+                    diff.change_type, diff.before_value, diff.after_value
+                )
+                patch[path] = {
+                    "change_type": reverse_change,
+                    "before": before_value,
+                    "after": after_value,
+                }
+                reverse_diffs.append((path, reverse_change, before_value, after_value))
+                continue
             if path not in PATCHABLE_SERVER_FIELDS:
                 raise ValidationError({"accepted_paths": f"Поле {path!r} нельзя откатить."})
             if len(entries) != 1:
@@ -628,6 +659,8 @@ def _server_current_value(server: Server, field_key: str) -> Any:
         return get_server_last_wipe_date(server.pk)
     if field_key == "wipe.next":
         return get_server_next_wipe_date(server.pk)
+    if field_key.startswith("gameplay."):
+        return get_server_feature_value(server.pk, field_key[len("gameplay."):])
     return None
 
 

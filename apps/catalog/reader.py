@@ -26,6 +26,7 @@ from apps.catalog.models import (
     ServerLink,
     ServerMod,
     WipeEvent,
+    normalize_feature_key,
     normalize_mod_name,
 )
 
@@ -565,6 +566,23 @@ def get_server_next_wipe_date(server_id: int) -> str | None:
         .first()
     )
     return announced_for.date().isoformat() if announced_for is not None else None
+
+
+def get_server_feature_value(server_id: int, key: str) -> str | None:
+    """Значение игровой особенности по ключу или None.
+
+    Внутренний снимок для сравнения в модерации; публичная выдача отдельно
+    проверяет видимость. Ключ нормализуется как ``normalize_feature_key``.
+    """
+    try:
+        normalized = normalize_feature_key(key)
+    except ValidationError:
+        return None
+    return (
+        GameFeature.objects.filter(server_id=server_id, key=normalized)
+        .values_list("value", flat=True)
+        .first()
+    )
 
 
 def get_server_detail(
