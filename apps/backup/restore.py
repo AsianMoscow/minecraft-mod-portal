@@ -273,4 +273,4 @@ def restore_database(sql_path: str | Path, database_name: str) -> None:
     except OSError as exc:
         raise RestoreError("restore_unavailable") from exc
     if completed.returncode != 0:
-        raise RestoreError(f"restore_failed: {completed.stderr[-2000:]}")
+        raise RestoreError("restore_failed")
