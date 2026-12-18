@@ -24,7 +24,7 @@
 
 ## 5. Модель данных, миграции и индексы
 
-`Server(id,slug,name,edition,minecraft_version,description,logo,visibility,version)`, `Endpoint(server_id,host,port,edition,is_primary)`, `Modpack(loader,name,version?,download_url?)`, `Mod`, `ServerMod`, `WipeEvent(occurred_at?,announced_for?,status)`, `GameFeature(key,value)`, `ServerLink`, `MediaAsset`. Unique slug; нормализованный список модов; внешние URL валидировать; soft archive сохраняет исторические связи.
+`Server(id,slug,name,edition,minecraft_version,description,logo,visibility,version)`, `Endpoint(server_id,hostname,port,edition,is_primary)` (`hostname` — DNS-имя, IPv4 или IPv6; порт отдельно; без сетевых запросов при сохранении), `Modpack(loader,name,version?,download_url?)`, `Mod`, `ServerMod`, `WipeEvent(occurred_at?,announced_for?,status)`, `GameFeature(key,value)`, `ServerLink`, `MediaAsset`. Unique slug; нормализованный список модов; внешние URL валидировать; soft archive сохраняет исторические связи.
 
 **Миграции:** выполнять в отдельном атомарном шаге; индексировать реальные запросы, `makemigrations --check --dry-run` и `migrate` в dev. Для удаления/пересоздания данных готовить план отката, не накатывать миграцию в production без approval.
 
@@ -87,7 +87,8 @@ Models/constraints, Security admin-only для POST/HTMX, selectors query/pagina
 Критерий/проверка: Тест last/next/history, media link validation.  
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
-**CATALOG-04 — Создать ServerReader.v1.**  
+**CATALOG-04 — Создать ServerReader.v1.**
+Внутренний `get_server_mods_snapshot` отдаёт моды любой карточки для сравнения в модерации; публичный reader сначала проверяет публикацию.
 Ожидаемый результат: Пагинация и selectors.  
 Критерий/проверка: Контрактные тесты фильтров и пустых значений.  
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**

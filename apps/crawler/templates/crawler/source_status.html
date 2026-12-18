@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Источник обхода — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Источник обхода</h1>
+  <dl class="server-facts">
+    <div><dt>Сервер</dt><dd>{{ source.server.name }}</dd></div>
+    <div><dt>URL</dt><dd>{{ source.url }}</dd></div>
+    <div><dt>Одобрен</dt><dd>{% if source.is_approved %}да{% else %}нет{% endif %}</dd></div>
+    <div><dt>Включён</dt><dd>{% if source.enabled %}да{% else %}нет{% endif %}</dd></div>
+  </dl>
+  <form method="post" action="{% url 'crawler:manual-refresh' source.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit">Запустить обход вручную</button>
+  </form>
+  {% if runs %}
+  <h2>Последние задания</h2>
+  <ul class="server-list">
+    {% for run in runs %}
+    <li>
+      <a href="{% url 'crawler:run-status' run.pk %}">Задание #{{ run.pk }}</a>
+      <span>{{ run.get_outcome_display }} · {{ run.started_at|date:"Y-m-d H:i:s T" }}</span>
+      {% if run.error_code %}<span class="muted">Ошибка: {{ run.error_code }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Заданий обхода пока нет.</p>
+  {% endif %}
+</div>
+{% endblock %}

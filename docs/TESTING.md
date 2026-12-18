@@ -1,6 +1,6 @@
 # TESTING.md — стратегия тестирования
 
-**Тесты пока не реализованы.** Эти требования определяют, что агент создаёт в процессе разработки.
+Тесты реализованы в `apps/*/tests/`; приведённые ниже требования задают стратегию и качество при добавлении новых проверок.
 
 ## Слои
 
@@ -51,6 +51,8 @@ dc run --rm --no-deps web python manage.py makemigrations --check --dry-run
 Проверка health 503 (интеграционно, только dev): остановить `redis` в `portal-dev`, `curl http://localhost:<dev-port>/health/ready` → 503 `redis: false`; запустить обратно → 200.
 
 Локально (Windows, Python 3.12 venv): `py -3.12 -m venv .venv`, `.venv\Scripts\python -m pip install -e ".[dev]"`, затем `.venv\Scripts\python -m pytest` (часть тестов требует PostgreSQL, поэтому полный прогон — в `portal-dev`), `manage.py check`, `.venv\Scripts\ruff check .`.
+
+На Raspberry Pi без Docker/root и без production-БД (2026-12-17): `bash scripts/check-local.sh` — создаёт временный PostgreSQL через `pg_virtualenv` и временный Redis на одноразовом unix-сокете, очищает переменные production/dev и последовательно запускает `manage.py check`, `makemigrations --check --dry-run --no-input`, полный `pytest`, `ruff check --no-cache .`; временные кластер/сокет удаляются при выходе. Можно передать аргументы pytest: `bash scripts/check-local.sh apps/catalog`.
 
 Версии зависимостей зафиксированы в `pyproject.toml` и `constraints.txt` (используется в `Dockerfile` через `PIP_CONSTRAINT`). Каждый запуск фиксировать в TASKS/HANDOFF.
 

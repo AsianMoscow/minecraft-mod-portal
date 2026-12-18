@@ -1,7 +1,7 @@
 # Модуль `knowledge` — База знаний о модах, модпаках и серверах
 
-**Статус:** техническое задание v0.1 (проект), программная реализация отсутствует.  
-**Дата:** 2026-12-17.  
+**Статус:** техническое задание v0.1; модели и ревизии реализованы в T-041, безопасный рендер и шаблон статьи — в T-042, публичные страницы, поиск и sitemap — в T-043, редактор — следующий шаг.
+**Дата:** 2026-12-17.
 **Приоритет:** AGENTS.md → ARCHITECTURE.md → CONTRACTS.md → это ТЗ.
 
 ## 1. Назначение и бизнес-цель
@@ -24,7 +24,7 @@ Visitor/user читают опубликованные статьи; админ�
 
 ## 5. Модель данных, миграции и индексы
 
-`Article(id,slug,title,summary,body,category_id,author_id,status,published_at,updated_at,version)`, `ArticleRevision(article_id,number,body,editor_id,created_at,reason?)`, `Category(id,slug,title,parent_id?)`, `ArticleServerRef(article_id,server_id?)` как документированная read-only связь. Уникальность slug, даты UTC, safe Markdown/rich-text render.
+`Article(id,slug,title,summary,body,category_id,author_id,status,published_at,updated_at,version)`, `ArticleRevision(article_id,revision_number,author_id,content_snapshot,created_at,reason?)`, `Category(id,slug,name,parent_id?)`, `ArticleServerRef(article_id,server_id?)` как документированная read-only связь. Уникальность slug, даты UTC, safe Markdown/rich-text render.
 
 **Миграции:** выполнять в отдельном атомарном шаге; индексировать реальные запросы, `makemigrations --check --dry-run` и `migrate` в dev. Для удаления/пересоздания данных готовить план отката, не накатывать миграцию в production без approval.
 
@@ -72,34 +72,34 @@ Article draft/public visibility, revision conflict, sanitizer XSS, category tree
 
 Каждый пункт ниже — **не больше одного малого проверяемого Git-коммита**. При увеличении объёма — **дробить дальше** в TASKS.md. Статус всех пунктов: `TODO`; проверка ещё не проводилась.
 
-**KNOWLEDGE-01 — Создать Article/Revision/Category models.**  
-Ожидаемый результат: Миграция и unique slug.  
-Критерий/проверка: Unit draft/version/category constraints.  
+**KNOWLEDGE-01 — Создать Article/Revision/Category models.**
+Ожидаемый результат: Миграция и unique slug.
+Критерий/проверка: Unit draft/version/category constraints.
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-041).**
+
+**KNOWLEDGE-02 — Реализовать admin editor, draft, publish.**
+Ожидаемый результат: Сервис и ревизии.
+Критерий/проверка: Permissions + version conflict tests.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
-**KNOWLEDGE-02 — Реализовать admin editor, draft, publish.**  
-Ожидаемый результат: Сервис и ревизии.  
-Критерий/проверка: Permissions + version conflict tests.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+**KNOWLEDGE-03 — Подключить безопасный markdown renderer.**
+Ожидаемый результат: Sanitized HTML pipeline.
+Критерий/проверка: XSS fixture tests.
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-042).** Реализованы `render_markdown`, `sanitize_html`, фильтр `render_markdown`; 20 тестов XSS/allowlist/markdown, `bash scripts/check-local.sh apps/knowledge` — 30 passed.
 
-**KNOWLEDGE-03 — Подключить безопасный markdown renderer.**  
-Ожидаемый результат: Sanitized HTML pipeline.  
-Критерий/проверка: XSS fixture tests.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+**KNOWLEDGE-04 — Сделать шаблон статьи и категории.**
+Ожидаемый результат: Индексируемые публичные страницы.
+Критерий/проверка: HTTP 200/404 и no-JS tests.
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-042, T-043).** Реализованы шаблоны статьи и категории, публичные маршруты `/knowledge/`, `/knowledge/category/<slug>/`, `/knowledge/<slug>/`, HTTP 200/404, canonical; тесты `test_views.py`.
 
-**KNOWLEDGE-04 — Сделать шаблон статьи и категории.**  
-Ожидаемый результат: Индексируемые публичные страницы.  
-Критерий/проверка: HTTP 200/404 и no-JS tests.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+**KNOWLEDGE-05 — Добавить поиск и sitemap/canonical.**
+Ожидаемый результат: Search page и sitemap.
+Критерий/проверка: Integration pagination/SEO.
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-043).** Поиск и пагинация реализованы, `sitemap.xml` содержит только опубликованные статьи, canonical есть на списке, категории и статье; `bash scripts/check-local.sh apps/knowledge` — 47 passed.
 
-**KNOWLEDGE-05 — Добавить поиск и sitemap/canonical.**  
-Ожидаемый результат: Search page и sitemap.  
-Критерий/проверка: Integration pagination/SEO.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
-
-**KNOWLEDGE-06 — Связать статьи с сервером и комментариями.**  
-Ожидаемый результат: Контрактные links/selectors.  
-Критерий/проверка: Regression catalog+community, no cross-app writes.  
+**KNOWLEDGE-06 — Связать статьи с сервером и комментариями.**
+Ожидаемый результат: Контрактные links/selectors.
+Критерий/проверка: Regression catalog+community, no cross-app writes.
 Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
 
 

@@ -1,0 +1,18 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Пользователи — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Пользователи</h1>
+  {% if users %}
+  <div class="table-scroll"><table class="data-table">
+    <caption>Зарегистрированные пользователи</caption>
+    <thead><tr><th>ID</th><th>Логин</th><th>Email</th><th>Роль</th><th>Активен</th><th>Создан</th></tr></thead>
+    <tbody>
+    {% for item in users %}
+      <tr><td>{{ item.id }}</td><td>{{ item.username }}</td><td>{{ item.email }}</td><td>{{ item.role }}</td><td>{{ item.is_active|yesno:"Да,Нет" }}</td><td>{{ item.date_joined|date:"Y-m-d H:i" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Пользователей пока нет.</p>{% endif %}
+</section>
+{% endblock %}

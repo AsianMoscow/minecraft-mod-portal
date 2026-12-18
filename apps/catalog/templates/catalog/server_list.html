@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Каталог серверов — Minecraft Mod Portal{% endblock %}
+{% block meta_description %}<meta name="description" content="Каталог опубликованных модовых Minecraft-серверов: издание, версия, загрузчик, моды и мониторинг.">{% endblock %}
+{% block extra_head %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
+
+{% block content %}
+  <div class="catalog-head">
+    <div>
+      <h1>Каталог серверов</h1>
+      <p class="muted">Опубликованные модовые Minecraft-серверы. Фильтры и страницы сохраняются в адресе — ссылкой можно поделиться.</p>
+    </div>
+  </div>
+
+  <form class="card catalog-filters" method="get" action="{% url 'catalog:list' %}" role="search" aria-label="Фильтры каталога" hx-get="{% url 'catalog:list' %}" hx-target="#catalog-results-region" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#catalog-loading" hx-disabled-elt="find button[type='submit']">
+    <div class="filter-grid">
+      <div class="field">
+        <label for="id_edition">Издание</label>
+        <select id="id_edition" name="edition">
+          <option value="">Любое</option>
+          <option value="java"{% if bound.edition == "java" %} selected{% endif %}>Java</option>
+          <option value="bedrock"{% if bound.edition == "bedrock" %} selected{% endif %}>Bedrock</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="id_minecraft_version">Версия Minecraft</label>
+        <input id="id_minecraft_version" name="minecraft_version" type="text" value="{{ bound.minecraft_version }}" placeholder="Например, 1.21.1">
+      </div>
+      <div class="field">
+        <label for="id_loader">Загрузчик</label>
+        <input id="id_loader" name="loader" type="text" value="{{ bound.loader }}" placeholder="Fabric, Forge, NeoForge">
+      </div>
+      <div class="field">
+        <label for="id_mod">Мод</label>
+        <input id="id_mod" name="mod" type="text" value="{{ bound.mod }}" placeholder="Например, Sodium">
+      </div>
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-primary" type="submit">Показать</button>
+      <a class="btn btn-ghost" href="{% url 'catalog:list' %}">Сбросить</a>
+    </div>
+  </form>
+
+  <p id="catalog-loading" class="muted htmx-indicator" role="status" aria-live="polite">Загрузка результатов…</p>
+
+  {% include "catalog/_server_results.html" %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'core/js/htmx.min.js' %}" defer></script>
+{% endblock %}

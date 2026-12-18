@@ -1,0 +1,116 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Предложение #{{ proposal.pk }} — Модерация{% endblock %}
+{% block content %}
+<p><a href="{% url 'moderation:proposal-list' %}">← К очереди предложений</a></p>
+
+<section class="card">
+  <h1>Предложение #{{ proposal.pk }}: {{ proposal.server.name }}</h1>
+  <p>
+    Статус: <span class="badge{% if proposal.status == 'conflicted' %} badge-warning{% elif proposal.status == 'accepted' or proposal.status == 'partially_accepted' %} badge-success{% elif proposal.status == 'rejected' %} badge-danger{% endif %}">{{ status_label }}</span>
+  </p>
+  {% if error_message %}
+  <div class="error-box" role="alert">{{ error_message }}</div>
+  {% endif %}
+  {% if version_mismatch %}
+  <p class="error-box" role="alert">Версия карточки сервера изменилась с момента подготовки предложения: в предложении {{ proposal.base_version }}, сейчас у сервера {{ proposal.server.version }}. Применение возможно только после проверки актуальности.</p>
+  {% endif %}
+
+  <div class="proposal-meta muted">
+    <span>Сервер: <a href="{% url 'server-detail' proposal.server.slug %}">{{ proposal.server.name }}</a></span>
+    <span>Версия при подготовке: {{ proposal.base_version }}</span>
+    <span>Текущая версия: {{ proposal.server.version }}</span>
+    <span>Создано: {{ proposal.created_at|date:"Y-m-d H:i:s" }} UTC</span>
+  </div>
+
+  <h2>Источник</h2>
+  {% if source_run %}
+  <p>
+    Запуск обхода #{{ source_run.pk }} ({{ source_run.get_outcome_display }}),
+    {% if source_urls %}Страницы обхода: <span class="break">{{ source_urls|join:", " }}</span>
+    {% elif source_run.source_id %}Адрес в настройках: <span class="break">{{ source_run.source.url }}</span>
+    {% else %}URL источника недоступен.{% endif %}
+  </p>
+  {% if source_run.completed_at %}<p class="muted">Завершён: {{ source_run.completed_at|date:"Y-m-d H:i:s" }} UTC</p>{% endif %}
+  {% else %}
+  <p class="muted" role="status">Источник: нет данных о запуске веб-паука.</p>
+  {% endif %}
+
+  <h2>Изменения «было → стало»</h2>
+  {% if diff_rows %}
+  <ul class="diff-list">
+    {% for row in diff_rows %}
+    <li>
+      <div>
+        <strong>{{ row.field_label }}</strong>
+        <code>{{ row.field_path }}</code>
+        <span class="badge">{{ row.change_type_label }}</span>
+        {% if row.lock %}<span class="badge badge-warning">Заблокировано вручную: {{ row.lock.locked_by.username }}</span>{% endif %}
+      </div>
+      <div class="diff-grid">
+        <div class="diff-side">
+          <h3>Было</h3>
+          <p class="diff-value">{{ row.before }}</p>
+        </div>
+        <div class="diff-side">
+          <h3>Стало</h3>
+          <p class="diff-value">{{ row.after }}</p>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted" role="status">Изменений в предложении нет.</p>
+  {% endif %}
+
+  {% if proposal.status == 'pending' or proposal.status == 'conflicted' %}
+  <h2>Решение</h2>
+  <form method="post" action="{% url 'moderation:proposal-decide' proposal.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="expected_server_version" value="{{ expected_server_version }}">
+    <p class="muted">Отметьте поля, которые нужно принять. Если отмечены все поля, предложение будет принято полностью; если часть — принято частично. Кнопка «Отклонить» отклоняет предложение целиком.</p>
+    {% for row in diff_rows %}
+    <label class="field-choice">
+      <input type="checkbox" name="accepted_paths" value="{{ row.field_path }}"{% if row.checked %} checked{% endif %}>
+      <span>{{ row.field_label }} (<code>{{ row.field_path }}</code>)</span>
+    </label>
+    {% endfor %}
+    <div class="form-row">
+      <label for="decision_note">Комментарий к решению</label>
+      <textarea id="decision_note" name="decision_note" maxlength="2000">{{ decision_note }}</textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit" name="action" value="accept">Принять отмеченные</button>
+      <button class="btn btn-danger" type="submit" name="action" value="reject">Отклонить</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="muted">Предложение уже рассмотрено. Решение зафиксировано в истории ниже.</p>
+  {% endif %}
+
+  <h2>История решений</h2>
+  {% if decisions %}
+  <ul class="proposal-list">
+    {% for item in decisions %}
+    <li>
+      <div>
+        <strong>{{ item.decision_label }}</strong>
+        <span class="badge">{{ item.decision.decision_type }}</span>
+      </div>
+      <div class="proposal-meta">
+        <span>{% if item.decision.reviewer %}Проверяющий: {{ item.decision.reviewer.username }}{% else %}Проверяющий: не указан{% endif %}</span>
+        <span>Время: {{ item.decision.decided_at|date:"Y-m-d H:i:s" }} UTC</span>
+        {% if item.decision.resulting_server_version %}<span>Версия сервера после решения: {{ item.decision.resulting_server_version }}</span>{% endif %}
+      </div>
+      {% if item.decision.accepted_paths %}
+      <div>Принятые поля: {{ item.decision.accepted_paths|join:", " }}</div>
+      {% endif %}
+      {% if item.decision.reason %}<div>Комментарий: {{ item.decision.reason }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted" role="status">Решений по предложению пока нет.</p>
+  {% endif %}
+</section>
+{% endblock %}

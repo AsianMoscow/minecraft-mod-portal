@@ -10,7 +10,16 @@ ARG APP_UID=10001
 
 WORKDIR /app
 
-RUN groupadd --gid "${APP_UID}" app \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid "${APP_UID}" app \
     && useradd --uid "${APP_UID}" --gid app --create-home --shell /usr/sbin/nologin app
 
 COPY pyproject.toml constraints.txt manage.py ./
@@ -18,8 +27,8 @@ COPY apps ./apps
 COPY config ./config
 
 RUN pip install --no-cache-dir . \
-    && mkdir -p /app/staticfiles /app/media \
-    && chown -R app:app /app/staticfiles /app/media
+    && mkdir -p /app/staticfiles /app/media /app/.private/backups \
+    && chown -R app:app /app/staticfiles /app/media /app/.private
 
 USER app
 

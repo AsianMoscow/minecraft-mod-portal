@@ -19,17 +19,17 @@ GET главной, входа, отсутствующей страницы и C
 
 ## Организация окружений
 
-На одном Linux VPS работают два изолированных Compose-проекта:
+Целевая схема по ADR-0007: разработка на Raspberry Pi, VPS только для production. Для разработки не нужен SSH.
 
 - `portal-prod` — production на `https://portal.example.org` (`compose.prod.yaml`, `.env`, web на `localhost:<prod-port>`, образ `mmp-web:<MMP_IMAGE_TAG>`).
-- `portal-dev` — разработка и тесты (`compose.dev.yaml`, `.env.dev`, web на `localhost:<dev-port>`, образ `mmp-web:dev`, БД `mmp_dev`).
+- `portal-dev` — локальный стенд (`compose.dev.yaml`, `.env.dev`, web только на `127.0.0.1:8002`, БД `mmp_dev`). Для изолированных проверок без Docker из корня: `bash scripts/check-local.sh apps/core` или без аргументов для полного набора. Нужны `.venv` с dev-зависимостями, PostgreSQL с `pg_virtualenv`, `pg_dump`, `psql` и `redis-server`.
 
 У каждого проекта собственные сеть, volume PostgreSQL, файл окружения и тестовые данные. nginx на хосте терминирует HTTPS и проксирует запросы на loopback-порт web. Эксплуатационные реквизиты VPS хранятся в приватной ops-документации вне публичного репозитория.
 
 ## Секреты и сеть
 
 - Наружу публикуются только 80/443 (nginx). БД и Redis не публикуют порты на хост.
-- Секреты — только в `.env`/`.env.dev` на сервере (`chmod 600`), вне Git. В репозитории — `.env.example` и `.env.dev.example` с заглушками.
+- Секреты — `.env` только на VPS, `.env.dev` только на локальной машине (`chmod 600`), вне Git. В репозитории — `.env.example` и `.env.dev.example` с заглушками.
 - Образы с фиксированными версиями зависимостей (`constraints.txt`, `PIP_CONSTRAINT` в `Dockerfile`); приложение работает под непривилегированным пользователем `app` (UID 10001).
 
 ## Конфигурация окружения
@@ -90,7 +90,7 @@ curl -fsS "${PORTAL_URL:?set HTTPS origin}/health/ready"
 
 - Ручной логический бэкап БД: создать новый каталог вне проекта `mkdir -m 700 "$BACKUP_DIR"`, затем `bash scripts/backup.sh "$BACKUP_DIR" -p portal-prod -f compose.prod.yaml`. Архив `backup.sql.gz` (0600) заменяется атомарно после успешного дампа и `gzip -t`. Для сохранения поколений использовать разные каталоги. Владельцы и ACL не переносятся.
 - REV-04: только изолированный тест, новая пустая БД под другой ролью. `set -eo pipefail`, `gzip -t "$dump"`, затем `gzip -dc "$dump" | psql -X -v ON_ERROR_STOP=1 -U "$role" -d "$db"`. Направить тестовое приложение на эту БД, проверить `python manage.py migrate --check`, маркер через ORM и контрольные суммы пользователей и миграций. При ошибке не использовать частичный результат.
-- Полноценный экспорт данных по кнопке (модуль `backup`) — отдельная будущая задача; до его реализации ручной `pg_dump` + инструкция восстановления.
+- Полноценный экспорт данных по кнопке (модуль `backup`): `/control/backup/`, кнопка «Скачать все данные»; проверка и восстановление — в `docs/BACKUP_RESTORE.md`.
 - S08: в dev после `--force-recreate` изменился ID контейнера БД, том и маркер сохранились.
 
 ## Надёжность и наблюдение

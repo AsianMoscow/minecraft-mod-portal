@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}База знаний — Minecraft Mod Portal{% endblock %}
+
+{% block extra_head %}
+  {% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
+{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Навигация по разделу">
+    <ol>
+      <li><a href="{% url 'home' %}">Главная</a></li>
+      <li aria-current="page">База знаний</li>
+    </ol>
+  </nav>
+
+  <h1>База знаний</h1>
+
+  {% if errors %}
+    <div class="error-box" role="alert">
+      {% for error in errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  <form class="catalog-filters" method="get" action="{% url 'knowledge:article-list' %}" role="search">
+    <div>
+      <label for="knowledge-q">Поиск по статьям</label>
+      <input id="knowledge-q" name="q" type="search" value="{{ query }}" maxlength="200">
+    </div>
+    <div>
+      <label for="knowledge-category">Категория</label>
+      <select id="knowledge-category" name="category">
+        <option value="">Все категории</option>
+        {% for category in categories %}
+          <option value="{{ category.slug }}" {% if category.slug == selected_category %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit">Найти</button>
+  </form>
+
+  {% if query or selected_category %}
+    <p class="muted">
+      {% if query %}Поиск: «{{ query }}».{% endif %}
+      {% if selected_category %}Выбрана категория.{% endif %}
+      <a href="{% url 'knowledge:article-list' %}">Сбросить фильтр</a>
+    </p>
+  {% endif %}
+
+  {% include "knowledge/_article_cards.html" %}
+{% endblock %}
