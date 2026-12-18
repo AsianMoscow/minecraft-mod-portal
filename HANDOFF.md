@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · MVP-02 DONE (минимальный production).** Релиз `0.2.0` собран: `feature/catalog-foundation` смержен в `develop` (`983121d`), release-коммит `443f7dc` (`APP_VERSION=0.2.0` в `config/settings.py`, `pyproject.toml`, `compose.prod.yaml`, `.env.example`; CHANGELOG `[0.2.0] - 2026-12-18`), merge в `main` (`316a740`) с тегом `v0.2.0`, обратный merge в `develop` (`cafdc7d`). Целевой гейт MVP-модулей на коде MVP-01 — **632 passed in 347.72s**; release-проверки: `check`, миграции, Ruff, diff, secret scan OK; `apps/backup/tests/test_archive.py apps/core` — 17 passed in 11.51s. Следующий шаг — MVP-03/04: сборка/`migrate`/`collectstatic`/smoke на VPS и деплой T-057 после отдельного согласования владельца; нужен способ доступа к VPS с Pi (SSH-ключей на Pi нет). AUD-06.8/06.9 остаются в backlog вне минимального гейта. Результатов LIGHT на приёмку нет.
+**18.12.2026 · MVP-03/04 DONE (минимальный production).** Релиз `0.2.0` развёрнут на VPS: образ `mmp-web:git-316a74084a2d0dc421178c3a0a50004c0c742020` (revision `316a740`), миграции применены, `collectstatic` — 129 файлов, все 5 контейнеров portal-prod `healthy`; публичный HTTPS smoke с VPS — 200 на `/`, `/catalog/`, `/health/live`, `/health/ready`, `/login/`, `/django-admin/login/`, `/sitemap.xml`, `/static/admin/css/base.css`, 403 на `/control/`, 404 на `/servers/nonexistent/` (серверов в БД пока нет). Backup БД и копии кода 0.1.0 сохранены для отката. Владелец согласовал деплой T-057 после зелёного smoke; push `main`/`develop`/`v0.2.0` в origin не выполнен (нет credentials у Git на Pi) — ожидает решения владельца. В production 0 пользователей — создание администратора ожидает решения владельца (вход в `/login/` и `/django-admin/login/` отдаёт 200, но фактический вход не проверен). AUD-06.8/06.9 остаются в backlog вне минимального гейта. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -22,14 +22,15 @@
 | AUD-06.7 · `HEAD` | Блокировки связанных полей: `_normalize_lock_path` допускает `mods.list`/`wipe.last`/`wipe.next`/`gameplay.<key>` (ключ gameplay нормализуется, регистронезависимо), `decide_proposal` поднимает `FieldLocked` при блокировке связанного пути. Тесты `test_lock_related.py` (6 тестов). focused 24 passed, Ruff OK; полный `apps/moderation apps/catalog` — 392 passed. |
 | MVP-01 · `HEAD` | Целевой гейт MVP-модулей: `apps/catalog apps/monitoring apps/dashboard apps/moderation apps/audit apps/core apps/accounts` — **632 passed in 347.72s**. Исправлена регрессия `monitoring.reader.overview` (число запросов KPI теперь не зависит от наличия опубликованных серверов). focused `test_kpi.py apps/monitoring` — 89 passed; Ruff/check/миграции/diff/scan OK. |
 | MVP-02 · `v0.2.0` | Релиз `0.2.0`: release-коммит `443f7dc`, merge в `main` (`316a740`), тег `v0.2.0`, обратный merge в `develop` (`cafdc7d`). `APP_VERSION=0.2.0`; CHANGELOG `[0.2.0] - 2026-12-18`; release-проверки OK (`apps/backup/tests/test_archive.py apps/core` — 17 passed). |
+| MVP-03 / MVP-04 · VPS | `0.2.0` развёрнут на VPS: образ `mmp-web:git-316a740…`, `migrate` + `migrate --check`, `collectstatic` 129 файлов, все 5 контейнеров portal-prod healthy; публичный HTTPS smoke с VPS: 200 на `/`, `/catalog/`, `/health/live`, `/health/ready`, `/login/`, `/django-admin/login/`, `/sitemap.xml`, `/static/admin/css/base.css`; 403 `/control/`, 404 `/servers/nonexistent/`. Backup БД и копии кода/образа 0.1.0 сохранены. Push в origin не выполнен; администратор в production ожидает решения владельца. |
 
-Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
+Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка тестов — локально на Pi. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** MVP-03/04 — на VPS собрать/поднять Compose `0.2.0`, выполнить `migrate`, `collectstatic`, smoke (`/`, `/catalog/`, `/servers/<slug>/`, `/health/ready`, вход в админку), затем выкладка T-057 после отдельного согласования владельца и фиксация SHA/smoke/отката в HANDOFF.
-- **Причина:** MVP-01 и MVP-02 закрыты: целевой гейт 632 passed, релиз `0.2.0` собран (`443f7dc`), `main` = `316a740` с тегом `v0.2.0`, `develop` = `cafdc7d`; минимальный production согласован владельцем (VPS, каталог+мониторинг+админка, гейт — целевые тесты + smoke).
-- **Можно начинать:** ДА.
+- **Задача:** завершить административный доступ production: по решению владельца создать администратора (или получить его учётные данные безопасным способом) и проверить фактический вход в `/control/` и `/django-admin/`; после этого — вернуть backlog AUD-06.8/06.9 (откат смешанных предложений, batch) и полный регресс/AUD-13 по плану.
+- **Причина:** MVP-01..MVP-04 закрыты: целевой гейт 632 passed, релиз `0.2.0` развёрнут на VPS, smoke зелёный, все контейнеры healthy; остался только фактический вход администратора и публикация коммитов в origin.
+- **Можно начинать:** после решения владельца по администратору и push.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
 ### 🟢 LIGHT — ДОСТУПНА
@@ -42,8 +43,9 @@
 ### Блокировки
 - LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
 - T-054 — IN_PROGRESS до браузерных E2E портала (AUD-12); Chromium на Pi работает (LOCAL-05).
-- S13/T-057 — BLOCKED, production `0.1.0` не деплоить до отдельного согласования владельца. T-044b1 отложен.
-- MVP-03/04 — ждут подтверждения доступа к VPS с Pi (SSH-ключей на Pi нет; реквизиты только в `.private/INFRASTRUCTURE.md`) и отдельного согласования деплоя T-057.
+- S13/T-057 — T-057 выполнен (согласование владельца получено, production `0.2.0` развёрнут); S13 остаётся BLOCKED до отдельного решения. T-044b1 отложен.
+- Push `main`, `develop`, тега `v0.2.0` в origin не выполнен: на Pi нет credentials для GitHub (`could not read Username for 'https://github.com'`); нужно решение владельца (push с Windows или настроить доступ).
+- Production: 0 пользователей и 0 серверов; вход администратора фактически не проверен — нужно решение владельца о создании администратора.
 
 ### Правила передачи
 - Обновлять этот блок перед завершением каждой сессии.
