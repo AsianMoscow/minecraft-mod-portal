@@ -1,0 +1,28 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Источники обхода — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Источники веб-паука</h1>
+  {% if errors %}<div class="error-box" role="alert"><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="create">
+    <div class="form-row"><label for="source-server">Сервер</label><select id="source-server" name="server_id" required>{% for s in servers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="source-url">URL</label><input id="source-url" name="url" type="url" required></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Добавить</button></div>
+  </form>
+  {% if sources %}
+  <div class="table-scroll"><table class="data-table">
+    <caption>Источники обхода</caption>
+    <thead><tr><th>Сервер</th><th>URL</th><th>Одобрен</th><th>Включён</th><th>robots</th><th>Проверен</th><th></th></tr></thead>
+    <tbody>{% for source in sources %}
+      <tr><td>{{ source.server.name }}</td><td>{{ source.url }}</td><td>{{ source.is_approved|yesno:"да,нет" }}</td><td>{{ source.enabled|yesno:"да,нет" }}</td><td>{{ source.robots_state }}</td><td>{{ source.last_checked_at|default:"—" }}</td><td>
+        <form method="post">{% csrf_token %}<input type="hidden" name="source_id" value="{{ source.pk }}">
+          {% if not source.is_approved %}<button name="action" value="approve" type="submit">Одобрить</button>{% else %}<button name="action" value="revoke" type="submit">Отозвать</button>{% endif %}
+          <button name="action" value="toggle" type="submit">{% if source.enabled %}Отключить{% else %}Включить{% endif %}</button>
+        </form>
+      </td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Источников пока нет.</p>{% endif %}
+</section>
+{% endblock %}

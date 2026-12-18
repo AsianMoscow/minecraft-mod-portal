@@ -1,6 +1,6 @@
 # Модуль `monitoring` — Мониторинг Minecraft-серверов и графики онлайна
 
-**Статус:** техническое задание v0.1 (проект), программная реализация отсутствует.  
+**Статус:** частичная реализация; приёмка мониторинга — AUD-03.
 **Дата:** 2026-12-17.  
 **Приоритет:** AGENTS.md → ARCHITECTURE.md → CONTRACTS.md → это ТЗ.
 
@@ -9,6 +9,8 @@
 Независимо от загрузки сайта каждые пять минут проверять технический статус Minecraft-серверов и предоставлять правдивую историю.
 
 ## 2. Границы
+
+AUD-03.1: до TCP/UDP проверять порт и все IP конечного имени (для Java — цели SRV при наличии). При любом непубличном, mapped или scoped ответе не открывать игровой сокет. Передавать транспорту числовой IP, для Java оставить имя цели в handshake.
 
 **Включено:** Java status ping, Bedrock status ping, поддержка Java SRV, ошибки/тайм-ауты, Celery scheduler/worker, samples, last state, aggregations/series 24ч/7д/30д и графики.
 
@@ -36,7 +38,7 @@ Public user читает только summary/series. Сервис worker пиш
 
 ## 7. Зависимости и границы владения
 
-Читает catalog.EndpointInfo.v1, пишет только свои таблицы; dashboard/catalog отображают через StatusReader; event audit на конфигурационные операции, а не обязательно на каждый ping.
+Читает catalog.EndpointInfo.v1, пишет только свои таблицы; dashboard/catalog отображают через StatusReader; event audit на конфигурационные операции, а не обязательно на каждый ping. **Статус: DONE (AUD-03.4)** — sampler/scheduler/reader читают endpoint и опубликованные серверы только через `catalog.ServerReader.v1` (`get_published_endpoint`, `list_published_endpoints`, `published_server_ids`).
 
 **Запрет скрытых зависимостей:** другие приложения читают/пишут только через документированные interfaces и не модифицируют приватные модели модуля напрямую; shared core не содержит бизнес-логики.
 
@@ -89,13 +91,13 @@ Unit parser TCP/UDP на fake transports, тайм-ауты, SRV; model timestam
 
 **MONITORING-04 — Реализовать единый sampler и status DTO.**  
 Ожидаемый результат: IDempotent StatusSnapshot writes.  
-Критерий/проверка: Integration repeated job → один snapshot на окно.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Критерий/проверка: Integration repeated job → один snapshot на окно, в том числе при конкурентных вызовах из разных процессов (advisory lock PostgreSQL по `(endpoint, window_start)`).
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (AUD-03.2, 78 passed).**
 
 **MONITORING-05 — Сделать Celery schedule каждые 5 минут.**  
 Ожидаемый результат: due jobs без дублирования.  
 Критерий/проверка: Fake clock test 2 окна + restart scheduler.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (AUD-03.3, 83 passed: backoff + rate-limit).**
 
 **MONITORING-06 — Создать StatusReader и агрегации.**  
 Ожидаемый результат: Summary, 24h/7d/30d series.  

@@ -1,0 +1,8 @@
+from django.apps import AppConfig
+
+
+class CrawlerConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "apps.crawler"
+    label = "crawler"
+    verbose_name = "Веб-паук"

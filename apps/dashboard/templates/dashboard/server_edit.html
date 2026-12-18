@@ -1,0 +1,21 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Редактирование сервера — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <p><a href="{% url 'dashboard:servers' %}">← Серверы</a></p>
+  <h1>Редактирование: {{ server.name }}</h1>
+  {% if errors %}<div class="error-box" role="alert"><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="expected_server_version" value="{{ expected_server_version }}">
+    <div class="form-row"><label for="edit-slug">Slug</label><input id="edit-slug" name="slug" value="{{ values.slug }}" required></div>
+    <div class="form-row"><label for="edit-name">Название</label><input id="edit-name" name="name" value="{{ values.name }}" required></div>
+    <div class="form-row"><label for="edit-edition">Издание</label><select id="edit-edition" name="edition">{% for value,label in edition_choices %}<option value="{{ value }}"{% if values.edition == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="edit-mc">Версия Minecraft</label><input id="edit-mc" name="minecraft_version" value="{{ values.minecraft_version }}"></div>
+    <div class="form-row"><label for="edit-visibility">Видимость</label><select id="edit-visibility" name="visibility">{% for value,label in visibility_choices %}<option value="{{ value }}"{% if values.visibility == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="edit-logo">Логотип</label><input id="edit-logo" name="logo" value="{{ values.logo }}"></div>
+    <div class="form-row"><label for="edit-description">Описание</label><textarea id="edit-description" name="description" rows="8">{{ values.description }}</textarea></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Сохранить</button></div>
+  </form>
+</section>
+{% endblock %}

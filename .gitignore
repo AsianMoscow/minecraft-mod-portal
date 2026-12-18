@@ -1,7 +1,11 @@
+# private operational notes (never publish)
+.private/
+
 # secret files and local configuration
 .env
 .env.*
 !.env.example
+!.env.dev.example
 *secret*
 *.pem
 *.key
@@ -33,6 +37,7 @@ redis_data/
 backups/
 *.dump
 *.sql
+*.sql.gz
 *.sqlite3
 *.sqlite3-journal
 *.log

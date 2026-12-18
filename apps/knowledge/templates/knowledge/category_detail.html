@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}{{ category.name }} — База знаний — Minecraft Mod Portal{% endblock %}
+
+{% block extra_head %}
+  {% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
+{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Навигация по разделу">
+    <ol>
+      <li><a href="{% url 'home' %}">Главная</a></li>
+      <li><a href="{% url 'knowledge:article-list' %}">База знаний</a></li>
+      <li aria-current="page">{{ category.name }}</li>
+    </ol>
+  </nav>
+
+  <h1>Категория: {{ category.name }}</h1>
+  <p><a href="{% url 'knowledge:article-list' %}?category={{ category.slug|urlencode }}">Показать в общем списке</a></p>
+
+  {% if errors %}
+    <div class="error-box" role="alert">
+      {% for error in errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  {% include "knowledge/_article_cards.html" %}
+{% endblock %}
