@@ -164,7 +164,7 @@ Typed diff scalar/sets/modversions, same fingerprint dedup, idempotency, admin p
 
 ### 16.6 Сквозные требования AUD-06.6–06.9
 
-- Частичное принятие: применяются только пути из `accepted_paths`, каждый тип обрабатывается независимо.
-- Ручные блокировки `ManualFieldLock` распространяются на связанные пути (`mods.list`, `wipe.last`, `wipe.next`, `gameplay.<key>`).
+- Частичное принятие: применяются только пути из `accepted_paths`, каждый тип обрабатывается независимо. **Статус: DONE (AUD-06.6)** — покрыто тестами `test_decide_partial.py` (подмножество одобренных путей применяет только выбранные типы, остальные не трогаются). Проверено `apps/moderation apps/catalog` — 386 passed.
+- Ручные блокировки `ManualFieldLock` распространяются на связанные пути (`mods.list`, `wipe.last`, `wipe.next`, `gameplay.<key>`) — AUD-06.7.
 - Откат `revert_decision` обращает каждый тип (add↔remove, replace↔replace со старым значением).
 - Массовые `dashboard.BatchService` используют те же проверки применимости путей, что и `decide_proposal`.
