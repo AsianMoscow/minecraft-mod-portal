@@ -2,6 +2,8 @@
 
 ## 🚦 Следующий запуск агента
 
+**18.12.2026 · MVP-06c ЗАКРЫТ: PR #9 и PR #10 смержены; `main`/`develop` синхронизированы.** PR #9 `release/0.2.0` → `develop` смержен через GitHub API (`822c5f4`); создан и смержен PR #10 `release/0.2.0` → `main` (`ba89cfa`), проверки PR #10 (run `50227525598`: `lint-test`, `secret-scan`, `dependency-audit`) — success; локальные и удалённые `main`/`develop` совпадают, `release/0.2.0`=`8231266`; деревья веток идентичны. Документы TASKS/HANDOFF обновлены в ветке `feature/mvp-06c-docs` (merge через PR в `develop`). Следующий доступный STRONG-шаг — VPS-06, но он BLOCKED до установки пакетов владельцем (нет sudo: `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker); LIGHT-очередь: AUD-01.2a. Вне минимального гейта — AUD-06.8/06.9, AUD-07..13, T-054..T-056. Предыдущее состояние:
+
 **18.12.2026 · MVP-06b ЗАКРЫТ: CI PR #9 зелёный; следующий шаг — MVP-06c (merge PR #9 → `develop`, затем `release/0.2.0` → `main`).** Ветка `release/0.2.0`, HEAD `e7bbc7a` (запушен; ранее диагностические `d35f941`, `0a727c7`). Причина падения CI найдена по аннотациям: `test_restore_rehearsal_server_history_and_media_match` падал с `restore_failed`, потому что `ubuntu-latest` перешёл на Ubuntu 26.04 с PostgreSQL 18 client, а сервис — `postgres:16-alpine`: `pg_dump` 18 пишет `SET transaction_timeout = 0;`, который PostgreSQL 16 отклоняет. Исправление: `lint-test` закреплён на `ubuntu-24.04`, добавлен шаг проверки мажорной версии `psql`/`pg_dump` = 16. Run `50225756292`: `lint-test`, `secret-scan`, `dependency-audit` — success. Локальный полный прогон в этом окружении невозможен (нет `.venv`, pip, PostgreSQL, Redis, sudo): VPS-06 BLOCKED до установки пакетов владельцем; `sudo -n true` пока не проходит. `origin/main` — `6f5be6c86e4be6d65c3e6a374a9e0c9229039107`, `origin/develop` — `5c187a3bb5d7bf520ada01e78ad34cdb83a2aa19` (проверить при MVP-06c). Предыдущее состояние:
 
 **18.12.2026 · ПЕРЕЕЗД OpenCode на VPS; VPS-01..VPS-05 выполнены, VPS-06 ждёт sudo/установки пакетов.** GitHub SSH с нового dev-хоста работает: `ssh -T` — `Hi AsianMoscow! You've successfully authenticated`, `git ls-remote origin` OK; `release/0.2.0` запушена до `29c3a8e`, upstream настроен. Ветка `origin/main` сейчас `6f5be6c86e4be6d65c3e6a374a9e0c9229039107`, `origin/develop` — `5c187a3bb5d7bf520ada01e78ad34cdb83a2aa19` (проверить при MVP-06c). `sudo -n true` для `opencode` всё ещё не проходит; нужны `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (Docker позже). Предыдущее состояние:
@@ -51,9 +53,9 @@ Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), 
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** MVP-06c — смержить PR #9 (`release/0.2.0` → `develop`), создать и смержить PR `release/0.2.0` → `main`, синхронизировать локальные ветки, обновить TASKS/HANDOFF. Затем — VPS-06 после установки пакетов владельцем (или backlog AUD-06.8/06.9 и AUD-13).
-- **Причина:** MVP-06b закрыт: CI PR #9 зелёный на `e7bbc7a` (run `50225756292`, все 3 job success); причина падения — несовместимость клиента PostgreSQL 18 на Ubuntu 26.04 с сервером `postgres:16-alpine`, исправлена закреплением `ubuntu-24.04` и проверкой версии клиента 16.
-- **Можно начинать:** ДА; merge выполнять после проверки, что все 3 job на `e7bbc7a` зелёные (подтверждено). После merge синхронизировать `main`/`develop`.
+- **Задача:** VPS-06 — подготовить изолированное dev/test-окружение на `fix-vpn`; до установки пакетов владельцем выполнимых STRONG-задач в текущем окружении нет (backlog AUD-06.8/06.9 и AUD-13 требуют рабочего test-окружения).
+- **Причина:** MVP-06a/b/c закрыты: CI зелёный, PR #9 и PR #10 смержены, `main`/`develop` синхронизированы; следующий шаг по плану — dev-среда (VPS-06), которая уже согласована владельцем, но ждёт root-пакетов.
+- **Можно начинать:** НЕТ до действий владельца: установить `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (затем Docker для `compose.dev.yaml`). После этого — `bash scripts/check-local.sh`.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
 ### 🟢 LIGHT — ДОСТУПНА
@@ -67,7 +69,7 @@ Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), 
 - LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
 - T-054 — IN_PROGRESS до браузерных E2E портала (AUD-12); Chromium на Pi работает (LOCAL-05).
 - S13/T-057 — T-057 выполнен (согласование владельца получено, production `0.2.0` развёрнут); S13 остаётся BLOCKED до отдельного решения. T-044b1 отложен.
-- CI PR #9 на `e7bbc7a` — зелёный (`lint-test`, `secret-scan`, `dependency-audit` success, run `50225756292`); `main`/`develop` ждут merge через PR (branch protection) — следующий шаг MVP-06c.
+- MVP-06c — DONE: PR #9 `release/0.2.0` → `develop` (`822c5f4`) и PR #10 `release/0.2.0` → `main` (`ba89cfa`) смержены, все 3 проверки на PR #10 success (run `50227525598`); `main`/`develop` синхронизированы с `origin`.
 - VPS-06 — BLOCKED: на `fix-vpn` нет `sudo`/пакетов (`python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker); ждёт действий владельца.
 - Production: суперпользователь `admin` создан, начальный пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS); владельцу нужно сменить пароль после первого входа. Серверов в БД 0 — каталог пока пустой.
 
