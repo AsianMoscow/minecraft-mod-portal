@@ -220,4 +220,4 @@ BACKUP_STORAGE_ROOT = Path(
     os.environ.get("BACKUP_STORAGE_ROOT", str(BASE_DIR / ".private" / "backups"))
 )
 BACKUP_DUMP_TIMEOUT_SECONDS = int(os.environ.get("BACKUP_DUMP_TIMEOUT_SECONDS", "300"))
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
