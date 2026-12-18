@@ -83,7 +83,7 @@ def test_build_archive_contains_dump_media_manifest_and_checksums(admin, storage
         assert b"SECRET=1" not in archive.read_bytes()
         manifest = json.loads(tar.extractfile("manifest.json").read().decode("utf-8"))
         assert manifest["manifest_version"] == "1"
-        assert manifest["app_version"] == "0.1.0"
+        assert manifest["app_version"] == "0.2.0"
         assert manifest["db_format"] == "postgresql-plain"
         assert manifest["created_at"] == "2026-12-17T12:00:00+00:00"
         assert [item["path"] for item in manifest["files"]] == names[:1] + names[2:]

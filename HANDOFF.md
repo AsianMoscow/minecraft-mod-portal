@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · MVP-01 DONE (минимальный production).** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после исправления регрессии KPI. Целевой гейт MVP-модулей: `apps/catalog apps/monitoring apps/dashboard apps/moderation apps/audit apps/core apps/accounts` — **632 passed in 347.72s**; исправлена регрессия `monitoring.reader.overview` (фиксированное число запросов независимо от наличия опубликованных серверов). Следующий шаг — MVP-02: merge `feature/catalog-foundation → develop`, release `0.2.0`, `APP_VERSION=0.2.0`, тег `v0.2.0`. AUD-06.8/06.9 остаются в backlog вне минимального гейта. Результатов LIGHT на приёмку нет.
+**18.12.2026 · MVP-02 IN_PROGRESS (минимальный production).** `feature/catalog-foundation` смержен в `develop` (`983121d`), создана ветка `release/0.2.0`, `APP_VERSION=0.2.0` (`pyproject.toml`, `compose.prod.yaml`, `.env.example`, тест архива обновлены). Целевой гейт MVP-модулей был зелёным на коде MVP-01 — **632 passed in 347.72s**; release-проверки: `check`, миграции, Ruff, diff, secret scan OK; `apps/backup/tests/test_archive.py apps/core` — 17 passed in 11.51s. Осталось: merge `release/0.2.0` → `main`, тег `v0.2.0`, обратный merge в `develop`, затем MVP-03/04 на VPS (нужен доступ с Pi и отдельное согласование T-057). AUD-06.8/06.9 остаются в backlog вне минимального гейта. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -26,8 +26,8 @@
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** MVP-02 — merge `feature/catalog-foundation → develop`, ветка `release/0.2.0`, `APP_VERSION=0.2.0`, merge в `main`, тег `v0.2.0`, обратный merge в `develop`; затем MVP-03/04 — сборка и smoke на VPS после подтверждения доступа и отдельного согласования деплоя T-057.
-- **Причина:** MVP-01 (целевой гейт MVP-модулей) зелёный: 632 passed; минимальный production согласован владельцем (VPS, каталог+мониторинг+админка, гейт — целевые тесты + smoke).
+- **Задача:** завершить MVP-02 — merge `release/0.2.0` в `main`, тег `v0.2.0`, обратный merge в `develop`, зафиксировать DONE; затем MVP-03/04 — сборка и smoke на VPS после решения доступа с Pi и отдельного согласования деплоя T-057.
+- **Причина:** MVP-01 (целевой гейт MVP-модулей) зелёный: 632 passed; release-ветка `release/0.2.0` с версией `0.2.0` подготовлена и проверена; минимальный production согласован владельцем (VPS, каталог+мониторинг+админка, гейт — целевые тесты + smoke).
 - **Можно начинать:** ДА.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
