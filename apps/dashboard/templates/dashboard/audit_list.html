@@ -1,0 +1,40 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Журнал действий — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Журнал действий</h1>
+  <form method="get" class="filter-form">
+    <div class="form-row"><label for="audit-actor">ID актора</label><input id="audit-actor" name="actor_id" value="{{ bound.actor_id }}"></div>
+    <div class="form-row"><label for="audit-verb">Действие</label><input id="audit-verb" name="verb" value="{{ bound.verb }}"></div>
+    <div class="form-row"><label for="audit-target-type">Тип цели</label><input id="audit-target-type" name="target_type" value="{{ bound.target_type }}"></div>
+    <div class="form-row"><label for="audit-target-id">ID цели</label><input id="audit-target-id" name="target_id" value="{{ bound.target_id }}"></div>
+    <div class="form-row"><label for="audit-from">С даты</label><input id="audit-from" name="date_from" value="{{ bound.date_from }}" placeholder="YYYY-MM-DD"></div>
+    <div class="form-row"><label for="audit-to">По дату</label><input id="audit-to" name="date_to" value="{{ bound.date_to }}" placeholder="YYYY-MM-DD"></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Применить</button> <a class="btn" href="{% url 'dashboard:audit' %}">Сбросить</a></div>
+  </form>
+  {% if errors %}<div class="error-box" role="alert"><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if result.items %}
+  <div class="table-scroll"><table class="data-table">
+    <caption>События журнала</caption>
+    <thead><tr><th>ID</th><th>Время (UTC)</th><th>Актор</th><th>Действие</th><th>Цель</th><th></th></tr></thead>
+    <tbody>
+    {% for event in result.items %}
+      <tr>
+        <td>{{ event.id }}</td>
+        <td>{{ event.created_at|date:"Y-m-d H:i:s" }}</td>
+        <td>{{ event.actor_type }}{% if event.actor_id %}:{{ event.actor_id }}{% endif %}</td>
+        <td>{{ event.verb }}</td>
+        <td>{{ event.target_type }}:{{ event.target_id }}</td>
+        <td><a href="{% url 'dashboard:audit-detail' event.id %}">Открыть</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted">Страница {{ result.page }} из {{ result.total_pages }} · всего: {{ result.total }}</p>
+  <nav aria-label="Навигация по журналу" class="pagination">
+    {% if previous_url %}<a href="{{ previous_url }}">Назад</a>{% endif %}
+    {% if next_url %}<a href="{{ next_url }}">Вперёд</a>{% endif %}
+  </nav>
+  {% else %}<p class="muted">Записей журнала нет.</p>{% endif %}
+</section>
+{% endblock %}

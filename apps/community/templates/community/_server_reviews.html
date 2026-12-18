@@ -1,0 +1,111 @@
+<h2 id="soobshchestvo-title">Сообщество</h2>
+
+<h3>Оценки и отзывы</h3>
+{% if reviews_page.rating.count %}
+  <p class="review-summary">
+    Средняя оценка: <strong>{{ reviews_page.rating.average|floatformat:1 }}</strong> из 5
+    · отзывов: <strong>{{ reviews_page.rating.count }}</strong>
+  </p>
+{% else %}
+  <p class="muted">Отзывов пока нет.</p>
+{% endif %}
+
+{% if reviews_page_error %}
+  <div class="error-panel" role="alert"><p>{{ reviews_page_error }}</p></div>
+{% endif %}
+{% if report_error %}
+  <div class="error-panel" role="alert"><p>{{ report_error }}</p></div>
+{% endif %}
+
+{% if reviews_page.items %}
+  <div class="review-list">
+    {% for review in reviews_page.items %}
+      <article class="review-item" data-review-id="{{ review.id }}">
+        <header class="review-meta">
+          <h4>{{ review.author_username|default:"Пользователь" }}</h4>
+          <p>
+            Оценка: <strong>{{ review.rating }} из 5</strong>
+            · <time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|date:"Y-m-d H:i" }} UTC</time>
+          </p>
+        </header>
+        <p class="review-body">{{ review.body }}</p>
+        {% if user.is_authenticated %}
+          <details class="review-report">
+            <summary>Пожаловаться на отзыв</summary>
+            <form method="post" action="{% url 'community:submit-report' slug=server.slug %}">
+              {% csrf_token %}
+              <input type="hidden" name="target_type" value="review">
+              <input type="hidden" name="target_id" value="{{ review.id }}">
+              <div class="field">
+                <label for="report-reason-{{ review.id }}">Причина жалобы</label>
+                <textarea id="report-reason-{{ review.id }}" name="reason" required maxlength="1000" rows="3"></textarea>
+              </div>
+              <button class="btn btn-ghost" type="submit">Отправить жалобу</button>
+            </form>
+          </details>
+        {% else %}
+          <p class="muted"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Войдите</a>, чтобы пожаловаться на отзыв.</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+  {% if reviews_page.total_pages > 1 %}
+    <nav class="pagination" aria-label="Навигация по отзывам">
+      <p class="muted">Страница {{ reviews_page.page }} из {{ reviews_page.total_pages }}</p>
+      <div class="pagination-links">
+        {% if reviews_page.has_previous %}
+          <a class="btn btn-ghost" href="?reviews_page={{ reviews_page.page|add:'-1' }}#soobshchestvo">Предыдущая</a>
+        {% endif %}
+        {% if reviews_page.has_next %}
+          <a class="btn btn-ghost" href="?reviews_page={{ reviews_page.page|add:'1' }}#soobshchestvo">Следующая</a>
+        {% endif %}
+      </div>
+    </nav>
+  {% endif %}
+{% else %}
+  <p class="muted">Опубликованных отзывов пока нет.</p>
+{% endif %}
+
+{% if user.is_authenticated %}
+  <h4 id="review-form-title">{% if own_review %}Изменить свой отзыв{% else %}Оставить отзыв{% endif %}</h4>
+  {% if review_error %}
+    <div class="error-panel" role="alert"><p>{{ review_error }}</p></div>
+  {% endif %}
+  <form class="review-form" method="post" action="{% url 'community:submit-review' slug=server.slug %}" aria-labelledby="review-form-title">
+    {% csrf_token %}
+    <div class="field">
+      <label for="review-rating">Оценка</label>
+      <select id="review-rating" name="rating" required>
+        <option value=""{% if not review_form.rating %} selected{% endif %}>Выберите оценку</option>
+        {% for value in "12345" %}
+          <option value="{{ value }}"{% if review_form.rating|stringformat:"s" == value %} selected{% endif %}>{{ value }} из 5</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="review-body">Текст отзыва</label>
+      <textarea id="review-body" name="body" required maxlength="4000" rows="5">{{ review_form.body }}</textarea>
+    </div>
+    <button class="btn btn-primary" type="submit">{% if own_review %}Сохранить отзыв{% else %}Отправить отзыв{% endif %}</button>
+  </form>
+{% else %}
+  <p class="muted"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Войдите</a>, чтобы оставить отзыв.</p>
+{% endif %}
+
+<h3>Комментарии</h3>
+<p class="muted">Комментарии к статьям появятся после подключения модуля статей: данных пока нет.</p>
+
+<h3>Жалобы</h3>
+<p class="muted">Жалоба отправляется из карточки опубликованного отзыва.</p>
+
+<h3>История модерации</h3>
+{% if own_review %}
+  <div class="moderation-history">
+    <p>Статус вашего отзыва: <span class="badge">{{ own_review.moderation_state_label }}</span></p>
+    <p class="muted">Обновлён: <time datetime="{{ own_review.updated_at|date:'c' }}">{{ own_review.updated_at|date:"Y-m-d H:i" }} UTC</time></p>
+  </div>
+{% elif user.is_authenticated %}
+  <p class="muted">У вас пока нет отзыва на этом сервере.</p>
+{% else %}
+  <p class="muted">Войдите, чтобы увидеть статус модерации своего отзыва.</p>
+{% endif %}

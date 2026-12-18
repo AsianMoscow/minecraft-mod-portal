@@ -7,8 +7,8 @@
   <style>
     :root {
       --page: #f5f7fb; --surface: #ffffff; --surface-muted: #edf2f8;
-      --text: #172338; --text-muted: #5d7087; --accent: #2867e8;
-      --accent-hover: #194dc0; --accent-secondary: #168a75; --danger: #be3548;
+      --text: #172338; --text-muted: #52647a; --accent: #1d59c9;
+      --accent-hover: #1546a3; --accent-secondary: #0f766e; --danger: #be3548;
       --border: #dce5ef; --radius-card: 14px; --radius-control: 10px;
     }
     * { box-sizing: border-box; }
@@ -31,18 +31,134 @@
     .btn-ghost { background: var(--surface-muted); color: var(--text); border-color: var(--border); }
     .field { display: grid; gap: 6px; margin-bottom: 14px; }
     label { font-weight: 600; }
-    input[type="text"], input[type="password"], input[type="email"] { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); font: inherit; background: #fff; }
+    input[type="text"], input[type="password"], input[type="email"], select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); font: inherit; background: #fff; color: var(--text); }
     .errorlist { color: var(--danger); margin: 0; padding-left: 18px; }
     .messages { list-style: none; padding: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .htmx-indicator { display: none; }
+    .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: block; }
+    .catalog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+    .catalog-head h1 { margin: 0 0 6px; overflow-wrap: anywhere; }
+    .catalog-head p { margin: 0; }
+    .catalog-count { margin: 0; white-space: nowrap; }
+    .error-panel { border-color: var(--danger); margin-bottom: 16px; }
+    .error-panel p { margin: 0 0 6px; }
+    .error-panel ul { margin: 0; padding-left: 20px; }
+    .catalog-filters { margin-bottom: 20px; }
+    .filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: end; }
+    .filter-grid .field { margin-bottom: 0; }
+    .filter-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .server-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .server-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+    .catalog-results { min-width: 0; }
+    .catalog-count { margin: 0 0 14px; }
+    .catalog-results .error-panel { margin-bottom: 16px; }
+    .server-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .server-card-head h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+    .badge { flex: none; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-muted); color: var(--accent-hover); padding: 3px 10px; font-size: .8rem; font-weight: 700; }
+    .server-facts { display: grid; gap: 10px; margin: 0; }
+    .server-facts div { display: grid; gap: 2px; }
+    .server-facts dt { color: var(--text-muted); font-size: .82rem; font-weight: 600; }
+    .server-facts dd { margin: 0; overflow-wrap: anywhere; }
+    .server-links { margin: 0; }
+    .catalog-empty h2 { margin-top: 0; }
+    .pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+    .pagination-links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .breadcrumbs { margin: 0 0 14px; font-size: .92rem; }
+    .breadcrumbs ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+    .breadcrumbs li + li::before { content: "/"; margin-right: 8px; color: var(--text-muted); }
+    .server-detail { display: grid; gap: 18px; min-width: 0; overflow-wrap: anywhere; }
+    .server-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; }
+    .server-hero h1 { margin: 0 0 8px; overflow-wrap: anywhere; }
+    .server-logo { max-width: 100%; width: auto; max-height: 120px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface-muted); object-fit: contain; }
+    .server-description { margin: 0; white-space: pre-line; }
+    .server-section h2 { margin-top: 0; }
+    .server-section h3 { margin: 14px 0 8px; font-size: 1rem; }
+    .server-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+    .server-list li { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); overflow-wrap: anywhere; }
+    .server-detail .server-facts { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .server-detail .server-facts div { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+    .badge-warning { border-color: #e5b45c; background: #fff4dc; color: #7a4b00; }
+    .server-chart-figure { margin: 0 0 18px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+    .server-chart-figure figcaption { color: var(--text-muted); font-size: .9rem; font-weight: 600; margin-bottom: 8px; }
+    .server-chart-scroll { width: 100%; overflow-x: auto; }
+    .server-chart-svg { display: block; width: 100%; max-width: 720px; height: auto; }
+    .server-chart-bar { fill: var(--accent); }
+    .server-chart-axis { fill: var(--text-muted); font-size: 10px; }
+    .server-chart-details { margin-top: 8px; }
+    .server-chart-details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+    .server-chart { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: .9rem; }
+    .server-chart caption { text-align: left; color: var(--text-muted); padding: 0 0 6px; }
+    .server-chart th, .server-chart td { text-align: left; padding: 8px 10px; border: 1px solid var(--border); }
+    .server-chart th { background: var(--surface-muted); }
+    .server-media-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0 0 14px; }
+    .server-media-item { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); overflow-wrap: anywhere; }
+    .server-media-item img { max-width: 100%; height: auto; border-radius: var(--radius-control); border: 1px solid var(--border); }
+    .server-media-item figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); font: inherit; background: #fff; color: var(--text); resize: vertical; }
+    .review-summary { margin: 0 0 12px; }
+    .review-list { display: grid; gap: 12px; margin: 0 0 18px; }
+    .review-item { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); overflow-wrap: anywhere; }
+    .review-meta h4 { margin: 0 0 4px; font-size: 1rem; }
+    .review-meta p { margin: 0; font-size: .9rem; }
+    .review-body { margin: 0; white-space: pre-line; }
+    .review-form { margin: 0 0 18px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+    .review-report { margin-top: 4px; }
+    .review-report summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+    .review-report form { margin-top: 10px; }
+    .moderation-history { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+    .moderation-history p { margin: 0 0 6px; }
+    .knowledge-article { max-width: 860px; }
+    .knowledge-article-header h1 { margin: 0 0 10px; overflow-wrap: anywhere; }
+    .knowledge-summary { font-size: 1.08rem; margin: 0 0 10px; }
+    .knowledge-meta { margin: 0 0 18px; font-size: .9rem; }
+    .knowledge-body { overflow-wrap: anywhere; }
+    .knowledge-body h1, .knowledge-body h2, .knowledge-body h3, .knowledge-body h4 { margin-top: 1.4em; line-height: 1.25; }
+    .knowledge-body pre { overflow-x: auto; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); }
+    .knowledge-body code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+    .knowledge-body blockquote { margin: 1em 0; padding: 6px 14px; border-left: 4px solid var(--accent); background: var(--surface-muted); }
+    .knowledge-body img { max-width: 100%; height: auto; border-radius: var(--radius-control); }
+    .knowledge-body table { width: 100%; border-collapse: collapse; }
+    @media (max-width: 760px) {
+      .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 480px) {
+      .catalog-head { flex-direction: column; gap: 8px; }
+      .filter-grid { grid-template-columns: 1fr; }
+      .card { padding: 18px; }
+      .filter-actions .btn, .pagination-links .btn { flex: 1 1 auto; }
+      .pagination { align-items: stretch; }
+      .pagination-links { width: 100%; }
+      .server-grid { grid-template-columns: minmax(0, 1fr); }
+      .server-hero { grid-template-columns: 1fr; }
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 1000;
+      padding: 10px 14px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 0 0 var(--radius-control) 0;
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 0; }
+
   </style>
+  {% block meta_description %}
+    <meta name="description" content="Minecraft Mod Portal — каталог модовых Minecraft-серверов и база знаний.">
+  {% endblock %}
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Перейти к содержимому</a>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="{% url 'home' %}">Minecraft <span>Mod Portal</span></a>
       <nav class="nav" aria-label="Основная навигация">
         <a href="{% url 'home' %}">Главная</a>
+        <a href="{% url 'catalog:list' %}">Каталог</a>
         {% if user.is_authenticated %}
           <span class="muted">Вы вошли как <strong>{{ user.username }}</strong></span>
           <form method="post" action="{% url 'logout' %}">
@@ -55,8 +171,16 @@
       </nav>
     </div>
   </header>
-  <main class="container">
+  <main id="main-content" class="container" tabindex="-1">
+    {% if messages %}
+      <ul class="messages" role="status">
+        {% for message in messages %}
+          <li class="card">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

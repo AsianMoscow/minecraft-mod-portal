@@ -64,6 +64,9 @@ services:
     command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
     ports:
       - "127.0.0.1:8002:8000"
+    volumes:
+      - media:/app/media
+      - backup_storage:/app/.private/backups
     healthcheck:
       test:
         - CMD
@@ -80,6 +83,9 @@ services:
     mem_limit: 160m
     cpus: 0.20
     command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=1"]
+    volumes:
+      - media:/app/media
+      - backup_storage:/app/.private/backups
     healthcheck:
       test:
         - CMD
@@ -111,3 +117,5 @@ services:
 
 volumes:
   pgdata:
+  media:
+  backup_storage:

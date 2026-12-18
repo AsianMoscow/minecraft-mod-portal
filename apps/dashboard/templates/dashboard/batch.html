@@ -1,0 +1,76 @@
+{% extends "dashboard/base_control.html" %}
+{% block title %}Массовые операции — Обзор администрирования{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Массовые решения по предложениям</h1>
+  <p class="muted">Сначала выполняется предпросмотр (dry-run) без изменений. Решение применяется только после явного подтверждения. Предложения, меняющие публикацию сервера, в массовом режиме не принимаются.</p>
+  {% if errors %}
+    <ul class="error-box" role="alert">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <fieldset>
+      <legend>Выберите предложения</legend>
+      {% for proposal in proposals %}
+        <label class="batch-item">
+          <input type="checkbox" name="proposal_ids" value="{{ proposal.pk }}" {% if proposal.pk in selected_ids %}checked{% endif %}>
+          #{{ proposal.pk }} · {{ proposal.server.name }} · {{ proposal.get_status_display }}
+        </label>
+      {% empty %}
+        <p class="muted">Предложений, ожидающих решения, нет.</p>
+      {% endfor %}
+    </fieldset>
+    <p>
+      <label for="batch-action">Действие</label>
+      <select id="batch-action" name="action">
+        <option value="accept" {% if action == "accept" %}selected{% endif %}>Принять выбранные предложения</option>
+        <option value="reject" {% if action == "reject" %}selected{% endif %}>Отклонить выбранные предложения</option>
+      </select>
+    </p>
+    <p>
+      <label for="batch-note">Комментарий</label>
+      <textarea id="batch-note" name="decision_note" rows="3">{{ decision_note }}</textarea>
+    </p>
+    <button class="btn" type="submit" name="mode" value="preview">Предпросмотр (dry-run)</button>
+  </form>
+
+  {% if preview_result %}
+    <h2>Результат предпросмотра</h2>
+    <p>Успешно: {{ preview_result.succeeded }}, ошибок: {{ preview_result.failed }}. Изменения не применены.</p>
+    <ul>
+      {% for item in preview_result.results %}
+        <li>#{{ item.proposal_id }} — {{ item.message|default:item.status }}{% if item.error_code %} ({{ item.error_code }}){% endif %}</li>
+      {% endfor %}
+    </ul>
+    <form method="post">
+      {% csrf_token %}
+      {% for proposal_id in selected_ids %}
+        <input type="hidden" name="proposal_ids" value="{{ proposal_id }}">
+      {% endfor %}
+      <input type="hidden" name="action" value="{{ action }}">
+      <input type="hidden" name="decision_note" value="{{ decision_note }}">
+      <input type="hidden" name="mode" value="confirm">
+      <label>
+        <input type="checkbox" name="confirm" value="1">
+        Подтверждаю выполнение операции
+      </label>
+      <button class="btn" type="submit">Подтвердить</button>
+    </form>
+  {% endif %}
+
+  {% if result %}
+    <h2>Результат выполнения</h2>
+    <p>Операция {{ result.batch_id }}: успешно {{ result.succeeded }}, ошибок {{ result.failed }}.</p>
+    <ul>
+      {% for item in result.results %}
+        <li>#{{ item.proposal_id }} — {{ item.status }}{% if item.error_code %} ({{ item.error_code }}){% endif %}{% if item.message %}: {{ item.message }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <p><a href="{% url 'moderation:proposal-list' %}">Вернуться к очереди предложений</a></p>
+</section>
+{% endblock %}

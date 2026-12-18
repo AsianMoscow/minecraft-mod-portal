@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block title %}{{ server.name }} — Minecraft Mod Portal{% endblock %}
+{% block meta_description %}<meta name="description" content="{{ server.name }} — карточка Minecraft-сервера: издание, версия, моды, вайпы и мониторинг.">{% endblock %}
+{% block extra_head %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
+
+{% block content %}
+  <nav class="breadcrumbs" aria-label="Навигация по разделу">
+    <ol>
+      <li><a href="{% url 'catalog:list' %}">Каталог серверов</a></li>
+      <li aria-current="page">{{ server.name }}</li>
+    </ol>
+  </nav>
+
+  <article class="card server-detail" data-server-id="{{ server.id }}">
+    <header class="server-hero">
+      <div>
+        <h1>{{ server.name }}</h1>
+        <p class="muted">Издание: <strong>{{ server.edition|capfirst }}</strong></p>
+      </div>
+      {% if server.logo_url %}
+        <img class="server-logo" src="{{ server.logo_url }}" alt="Логотип сервера {{ server.name }}" loading="lazy">
+      {% endif %}
+    </header>
+
+    <section class="server-section" id="osnovnoe" aria-labelledby="osnovnoe-title">
+      <h2 id="osnovnoe-title">Основное</h2>
+      <dl class="server-facts">
+        <div>
+          <dt>Адрес сервера</dt>
+          <dd>
+            {% if server.endpoint %}
+              {% if ":" in server.endpoint.hostname %}[{{ server.endpoint.hostname }}]:{{ server.endpoint.port }}{% else %}{{ server.endpoint.hostname }}:{{ server.endpoint.port }}{% endif %}
+            {% else %}
+              <span class="muted">не указано</span>
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Версия Minecraft</dt>
+          <dd>
+            {% if server.minecraft_version %}{{ server.minecraft_version }}{% else %}<span class="muted">не указано</span>{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Издание</dt>
+          <dd>{{ server.edition|capfirst }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="server-section" id="modi-i-sborki" aria-labelledby="modi-i-sborki-title">
+      <h2 id="modi-i-sborki-title">Моды и сборки</h2>
+      <h3>Сборки модов</h3>
+      {% if server.modpacks %}
+        <ul class="server-list">
+          {% for pack in server.modpacks %}
+            <li>
+              <strong>{{ pack.name }}</strong>
+              <span><span class="badge">{{ pack.loader }}</span></span>
+              {% if pack.loader_version %}<span class="muted">Версия загрузчика: {{ pack.loader_version }}</span>{% endif %}
+              {% if pack.version %}<span class="muted">Версия сборки: {{ pack.version }}</span>{% endif %}
+              {% if pack.download_url %}
+                <span><a href="{{ pack.download_url }}" target="_blank" rel="noopener noreferrer">Скачать сборку</a></span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Сборки модов не указаны.</p>
+      {% endif %}
+      <h3>Моды</h3>
+      {% if server.mods %}
+        <ul class="server-list">
+          {% for mod in server.mods %}
+            <li>
+              <strong>{{ mod.canonical_name }}</strong>
+              {% if mod.mod_version %}<span class="muted">Версия: {{ mod.mod_version }}</span>{% endif %}
+              {% if mod.modpack_name %}
+                <span class="muted">Сборка: {{ mod.modpack_name }}</span>
+              {% else %}
+                <span class="muted">Без привязки к сборке</span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% elif server.modpacks %}
+        <p class="muted">Список модов пуст.</p>
+      {% else %}
+        <p class="muted">Данные о модах не заполнены.</p>
+      {% endif %}
+    </section>
+
+    <section class="server-section" id="vaipy" aria-labelledby="vaipy-title">
+      <h2 id="vaipy-title">Вайпы</h2>
+      <h3>Последний вайп</h3>
+      {% if server.last_wipe %}
+        <p>
+          {% if server.last_wipe.wipe_type %}<strong>{{ server.last_wipe.wipe_type }}</strong> · {% endif %}
+          <time datetime="{{ server.last_wipe.occurred_at|date:'c' }}">{{ server.last_wipe.occurred_at|date:"Y-m-d H:i" }} UTC</time>
+        </p>
+        {% if server.last_wipe.note %}<p>{{ server.last_wipe.note }}</p>{% endif %}
+      {% else %}
+        <p class="muted">Подтверждённых прошедших вайпов нет.</p>
+      {% endif %}
+
+      <h3>Следующий вайп</h3>
+      {% if server.next_wipe %}
+        <p>
+          {% if server.next_wipe.wipe_type %}<strong>{{ server.next_wipe.wipe_type }}</strong> · {% endif %}
+          <time datetime="{{ server.next_wipe.announced_for|date:'c' }}">{{ server.next_wipe.announced_for|date:"Y-m-d H:i" }} UTC</time>
+        </p>
+        {% if server.next_wipe.note %}<p>{{ server.next_wipe.note }}</p>{% endif %}
+      {% else %}
+        <p class="muted">Подтверждённых анонсов следующего вайпа нет.</p>
+      {% endif %}
+
+      <h3>История вайпов</h3>
+      {% if server.wipes %}
+        <ul class="server-list">
+          {% for wipe in server.wipes %}
+            <li>
+              <span class="badge">{{ wipe.status_label }}</span>
+              {% if wipe.wipe_type %}<strong>{{ wipe.wipe_type }}</strong>{% endif %}
+              {% if wipe.occurred_at %}
+                <span>Дата: <time datetime="{{ wipe.occurred_at|date:'c' }}">{{ wipe.occurred_at|date:"Y-m-d H:i" }} UTC</time></span>
+              {% elif wipe.announced_for %}
+                <span>Объявлен на: <time datetime="{{ wipe.announced_for|date:'c' }}">{{ wipe.announced_for|date:"Y-m-d H:i" }} UTC</time></span>
+              {% else %}
+                <span class="muted">дата неизвестна</span>
+              {% endif %}
+              {% if wipe.source_ref %}<span class="muted">Источник: {{ wipe.source_ref }}</span>{% endif %}
+              {% if wipe.note %}<span>{{ wipe.note }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Данные о вайпах не заполнены.</p>
+      {% endif %}
+      <h3>Изменения модпака</h3>
+      <p class="muted">Данные об изменениях модпака не заполнены.</p>
+    </section>
+
+    <section class="server-section" id="monitoring" aria-labelledby="monitoring-title">
+      <h2 id="monitoring-title">Мониторинг</h2>
+      {% if server.monitoring %}
+        <h3>Текущий статус</h3>
+        {% if server.monitoring.status %}
+          <dl class="server-facts">
+            <div>
+              <dt>Статус</dt>
+              <dd>
+                {% if server.monitoring.status.availability == "online" %}
+                  <span class="badge">В сети</span>
+                {% elif server.monitoring.status.availability == "offline" %}
+                  <span class="badge">Не в сети</span>
+                {% elif server.monitoring.status.availability == "error" %}
+                  <span class="badge">Ошибка проверки</span>
+                {% else %}
+                  <span class="badge">Статус неизвестен</span>
+                {% endif %}
+                {% if server.monitoring.status.is_stale %}
+                  <span class="badge badge-warning">Данные устарели</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt>Проверено</dt>
+              <dd><time datetime="{{ server.monitoring.status.checked_at|date:'c' }}">{{ server.monitoring.status.checked_at|date:"Y-m-d H:i" }} UTC</time></dd>
+            </div>
+            <div>
+              <dt>Игроки</dt>
+              <dd>
+                {% if server.monitoring.status.players_online is not None %}
+                  {{ server.monitoring.status.players_online }}{% if server.monitoring.status.players_max is not None %} / {{ server.monitoring.status.players_max }}{% endif %}
+                {% else %}
+                  <span class="muted">неизвестно</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt>Задержка</dt>
+              <dd>
+                {% if server.monitoring.status.latency_ms is not None %}
+                  {{ server.monitoring.status.latency_ms }} мс
+                {% else %}
+                  <span class="muted">неизвестно</span>
+                {% endif %}
+              </dd>
+            </div>
+          </dl>
+          {% if server.monitoring.status.error_code %}
+            <p class="muted">Код ошибки: {{ server.monitoring.status.error_code }}</p>
+          {% endif %}
+          {% if server.monitoring.status.is_stale %}
+            <p class="muted">Последняя проверка была более 15 минут назад: данные могут быть неактуальны.</p>
+          {% endif %}
+        {% else %}
+          <p class="muted">Текущий статус неизвестен.</p>
+        {% endif %}
+        {% include "catalog/_monitoring_series.html" with series=server.monitoring.series_24h title="Онлайн за 24 часа" %}
+        {% include "catalog/_monitoring_series.html" with series=server.monitoring.series_7d title="Онлайн за 7 дней" %}
+        {% include "catalog/_monitoring_series.html" with series=server.monitoring.series_30d title="Онлайн за 30 дней" %}
+      {% else %}
+        <p class="muted">Данные мониторинга недоступны: сервис опроса ещё не подключён.</p>
+        <h3>Онлайн за 24 часа</h3>
+        <p class="muted">Данные недоступны.</p>
+        <h3>Онлайн за 7 дней</h3>
+        <p class="muted">Данные недоступны.</p>
+        <h3>Онлайн за 30 дней</h3>
+        <p class="muted">Данные недоступны.</p>
+      {% endif %}
+    </section>
+
+    <section class="server-section" id="media" aria-labelledby="media-title">
+      <h2 id="media-title">Медиа</h2>
+      <h3>Галерея</h3>
+      {% if server.media %}
+        <div class="server-media-list">
+          {% for asset in server.media %}
+            <figure class="server-media-item">
+              {% if asset.media_type == "image" %}
+                <img src="{{ asset.url }}" alt="{% if asset.attribution %}{{ asset.attribution }}{% else %}Медиа сервера {{ server.name }}{% endif %}" loading="lazy">
+              {% else %}
+                <a href="{{ asset.url }}" target="_blank" rel="noopener noreferrer">Открыть видео</a>
+              {% endif %}
+              <figcaption>
+                <span class="badge">{{ asset.media_type_label }}</span>
+                {% if asset.attribution %}<span class="muted">{{ asset.attribution }}</span>{% endif %}
+              </figcaption>
+            </figure>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">Медиа: нет данных.</p>
+      {% endif %}
+
+      <h3>Ссылки</h3>
+      {% if server.links %}
+        <ul class="server-list">
+          {% for link in server.links %}
+            <li>
+              <strong>{{ link.link_type_label }}</strong>
+              {% if link.is_official %}<span class="badge">Официальная</span>{% endif %}
+              <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.url }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Ссылки: нет данных.</p>
+      {% endif %}
+    </section>
+
+    <section class="server-section" id="osobennosti" aria-labelledby="osobennosti-title">
+      <h2 id="osobennosti-title">Особенности</h2>
+      {% if server.features %}
+        <dl class="server-facts">
+          {% for feature in server.features %}
+            <div>
+              <dt>{{ feature.key }}</dt>
+              <dd>{{ feature.value }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      {% else %}
+        <p class="muted">Особенности сервера: нет данных.</p>
+      {% endif %}
+    </section>
+
+    <section class="server-section" id="soobshchestvo" aria-labelledby="soobshchestvo-title">
+      {% include "community/_server_reviews.html" %}
+    </section>
+
+    <section class="server-section" id="istochniki" aria-labelledby="istochniki-title">
+      <h2 id="istochniki-title">Источники</h2>
+      <h3>Изменения веб-паука</h3>
+      <p class="muted">Изменения веб-паука: нет данных.</p>
+      <h3>Ссылка-источник</h3>
+      <p class="muted">Ссылка-источник: нет данных.</p>
+      <h3>Даты обнаружения и одобрения</h3>
+      <p class="muted">Даты обнаружения и одобрения: нет данных.</p>
+    </section>
+
+    <section class="server-section" id="opisanie" aria-labelledby="opisanie-title">
+      <h2 id="opisanie-title">Описание</h2>
+      {% if server.description %}
+        <p class="server-description">{{ server.description }}</p>
+      {% else %}
+        <p class="muted">Описание не указано.</p>
+      {% endif %}
+    </section>
+  </article>
+{% endblock %}

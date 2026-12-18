@@ -48,8 +48,18 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sitemaps",
     "apps.core",
     "apps.accounts",
+    "apps.catalog",
+    "apps.audit",
+    "apps.backup",
+    "apps.monitoring",
+    "apps.crawler",
+    "apps.moderation",
+    "apps.community",
+    "apps.knowledge",
+    "apps.dashboard",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -120,7 +130,7 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", str(BASE_DIR / "media")))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -130,6 +140,33 @@ CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://127.0.0
 CELERY_TIMEZONE = "UTC"
 CELERY_TASK_ALWAYS_EAGER = _env_bool("CELERY_TASK_ALWAYS_EAGER", False)
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CRAWLER_TASK_TIMEOUT_SECONDS = int(os.environ.get("CRAWLER_TASK_TIMEOUT_SECONDS", "120"))
+CRAWLER_TASK_HARD_TIMEOUT_SECONDS = int(
+    os.environ.get("CRAWLER_TASK_HARD_TIMEOUT_SECONDS", "150")
+)
+CRAWLER_MANUAL_REFRESH_COOLDOWN_SECONDS = int(
+    os.environ.get("CRAWLER_MANUAL_REFRESH_COOLDOWN_SECONDS", "600")
+)
+COMMUNITY_REVIEW_RATE_LIMIT = int(os.environ.get("COMMUNITY_REVIEW_RATE_LIMIT", "5"))
+COMMUNITY_REVIEW_RATE_WINDOW_SECONDS = int(
+    os.environ.get("COMMUNITY_REVIEW_RATE_WINDOW_SECONDS", "3600")
+)
+COMMUNITY_REPORT_RATE_LIMIT = int(os.environ.get("COMMUNITY_REPORT_RATE_LIMIT", "10"))
+COMMUNITY_REPORT_RATE_WINDOW_SECONDS = int(
+    os.environ.get("COMMUNITY_REPORT_RATE_WINDOW_SECONDS", "3600")
+)
+DASHBOARD_BATCH_MAX_ITEMS = int(os.environ.get("DASHBOARD_BATCH_MAX_ITEMS", "50"))
+
+# Мониторинг: экспоненциальный backoff при повторных сбоях опроса endpoint.
+MONITORING_BACKOFF_BASE_SECONDS = int(
+    os.environ.get("MONITORING_BACKOFF_BASE_SECONDS", "600")
+)
+MONITORING_BACKOFF_MAX_SECONDS = int(
+    os.environ.get("MONITORING_BACKOFF_MAX_SECONDS", "3600")
+)
+# Ограничение частоты задач проверки endpoint (Celery rate_limit). Точное
+# значение зависит от замера VPS и числа endpoint; default консервативен.
+MONITORING_CHECK_RATE_LIMIT = os.environ.get("MONITORING_CHECK_RATE_LIMIT", "12/m")
 
 # HTTPS/безопасность включаются в production через окружение.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -166,4 +203,21 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 15,
         "options": {"expires": 25},
     },
+    "monitoring-dispatch-due": {
+        "task": "monitoring.dispatch_due_endpoints",
+        "schedule": 300,
+        "options": {"expires": 240},
+    },
+    "crawler-schedule-due": {
+        "task": "crawler.schedule_due",
+        "schedule": 300,
+        "options": {"expires": 240},
+    },
 }
+
+
+BACKUP_STORAGE_ROOT = Path(
+    os.environ.get("BACKUP_STORAGE_ROOT", str(BASE_DIR / ".private" / "backups"))
+)
+BACKUP_DUMP_TIMEOUT_SECONDS = int(os.environ.get("BACKUP_DUMP_TIMEOUT_SECONDS", "300"))
+APP_VERSION = "0.2.0"

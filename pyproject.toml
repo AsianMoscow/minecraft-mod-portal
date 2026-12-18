@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "minecraft-mod-portal"
-version = "0.1.0"
+version = "0.2.0"
 description = "Minecraft Mod Portal — каталог модовых Minecraft-серверов"
 requires-python = ">=3.12"
 dependencies = [

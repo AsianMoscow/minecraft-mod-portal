@@ -10,7 +10,7 @@ x-app: &app
   build:
     context: .
     target: prod
-  image: mmp-web:${MMP_IMAGE_TAG:-0.1.0}
+  image: mmp-web:${MMP_IMAGE_TAG:-0.2.0}
   env_file:
     - .env
   restart: unless-stopped
@@ -75,6 +75,7 @@ services:
     volumes:
       - ../staticfiles:/app/staticfiles
       - ../media:/app/media
+      - backup_storage:/app/.private/backups
     healthcheck:
       test:
         - CMD
@@ -91,6 +92,9 @@ services:
     mem_limit: 192m
     cpus: 0.30
     command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=1"]
+    volumes:
+      - ../media:/app/media:ro
+      - backup_storage:/app/.private/backups
     healthcheck:
       test:
         - CMD
@@ -122,3 +126,4 @@ services:
 
 volumes:
   pgdata:
+  backup_storage:

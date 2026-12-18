@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Слишком частый запуск — Minecraft Mod Portal{% endblock %}
+{% block content %}
+<div class="card error-panel">
+  <h1>Запуск пока недоступен</h1>
+  <p>Ручной обход этого источника уже запускался недавно. Повторите попытку через {{ retry_after_seconds }} с.</p>
+  {% if latest_run %}
+  <p><a href="{% url 'crawler:run-status' latest_run.pk %}">Открыть последнее задание #{{ latest_run.pk }}</a></p>
+  {% endif %}
+  <p><a href="{% url 'crawler:source-status' source.pk %}">Вернуться к источнику</a></p>
+</div>
+{% endblock %}
