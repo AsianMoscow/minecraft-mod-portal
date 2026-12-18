@@ -1,10 +1,12 @@
 # Модуль `crawler` — Веб-паук публичных сайтов Minecraft-серверов
 
-**Статус:** техническое задание v0.1 (проект), программная реализация отсутствует.  
+**Статус:** техническое задание v0.1 (проект); реализация: T-026 (CrawlSource и SSRF-валидатор), T-027 (CrawlRun и очередь с дедупликацией), T-028 (суточное распределение слотов), T-029 (безопасный HTTP-адаптер с robots и квотами), T-030 (извлечение вайпов и ссылок на источники), T-031 (извлечение модов/сборок/особенностей), T-032 (ручной refresh с throttling).
 **Дата:** 2026-12-17.  
 **Приоритет:** AGENTS.md → ARCHITECTURE.md → CONTRACTS.md → это ТЗ.
 
 ## 1. Назначение и бизнес-цель
+
+AUD-05.5: `reader.source_urls_by_run` читает адреса страниц из сохранённых фактов нескольких обходов одним запросом для административной очереди.
 
 Получать структурированные факты о вайпах, модах, модпаках и особенностях сервера с официальных источников, сохраняя доказательства и не меняя публичную карточку.
 
@@ -24,13 +26,17 @@
 
 ## 5. Модель данных, миграции и индексы
 
-`CrawlSource(server_id,url,enabled,schedule_slot,next_due_at,last_checked_at,backoff_until?)`, `CrawlRun(source_id,times,outcome,bytes,pages,error_code,extractor_version)`, `DiscoveredFact(server_id,run_id,field_path,value_json,source_url,fetched_at,evidence_excerpt,fingerprint,confidence?)`. Unique normalized source+server, fingerprints for dedup.
+`CrawlSource(server_id,url,enabled,schedule_slot,next_due_at,last_checked_at,backoff_until?)`, `CrawlRun(source_id,times,outcome,bytes,pages,error_code,extractor_version)`, `DiscoveredFact(server_id,run_id,field_key,value,source_url,fetched_at,extractor_version,evidence,fingerprint,confidence?)`. Unique normalized source+server, fingerprints for dedup.
 
 **Миграции:** выполнять в отдельном атомарном шаге; индексировать реальные запросы, `makemigrations --check --dry-run` и `migrate` в dev. Для удаления/пересоздания данных готовить план отката, не накатывать миграцию в production без approval.
 
 ## 6. Публичный контракт и версия
 
 `CrawlScheduler.v1.schedule_due(now)`, `request_manual_crawl(actor_admin,source_id)`, `get_run`; `DiscoveredFact.v1` направляется `moderation.propose_change`. `crawler` не вызывает catalog.ServerEditor.
+
+AUD-05.3: исходные упоминания модов сохраняются отдельно. Для модерации строки `mods.list` одного сервера, обхода и URL объединяются в неполный список (`mentions_only=True`), даже если найден один мод.
+
+`reader.run_ids_for_source_url` отбирает обходы по фактическому URL сохранённых фактов для фильтра модерации.
 
 **Совместимость:** v1, типизированные DTO, явные ошибки и nullable semantics по `docs/CONTRACTS.md`. Совместимые поля добавляются с тестами; breaking changes — отдельно согласовать с ADR, миграциями и fallback.
 
@@ -75,32 +81,32 @@ Fixtures news (wipe announced vs occurred), mod list and false mentions, unavail
 **CRAWLER-01 — Создать CrawlSource и строгую URL/SSRF-валидацию.**  
 Ожидаемый результат: Миграция + allowlist URL service.  
 Критерий/проверка: Security tests private/loopback/redirect/DNS rebinding.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-026).**
 
 **CRAWLER-02 — Создать CrawlRun и очередь jobs с dedup.**  
 Ожидаемый результат: Статусы задания и идемпотентность.  
 Критерий/проверка: Integration duplicate enqueue.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-027).**
 
 **CRAWLER-03 — Реализовать стабильные суточные слоты.**  
 Ожидаемый результат: Очередь по ~24h со spread across day.  
 Критерий/проверка: Fake-clock test 100 sources, no midnight spike.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-028).**
 
 **CRAWLER-04 — Подключить Scrapy с robots и quotas.**  
 Ожидаемый результат: HTTP adapter с controlled crawl.  
 Критерий/проверка: Fixture test robots/429/Retry-After/big response.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-029).**
 
 **CRAWLER-05 — Парсить анонсы вайпов.**  
 Ожидаемый результат: DiscoveredFact wipe с source и датой.  
 Критерий/проверка: Fixtures old/new/relative date/ambiguous.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-030).**
 
 **CRAWLER-06 — Парсить моды, модпаки, особенности.**  
 Ожидаемый результат: Typed facts with evidence and normalization.  
 Критерий/проверка: Fixture tests false positive/empty list.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-031).**
 
 **CRAWLER-07 — Подключить proposal handoff.**  
 Ожидаемый результат: Crawler→Moderation контракт.  
@@ -110,7 +116,7 @@ Fixtures news (wipe announced vs occurred), mod list and false mentions, unavail
 **CRAWLER-08 — Добавить manual refresh и error UI.**  
 Ожидаемый результат: Admin-only action + job status.  
 Критерий/проверка: HTTP permission/throttle tests.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: TODO.**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-032; общий admin layout/nav — T-046).**
 
 **CRAWLER-09 — Добавить наблюдаемость и безопасность.**  
 Ожидаемый результат: Crawler dashboard + security tests.  

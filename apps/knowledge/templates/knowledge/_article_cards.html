@@ -1,0 +1,28 @@
+{% if result.items %}
+  <ul class="knowledge-list">
+    {% for article in result.items %}
+      <li class="card knowledge-card">
+        <h2><a href="{% url 'knowledge:article' article.slug %}">{{ article.title }}</a></h2>
+        <p class="muted knowledge-meta">
+          {% if article.category_name %}
+            Категория: <strong>{{ article.category_name }}</strong> ·
+          {% endif %}
+          {% if article.published_at %}
+            <time datetime="{{ article.published_at|date:'c' }}">{{ article.published_at|date:"Y-m-d" }}</time>
+          {% endif %}
+        </p>
+        {% if article.summary %}<p>{{ article.summary }}</p>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="empty-state">Опубликованных статей пока нет.</p>
+{% endif %}
+
+{% if result.total_pages > 0 %}
+  <nav class="pagination" aria-label="Навигация по статьям">
+    <p>Страница {{ result.page }} из {{ result.total_pages }}</p>
+    {% if previous_url %}<a href="{{ previous_url }}">Предыдущая страница</a>{% endif %}
+    {% if next_url %}<a href="{{ next_url }}">Следующая страница</a>{% endif %}
+  </nav>
+{% endif %}

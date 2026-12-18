@@ -1,0 +1,76 @@
+<div id="catalog-results-region" class="catalog-results" role="region" aria-label="Результаты каталога">
+  <p class="catalog-count muted" role="status" aria-live="polite" aria-atomic="true">Найдено: <strong>{{ result.total }}</strong></p>
+
+  {% if errors %}
+    <div class="card error-panel" role="alert">
+      <p><strong>Проверьте параметры запроса:</strong></p>
+      <ul>
+        {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if result.items %}
+    <div class="server-grid" id="catalog-results">
+      {% for server in result.items %}
+        <article class="card server-card" id="server-{{ server.id }}" data-server-id="{{ server.id }}">
+          <header class="server-card-head">
+            <h2>{{ server.name }}</h2>
+            <span class="badge">{{ server.edition|capfirst }}</span>
+          </header>
+          <dl class="server-facts">
+            <div>
+              <dt>Версия Minecraft</dt>
+              <dd>
+                {% if server.minecraft_version %}{{ server.minecraft_version }}{% else %}<span class="muted">не указано</span>{% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt>Загрузчик</dt>
+              <dd>
+                {% if server.loader %}{{ server.loader }}{% else %}<span class="muted">не указано</span>{% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt>Последний вайп</dt>
+              <dd>
+                {% if server.last_wipe %}
+                  <time datetime="{{ server.last_wipe|date:'c' }}">{{ server.last_wipe|date:"Y-m-d H:i" }} UTC</time>
+                {% else %}
+                  <span class="muted">нет подтверждённых данных</span>
+                {% endif %}
+              </dd>
+            </div>
+          </dl>
+          {% if server.website_url %}
+            <p class="server-links">
+              <a href="{{ server.website_url }}" target="_blank" rel="noopener noreferrer">Официальный сайт <span aria-hidden="true">↗</span><span class="sr-only"> (откроется в новой вкладке)</span></a>
+            </p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card catalog-empty" role="status">
+      <h2>Серверы не найдены</h2>
+      {% if result.total and result.page > result.total_pages %}
+        <p>В каталоге есть серверы, но запрошенной страницы нет.</p>
+        {% if first_url %}<p><a class="btn btn-ghost" href="{{ first_url }}" hx-get="{{ first_url }}" hx-target="#catalog-results-region" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#catalog-loading">Перейти к первой странице</a></p>{% endif %}
+      {% elif query_string or bound.edition or bound.minecraft_version or bound.loader or bound.mod %}
+        <p>По выбранным фильтрам опубликованных серверов нет. Попробуйте изменить или сбросить условия.</p>
+      {% else %}
+        <p>Пока нет опубликованных серверов.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if result.total_pages > 1 %}
+    <nav class="pagination" aria-label="Страницы каталога">
+      <span class="muted" aria-current="page">Страница {{ result.page }} из {{ result.total_pages }}</span>
+      <div class="pagination-links">
+        {% if previous_url %}<a class="btn btn-ghost" href="{{ previous_url }}" rel="prev" aria-label="Предыдущая страница" hx-get="{{ previous_url }}" hx-target="#catalog-results-region" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#catalog-loading">← Назад</a>{% endif %}
+        {% if next_url %}<a class="btn btn-ghost" href="{{ next_url }}" rel="next" aria-label="Следующая страница" hx-get="{{ next_url }}" hx-target="#catalog-results-region" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#catalog-loading">Вперёд →</a>{% endif %}
+      </div>
+    </nav>
+  {% endif %}
+</div>
