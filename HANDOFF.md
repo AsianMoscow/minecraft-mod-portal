@@ -2,7 +2,9 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · VPS-06 BLOCKED: ждём установку пакетов владельцем.** Запуск STRONG P0 VPS-06 начат: `sudo -n` недоступен (no_new_privileges), `python3 -m venv` создаёт venv без pip (нет ensurepip), нет PostgreSQL, Redis, Docker. Владелец выбрал установку пакетов самостоятельно: `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker. **Следующий запуск:** после сигнала владельца — STRONG, P0, VPS-06: создать `.venv`, выполнить `bash scripts/check-local.sh --tb=short` в изолированной среде; затем VPS-07 (STRONG) и VPS-09 (LIGHT). Git: `develop`=`eff6453`, `main`=`ba89cfa`, `release/0.2.0`=`8231266`. Production не затрагивался. Предыдущее состояние:
+**18.12.2026 · VPS-06a DONE; VPS-06b BLOCKED — нужен доступ к Docker Engine.** STRONG P0 VPS-06 выполнен в доступной части: без root создана `.venv` Python 3.12.3 с зависимостями из `constraints.txt`; PostgreSQL 16.16 и Redis 7.0.15 развёрнуты локально в `~/.local/mmp-env` (обёртки в `~/.local/mmp-env/bin`, `source ~/.local/mmp-env/env.sh`); это не изменяет систему и не использует production. Целевые проверки в изолированной среде: `PATH="$HOME/.local/mmp-env/bin:$PATH" bash scripts/check-local.sh apps/core -x --tb=short` — **12 passed**; `... apps/backup/tests/test_restore_rehearsal.py --tb=short` — **5 passed**; `... apps/core apps/monitoring/tests/test_scheduler.py -x --tb=short` — **19 passed**; check/migrations/Ruff OK. Полный `check-local.sh --tb=short` был прерван внешним таймаутом 1500 с на 63% (падений не зафиксировано; не считать полным прогоном). Проверка изоляции: `.env` отсутствует, production-переменные (`DJANGO_*`, `POSTGRES_*`, `PG*`, `REDIS_URL`, `CELERY_*`, `MEDIA_ROOT`, `BACKUP_STORAGE_ROOT`) не заданы, `/opt/mmp` отсутствует; PostgreSQL/Redis временные и локальные. Docker CLI 29.1.3 и пользовательский Compose 2.40.3 готовы, `docker compose --env-file .env.dev -f compose.dev.yaml config -q` — OK, но `opencode` не в группе `docker`, `/var/run/docker.sock` — `root:docker 660`, `docker info` — permission denied, sudo недоступен. **Следующий запуск:** владельцу добавить `opencode` в группу `docker` (или выдать доступ к сокету), затем STRONG P0 VPS-06b — поднять `portal-dev`, проверить healthy/smoke; затем STRONG VPS-07 и LIGHT VPS-09. Git: ветка `feature/vps-06-local-env` от `develop`=`22c87d3`, `main`=`ba89cfa`, `release/0.2.0`=`8231266`. Production не затрагивался.
+
+**18.12.2026 · VPS-06 (предыдущее состояние): BLOCKED до пакетов/доступа.** Запуск STRONG P0 VPS-06 начат: `sudo -n` недоступен (no_new_privileges), `python3 -m venv` создаёт venv без pip (нет ensurepip), нет PostgreSQL, Redis, Docker. Владелец выбрал установку пакетов самостоятельно: `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker. Предыдущее состояние:
 
 **18.12.2026 · AUD-01.2a ПРИНЯТ И СМЕРЖЕН (PR #12); `develop` синхронизирован.** STRONG принял LIGHT-результат `docs/CATALOG_STATUS_EVIDENCE.md` (SHA LIGHT-результата `ccdd5d43c2b57c567157c7ed229f08c934673f7f`), коммит приёмки `5e0c070`; PR #12 `feature/aud-01-2a-evidence` → `develop` смержен (`6f2b82f31e2d738d9b4b2b3382ad8851d458f05a`), проверки run `50228688088` и `50228682620` (`lint-test`, `secret-scan`, `dependency-audit`) — success; локальный `develop`=`6f2b82f`, `main`=`ba89cfa`, `release/0.2.0`=`8231266`. Статусы каталога не менялись. Готовых задач нет: VPS-06 BLOCKED до установки владельцем `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (затем Docker для `compose.dev.yaml`); LIGHT-очередь пуста, backlog AUD-06.8/06.9, AUD-07..13, T-054..T-056 вне минимального гейта. Предыдущее состояние:
 
@@ -55,26 +57,28 @@
 
 Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка тестов — локально на Pi. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
-### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
-- **Приоритет:** P1
-- **Задача:** приёмка LIGHT-результата AUD-01.2a — сверить `docs/CATALOG_STATUS_EVIDENCE.md` со снимком `2b84ebe`, проверить критерии карточки и вынести `REVIEW: принято`/`DONE` либо замечания; затем VPS-06 после установки пакетов владельцем.
-- **Причина:** AUD-01.2a выполнен LIGHT (6 родителей, 17 подшагов, расхождения зафиксированы) и ожидает STRONG; VPS-06 остаётся BLOCKED без sudo/пакетов на `fix-vpn`.
-- **Можно начинать:** ДА для review AUD-01.2a; VPS-06 — только после установки владельцем `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (затем Docker для `compose.dev.yaml`).
+### 🔴 STRONG — РЕКОМЕНДУЕТСЯ ПОСЛЕ ДЕЙСТВИЯ ВЛАДЕЛЬЦА
+- **Приоритет:** P0
+- **Задача:** VPS-06b — после добавления `opencode` в группу `docker` (или выдачи доступа к `/var/run/docker.sock`) запустить `docker compose --env-file .env.dev -f compose.dev.yaml up -d`, проверить `ps` (healthy db/redis/web/worker/beat) и `curl -f http://127.0.0.1:8002/health/live`; затем STRONG VPS-07.
+- **Причина:** VPS-06a выполнен (`.venv`, локальные PostgreSQL 16/Redis 7, целевые тесты в изолированной среде прошли); Docker CLI/Compose готовы, но Engine недоступен без членства в группе `docker` или доступа к сокету, а sudo на `fix-vpn` заблокирован.
+- **Можно начинать:** НЕТ для VPS-06b/VPS-07 до действия владельца; локальные test-шаги VPS-09 доступны после VPS-08.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
 ### 🟢 LIGHT — НЕТ ГОТОВЫХ ЗАДАЧ
-- **Приоритет:** P1
-- **Задача:** AUD-01.2a — выполнена, `IN_PROGRESS (REVIEW: ожидает STRONG)`.
+- **Приоритет:** P0/P1
+- **Задача:** VPS-09 (P0) ждёт VPS-08; VPS-08 (P1) ждёт VPS-07. AUD-01.2a принят STRONG и завершён.
 - **Другие LIGHT-шаги:** AUD-08.2/08.6, AUD-12.1/12.4–12.7, AUD-13.4/13.6 требуют незавершённых зависимостей STRONG.
-- **Можно начинать:** НЕТ до `REVIEW: принято` или появления новых готовых LIGHT-карточек.
+- **Можно начинать:** НЕТ до появления готовых карточек.
 
 ### Блокировки
 - LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
 - T-054 — IN_PROGRESS до браузерных E2E портала (AUD-12); Chromium на Pi работает (LOCAL-05).
 - S13/T-057 — T-057 выполнен (согласование владельца получено, production `0.2.0` развёрнут); S13 остаётся BLOCKED до отдельного решения. T-044b1 отложен.
 - MVP-06c — DONE: PR #9 `release/0.2.0` → `develop` (`822c5f4`) и PR #10 `release/0.2.0` → `main` (`ba89cfa`) смержены, все 3 проверки на PR #10 success (run `50227525598`); `main`/`develop` синхронизированы с `origin`.
-- AUD-01.2a — IN_PROGRESS: LIGHT-результат (`docs/CATALOG_STATUS_EVIDENCE.md`) передан на приёмку STRONG; статусы каталога не менялись.
-- VPS-06 — BLOCKED: на `fix-vpn` нет `sudo`/пакетов (`python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker); ждёт действий владельца.
+- AUD-01.2a — DONE: принят STRONG, PR #12/#13 смержены, статусы каталога не менялись.
+- VPS-06a — DONE: `.venv` Python 3.12.3, локальные PostgreSQL 16.16/Redis 7.0.15 в `~/.local/mmp-env`; целевые тесты в изолированной среде прошли (12/5/19 passed), production env/network/БД не используются.
+- VPS-06b — BLOCKED: Docker CLI/Compose 2.40.3 и `compose.dev.yaml config -q` OK, но `opencode` не в группе `docker` (`/var/run/docker.sock` root:docker 660), `docker info` — permission denied, sudo недоступен; ждёт действия владельца.
+- VPS-07 — TODO после VPS-06b; VPS-09 — TODO после VPS-06a и VPS-08.
 - Production: суперпользователь `admin` создан, начальный пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS); владельцу нужно сменить пароль после первого входа. Серверов в БД 0 — каталог пока пустой.
 
 ### Правила передачи
