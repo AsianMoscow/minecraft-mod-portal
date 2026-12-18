@@ -1,5 +1,16 @@
 # TASKS.md — атомарный backlog для ИИ-агентов
 
+## MVP — минимально рабочий production на VPS (18.12.2026)
+
+Согласовано владельцем: цель — VPS (Docker уже есть, развёрнут `0.1.0`), обязательный объём — каталог + карточки + мониторинг и админка серверов/модерации; гейт — целевые тесты MVP-модулей и smoke (полный регресс и Playwright E2E вне гейта). Один шаг — один проверенный коммит; production `0.1.0` не менять до отдельного согласования деплоя; `MIGRATE-TO-RPI.md` не трогать.
+
+| ID | MODEL | PRIORITY | После | Модуль / результат и приёмка | Проверка | Статус |
+|---|---|---|---|---|---|---|
+| MVP-01 | STRONG | P0 | решение владельца | test/monitoring: целевой гейт MVP-модулей на Pi; исправить регрессию `monitoring.reader.overview` после AUD-03.4 (число запросов KPI зависело от наличия опубликованных серверов) без ослабления теста | `bash scripts/check-local.sh apps/catalog apps/monitoring apps/dashboard apps/moderation apps/audit apps/core apps/accounts --tb=short` — **632 passed in 347.72s**; focused `apps/dashboard/tests/test_kpi.py apps/monitoring` — 89 passed in 17.37s; Ruff/check/миграции/diff/scan OK | DONE |
+| MVP-02 | STRONG | P0 | MVP-01 | git/release: merge `feature/catalog-foundation` → `develop`, ветка `release/0.2.0`, `APP_VERSION=0.2.0`, merge в `main`, тег `v0.2.0`, обратный merge в `develop`; обновить CHANGELOG/HANDOFF | `git status`, `git log --oneline --decorate`, значение `APP_VERSION`, `git tag`; проверки release-ветки | TODO |
+| MVP-03 | STRONG | P0 | MVP-02, доступ к VPS | deploy: на VPS собрать/поднять Compose `0.2.0`, выполнить `migrate`, `collectstatic`, smoke `/`, `/catalog/`, `/servers/<slug>/`, `/health/ready`, вход в админку | Вывод `docker compose -f compose.prod.yaml ps`, HTTP-коды smoke, `migrate --check`; откат — прежний Compose `0.1.0` | TODO |
+| MVP-04 | STRONG | P0 | MVP-03 | production: выкладка T-057 только после отдельного согласования владельца; зафиксировать SHA, smoke и откат в HANDOFF | отдельное подтверждение владельца; smoke после деплоя; отметка в HANDOFF | TODO |
+
 ## LOCAL — переход обеих очередей на Raspberry Pi (18.12.2026)
 
 Согласованное продолжение организации среды Q-02 в `feature/catalog-foundation`. Все шаги STRONG P0. Только локальные ресурсы, без SSH, переноса production-данных и правок VPS. Откат — revert отдельного шага, остановка только созданных dev-сервисов с сохранением томов; не переключаться автоматически на VPS.

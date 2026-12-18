@@ -146,10 +146,12 @@ def overview(now: datetime | None = None) -> StatusOverview:
     else:
         _require_aware(now, "now")
     published = published_server_ids()
-    if not published:
-        return StatusOverview(0, 0, 0, 0, 0, 0)
+    # Пустой ``__in`` Django заменяет на EmptyResultSet и не делает запрос,
+    # поэтому для пустого каталога подставляем заведомо отсутствующий pk:
+    # число запросов KPI не должно зависеть от наличия опубликованных серверов.
+    sample_server_ids = published or (-1,)
     rows = (
-        StatusSample.objects.filter(endpoint__server_id__in=published)
+        StatusSample.objects.filter(endpoint__server_id__in=sample_server_ids)
         .order_by("endpoint__server_id", "-checked_at", "-pk")
         .values_list("endpoint__server_id", "availability", "checked_at")
     )

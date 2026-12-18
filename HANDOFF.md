@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · AUD-06.7 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-06.7. AUD-03 закрыт; AUD-06.1 (таксономия), AUD-06.3 (`mods.list`), AUD-06.4 (wipes), AUD-06.5 (gameplay), AUD-06.6 (частичное принятие) и AUD-06.7 (блокировки связанных полей) выполнены; остаются 06.8 откат каждого типа, 06.9 batch; modpack/links отложены как спорные. Полный `apps/moderation apps/catalog` — 392 passed in 246.82s. Результатов LIGHT на приёмку нет.
+**18.12.2026 · MVP-01 DONE (минимальный production).** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после исправления регрессии KPI. Целевой гейт MVP-модулей: `apps/catalog apps/monitoring apps/dashboard apps/moderation apps/audit apps/core apps/accounts` — **632 passed in 347.72s**; исправлена регрессия `monitoring.reader.overview` (фиксированное число запросов независимо от наличия опубликованных серверов). Следующий шаг — MVP-02: merge `feature/catalog-foundation → develop`, release `0.2.0`, `APP_VERSION=0.2.0`, тег `v0.2.0`. AUD-06.8/06.9 остаются в backlog вне минимального гейта. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -20,14 +20,16 @@
 | AUD-06.5 · `HEAD` | Применение/откат `gameplay.<key>`: `_server_current_value` читает значение через `catalog.reader.get_server_feature_value`, `apply_approved_patch` применяет add/replace/remove по `GameFeature`, `_build_patch`/`revert_decision` формируют и обращают операции. `apps/moderation apps/catalog` — 380 passed, focused 38 passed, check/миграции/Ruff/diff/scan OK. |
 | AUD-06.6 · `HEAD` | Частичное принятие связанных полей: подмножество `accepted_paths` применяет только одобренные типы (mods.list/wipe.*/gameplay.<key>/скалярные) и не трогает остальные. Тесты `test_decide_partial.py` (6 тестов). `apps/moderation apps/catalog` — 386 passed, focused 6 passed, check/миграции/Ruff/diff/scan OK. |
 | AUD-06.7 · `HEAD` | Блокировки связанных полей: `_normalize_lock_path` допускает `mods.list`/`wipe.last`/`wipe.next`/`gameplay.<key>` (ключ gameplay нормализуется, регистронезависимо), `decide_proposal` поднимает `FieldLocked` при блокировке связанного пути. Тесты `test_lock_related.py` (6 тестов). focused 24 passed, Ruff OK; полный `apps/moderation apps/catalog` — 392 passed. |
+| MVP-01 · `HEAD` | Целевой гейт MVP-модулей: `apps/catalog apps/monitoring apps/dashboard apps/moderation apps/audit apps/core apps/accounts` — **632 passed in 347.72s**. Исправлена регрессия `monitoring.reader.overview` (число запросов KPI теперь не зависит от наличия опубликованных серверов). focused `test_kpi.py apps/monitoring` — 89 passed; Ruff/check/миграции/diff/scan OK. |
 
 Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-06.8 — откат каждого типа (доп. проверка `revert_decision` для смешанных предложений: mods.list+wipe.*+gameplay.<key>+скалярные восстанавливаются корректно); затем AUD-06.9 batch (`apps/dashboard/batch.py` `_preview_item` должен использовать те же проверки применимости путей, что и `decide_proposal`).
-- **Причина:** AUD-06.1/06.3/06.4/06.5/06.6/06.7 закрыты; откат смешанных предложений и единые проверки batch — следующие определённые шаги.
+- **Задача:** MVP-02 — merge `feature/catalog-foundation → develop`, ветка `release/0.2.0`, `APP_VERSION=0.2.0`, merge в `main`, тег `v0.2.0`, обратный merge в `develop`; затем MVP-03/04 — сборка и smoke на VPS после подтверждения доступа и отдельного согласования деплоя T-057.
+- **Причина:** MVP-01 (целевой гейт MVP-модулей) зелёный: 632 passed; минимальный production согласован владельцем (VPS, каталог+мониторинг+админка, гейт — целевые тесты + smoke).
 - **Можно начинать:** ДА.
+- **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
 ### 🟢 LIGHT — ДОСТУПНА
 - **Приоритет:** P1
@@ -39,7 +41,8 @@
 ### Блокировки
 - LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
 - T-054 — IN_PROGRESS до браузерных E2E портала (AUD-12); Chromium на Pi работает (LOCAL-05).
-- S13/T-057 — BLOCKED, production `0.1.0` не деплоить. T-044b1 отложен.
+- S13/T-057 — BLOCKED, production `0.1.0` не деплоить до отдельного согласования владельца. T-044b1 отложен.
+- MVP-03/04 — ждут подтверждения доступа к VPS с Pi (SSH-ключей на Pi нет; реквизиты только в `.private/INFRASTRUCTURE.md`) и отдельного согласования деплоя T-057.
 
 ### Правила передачи
 - Обновлять этот блок перед завершением каждой сессии.
