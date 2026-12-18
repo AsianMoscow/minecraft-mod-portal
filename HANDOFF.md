@@ -2,6 +2,8 @@
 
 ## 🚦 Следующий запуск агента
 
+**18.12.2026 · ПЕРЕЕЗД OpenCode на VPS; VPS-01..VPS-05 выполнены, VPS-06 ждёт sudo/установки пакетов.** GitHub SSH с нового dev-хоста работает: `ssh -T` — `Hi AsianMoscow! You've successfully authenticated`, `git ls-remote origin` OK; `release/0.2.0` запушена до `29c3a8e`, upstream настроен. Ветка `origin/main` сейчас `6f5be6c86e4be6d65c3e6a374a9e0c9229039107`, `origin/develop` — `5c187a3bb5d7bf520ada01e78ad34cdb83a2aa19` (проверить при MVP-06c). `sudo -n true` для `opencode` всё ещё не проходит; нужны `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (Docker позже). Предыдущее состояние:
+
 **18.12.2026 · ПЕРЕЕЗД OpenCode на VPS; VPS-01..VPS-04 выполнены, VPS-05 ждёт добавления публичного ключа в GitHub.** Создан новый ключ `~/.ssh/id_ed25519_github_mmp` (Ed25519, fingerprint `SHA256:2VOkHy2hKxDUCKMGvSodh5HMd9i371rGd6m/YJm+xFE`); `~/.ssh/config` настроен на `github.com` с `StrictHostKeyChecking yes`, host keys сверены с `api.github.com/meta`. Публичный ключ передан владельцу в чате; до добавления в GitHub `ssh -T` возвращает `Permission denied (publickey)`. VPS-06 требует установки пакетов владельцем (`python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker). Предыдущее состояние:
 
 **18.12.2026 · ПЕРЕЕЗД OpenCode на VPS; VPS-01..VPS-04 выполнены, VPS-05 в работе.** Владелец выбрал для dev-среды оба варианта: сначала `.venv` + `scripts/check-local.sh` (временные PostgreSQL/Redis, без Docker), затем Docker + `compose.dev.yaml` (`portal-dev`) для runtime; установку системных пакетов обеспечивает владелец через root/sudo. Для GitHub-доступа владелец выбрал новый ed25519-ключ на `fix-vpn` (без копирования чужих ключей). Предыдущее состояние:
