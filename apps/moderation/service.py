@@ -21,7 +21,11 @@ from apps.catalog.editor import (
     apply_approved_patch,
 )
 from apps.catalog.models import Server
-from apps.catalog.reader import get_server_mods_snapshot
+from apps.catalog.reader import (
+    get_server_last_wipe_date,
+    get_server_mods_snapshot,
+    get_server_next_wipe_date,
+)
 from apps.crawler.reader import run_ids_for_source_url
 from apps.moderation.models import (
     ChangeProposal,
@@ -46,6 +50,9 @@ PATCHABLE_SERVER_FIELDS = frozenset(
 # Пути, применяемые как список модов через catalog.ServerEditor, а не как
 # скалярное поле сервера.
 MOD_LIST_PATHS = frozenset({"mods.list", "mods"})
+
+# Пути, применяемые как событие вайпа (WipeEvent) через catalog.ServerEditor.
+WIPE_PATHS = frozenset({"wipe.last", "wipe.next"})
 
 
 class NotFound(Exception):
@@ -146,6 +153,20 @@ def _build_patch(
                 }
                 for diff in entries
             ]
+            continue
+        if path in WIPE_PATHS:
+            if len(entries) != 1:
+                raise ValidationError(
+                    {
+                        "accepted_field_paths": f"Поле {path!r} должно иметь одно изменение."
+                    }
+                )
+            diff = entries[0]
+            patch[path] = {
+                "change_type": diff.change_type,
+                "before": diff.before_value,
+                "after": diff.after_value,
+            }
             continue
         if path not in PATCHABLE_SERVER_FIELDS:
             raise ValidationError(
@@ -359,11 +380,12 @@ def unlock_field(admin_actor, lock_id: int) -> None:
         )
 
 
-def _reverse_mod_change(
+def _reverse_change(
     change_type: str,
     before_value: Any,
     after_value: Any,
 ) -> tuple[str, Any, Any]:
+    """Обратное изменение для корректирующего отката одного diff."""
     if change_type == FieldDiff.ChangeType.ADD:
         return (FieldDiff.ChangeType.REMOVE, after_value, None)
     if change_type == FieldDiff.ChangeType.REMOVE:
@@ -426,7 +448,7 @@ def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
             if path in MOD_LIST_PATHS:
                 ops: list[dict[str, Any]] = []
                 for diff in entries:
-                    reverse_change, before_value, after_value = _reverse_mod_change(
+                    reverse_change, before_value, after_value = _reverse_change(
                         diff.change_type, diff.before_value, diff.after_value
                     )
                     ops.append(
@@ -438,6 +460,22 @@ def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
                     )
                     reverse_diffs.append((path, reverse_change, before_value, after_value))
                 patch[path] = ops
+                continue
+            if path in WIPE_PATHS:
+                if len(entries) != 1:
+                    raise ValidationError(
+                        {"accepted_paths": f"Поле {path!r} должно иметь одно изменение."}
+                    )
+                diff = entries[0]
+                reverse_change, before_value, after_value = _reverse_change(
+                    diff.change_type, diff.before_value, diff.after_value
+                )
+                patch[path] = {
+                    "change_type": reverse_change,
+                    "before": before_value,
+                    "after": after_value,
+                }
+                reverse_diffs.append((path, reverse_change, before_value, after_value))
                 continue
             if path not in PATCHABLE_SERVER_FIELDS:
                 raise ValidationError({"accepted_paths": f"Поле {path!r} нельзя откатить."})
@@ -586,8 +624,10 @@ def _server_current_value(server: Server, field_key: str) -> Any:
             {"name": item.canonical_name, "version": item.mod_version}
             for item in get_server_mods_snapshot(server.pk)
         ]
-    if field_key.startswith("wipe."):
-        return None
+    if field_key == "wipe.last":
+        return get_server_last_wipe_date(server.pk)
+    if field_key == "wipe.next":
+        return get_server_next_wipe_date(server.pk)
     return None
 
 

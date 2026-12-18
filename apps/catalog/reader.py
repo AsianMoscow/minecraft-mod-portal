@@ -535,6 +535,38 @@ def get_server_mods_snapshot(server_id: int) -> tuple[ModInfo, ...]:
     )
 
 
+def get_server_last_wipe_date(server_id: int) -> str | None:
+    """Дата последнего прошедшего вайпа (ISO, день) или None.
+
+    Внутренний снимок для сравнения в модерации; публичная выдача отдельно
+    проверяет видимость. Согласован с ``normalize_date`` гранулярностью дня.
+    """
+    occurred_at = (
+        WipeEvent.objects.filter(
+            server_id=server_id,
+            status=WipeEvent.Status.OCCURRED,
+        )
+        .order_by("-occurred_at", "-pk")
+        .values_list("occurred_at", flat=True)
+        .first()
+    )
+    return occurred_at.date().isoformat() if occurred_at is not None else None
+
+
+def get_server_next_wipe_date(server_id: int) -> str | None:
+    """Дата ближайшего объявленного вайпа (ISO, день) или None."""
+    announced_for = (
+        WipeEvent.objects.filter(
+            server_id=server_id,
+            status=WipeEvent.Status.ANNOUNCED,
+        )
+        .order_by("announced_for", "pk")
+        .values_list("announced_for", flat=True)
+        .first()
+    )
+    return announced_for.date().isoformat() if announced_for is not None else None
+
+
 def get_server_detail(
     slug: str,
     *,

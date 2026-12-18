@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -79,6 +80,10 @@ _CREATE_FIELDS = frozenset(
 # скалярное поле сервера.
 _MOD_LIST_PATHS = frozenset({"mods.list", "mods"})
 _MOD_CHANGE_TYPES = frozenset({"add", "remove", "replace"})
+
+# Пути, которые трактуются как событие вайпа (WipeEvent), а не скалярное поле.
+_WIPE_PATHS = frozenset({"wipe.last", "wipe.next"})
+_WIPE_CHANGE_TYPES = frozenset({"add", "remove", "replace"})
 
 
 def _require_admin(actor_admin_id: object) -> int:
@@ -188,6 +193,83 @@ def _apply_mods(server: Server, ops: list[dict[str, Any]]) -> None:
             mod=mod,
             defaults={"mod_version": op.get("version")},
         )
+
+
+def _wipe_datetime(value: object, field: str) -> datetime:
+    """Преобразовать значение даты вайпа в timezone-aware UTC datetime."""
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, date):
+        dt = datetime.combine(value, datetime.min.time())
+    elif isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            raise ValidationError({field: "Дата вайпа не может быть пустой."})
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValidationError({field: "Некорректная дата вайпа."}) from exc
+    else:
+        raise ValidationError({field: "Некорректная дата вайпа."})
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
+def _clean_wipe_patch(value: object) -> dict[str, Any]:
+    """Нормализовать одно изменение вайпа в ``{change_type, value?}``."""
+    if not isinstance(value, Mapping):
+        raise ValidationError({"wipe": "Изменение вайпа должно быть объектом."})
+    change = value.get("change_type")
+    if change not in _WIPE_CHANGE_TYPES:
+        raise ValidationError({"wipe": "Недопустимый тип изменения вайпа."})
+    if change == "remove":
+        return {"change_type": change}
+    after = value.get("after")
+    if change == "add" and after is None:
+        raise ValidationError({"wipe": "add требует after (дата)."})
+    if change == "replace" and (after is None or value.get("before") is None):
+        raise ValidationError({"wipe": "replace требует before и after."})
+    return {"change_type": change, "value": _wipe_datetime(after, "wipe")}
+
+
+def _apply_wipes(server: Server, wipe_ops: Mapping[str, dict[str, Any]]) -> None:
+    """Применить операции над событиями вайпов (add/replace/remove) в БД."""
+    for path, op in wipe_ops.items():
+        change = op["change_type"]
+        if path == "wipe.last":
+            status = WipeEvent.Status.OCCURRED
+            date_field = "occurred_at"
+            target_qs = WipeEvent.objects.filter(
+                server=server,
+                status=WipeEvent.Status.OCCURRED,
+            ).order_by("-occurred_at", "-pk")
+        else:  # wipe.next
+            status = WipeEvent.Status.ANNOUNCED
+            date_field = "announced_for"
+            target_qs = WipeEvent.objects.filter(
+                server=server,
+                status=WipeEvent.Status.ANNOUNCED,
+            ).order_by("announced_for", "pk")
+        if change == "remove":
+            target = target_qs.first()
+            if target is None:
+                raise ValidationError({path: "Нет события вайпа для удаления."})
+            target.delete()
+            continue
+        new_date = op["value"]
+        if change == "add":
+            WipeEvent.objects.create(
+                server=server,
+                status=status,
+                **{date_field: new_date},
+            )
+        else:  # replace
+            target = target_qs.first()
+            if target is None:
+                raise ValidationError({path: "Нет события вайпа для замены."})
+            setattr(target, date_field, new_date)
+            target.save()
 
 
 def _summary_for(server: Server) -> ServerSummary:
@@ -426,22 +508,33 @@ def apply_approved_patch(
     scalar_patch: dict[str, Any] = {}
     mods_path: str | None = None
     mods_ops: list[dict[str, Any]] | None = None
+    wipe_ops: dict[str, dict[str, Any]] = {}
     for key, value in patch.items():
         if key in _MOD_LIST_PATHS:
             mods_path = key
             mods_ops = _clean_mods_patch(value)
+        elif key in _WIPE_PATHS:
+            wipe_ops[key] = _clean_wipe_patch(value)
         else:
             scalar_patch[key] = value
     data = _clean_payload(scalar_patch)
-    if not data and mods_ops is None:
+    if not data and mods_ops is None and not wipe_ops:
         raise ValidationError({"patch": "Нужно изменить хотя бы одно поле."})
     allowed_paths = frozenset(
         path for path in context.accepted_paths if isinstance(path, str)
     )
-    applied_paths = set(data) | ({mods_path} if mods_path is not None else set())
+    applied_paths = (
+        set(data)
+        | ({mods_path} if mods_path is not None else set())
+        | set(wipe_ops)
+    )
     if not applied_paths.issubset(allowed_paths):
         raise PermissionDenied("Патч содержит поля, не одобренные модерацией.")
-    changed_fields = sorted(data) + ([mods_path] if mods_path is not None else [])
+    changed_fields = (
+        sorted(data)
+        + ([mods_path] if mods_path is not None else [])
+        + sorted(wipe_ops)
+    )
     audit_request_id = (
         f"catalog.apply_approved_patch:{target_proposal_id}:"
         f"{context.decision_id or uuid4().hex}"
@@ -458,6 +551,8 @@ def apply_approved_patch(
             setattr(server, field, value)
         if mods_ops:
             _apply_mods(server, mods_ops)
+        if wipe_ops:
+            _apply_wipes(server, wipe_ops)
         server.full_clean()
         update_kwargs: dict[str, Any] = dict(data)
         update_kwargs.update(version=F("version") + 1, updated_at=timezone.now())
