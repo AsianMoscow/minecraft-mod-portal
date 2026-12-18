@@ -2,6 +2,8 @@
 
 ## 🚦 Следующий запуск агента
 
+**18.12.2026 · ПЕРЕЕЗД OpenCode на VPS; VPS-01..VPS-04 выполнены, VPS-05 ждёт добавления публичного ключа в GitHub.** Создан новый ключ `~/.ssh/id_ed25519_github_mmp` (Ed25519, fingerprint `SHA256:2VOkHy2hKxDUCKMGvSodh5HMd9i371rGd6m/YJm+xFE`); `~/.ssh/config` настроен на `github.com` с `StrictHostKeyChecking yes`, host keys сверены с `api.github.com/meta`. Публичный ключ передан владельцу в чате; до добавления в GitHub `ssh -T` возвращает `Permission denied (publickey)`. VPS-06 требует установки пакетов владельцем (`python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker). Предыдущее состояние:
+
 **18.12.2026 · ПЕРЕЕЗД OpenCode на VPS; VPS-01..VPS-04 выполнены, VPS-05 в работе.** Владелец выбрал для dev-среды оба варианта: сначала `.venv` + `scripts/check-local.sh` (временные PostgreSQL/Redis, без Docker), затем Docker + `compose.dev.yaml` (`portal-dev`) для runtime; установку системных пакетов обеспечивает владелец через root/sudo. Для GitHub-доступа владелец выбрал новый ed25519-ключ на `fix-vpn` (без копирования чужих ключей). Предыдущее состояние:
 
 **18.12.2026 · ПЕРЕЕЗД OpenCode на VPS; VPS-01..VPS-03 выполнены, следующий шаг — согласование VPS-04 (архитектура dev-среды).** Владелец подтвердил: `fix-vpn` — отдельный dev-хост только для OpenCode и разработки; production VPS `poland2` остаётся отдельным и с этого хоста не затрагивается. VPS-02: `git fsck --full` — только безвредный dangling blob, 322 отслеживаемых файла, дерево чистое кроме `?? MIGRATE-TO-RPI.md`, stash пуст, `origin` SSH, `release/0.2.0` без upstream и впереди `origin/release/0.2.0` на 3 локальных коммита (`5cfc03d`, `a936fc8`, `d80b43d`). Подробности VPS-01 — ниже. Предыдущее состояние:
