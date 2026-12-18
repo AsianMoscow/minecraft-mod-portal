@@ -2,6 +2,8 @@
 
 ## 🚦 Следующий запуск агента
 
+**18.12.2026 · AUD-01.2a ПРИНЯТ STRONG; PR #12 ждёт зелёных проверок и merge.** STRONG сверил `docs/CATALOG_STATUS_EVIDENCE.md` со снимком `2b84ebe` (строки 62–81 и 338–394): все 6 родителей, 17 подшагов, статусы, ссылки и расхождения подтверждены; `REVIEW: принято`, SHA LIGHT-результата `ccdd5d43c2b57c567157c7ed229f08c934673f7f`, карточка AUD-01.2a переведена в DONE. Статусы каталога не менялись. Ветка `feature/aud-01-2a-evidence`, PR #12 → `develop` открыт; после зелёных `lint-test`, `secret-scan`, `dependency-audit` — merge через GitHub API и синхронизация локального `develop`. Других готовых задач нет: VPS-06 BLOCKED до установки владельцем `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (затем Docker для `compose.dev.yaml`); LIGHT-очередь пуста, backlog AUD-06.8/06.9, AUD-07..13, T-054..T-056 вне минимального гейта. Предыдущее состояние:
+
 **18.12.2026 · MVP-06c ЗАКРЫТ: PR #9 и PR #10 смержены; `main`/`develop` синхронизированы.** PR #9 `release/0.2.0` → `develop` смержен через GitHub API (`822c5f4`); создан и смержен PR #10 `release/0.2.0` → `main` (`ba89cfa`), проверки PR #10 (run `50227525598`: `lint-test`, `secret-scan`, `dependency-audit`) — success; локальные и удалённые `main`/`develop` совпадают, `release/0.2.0`=`8231266`; деревья веток идентичны. Документы TASKS/HANDOFF обновлены в ветке `feature/mvp-06c-docs` (merge через PR в `develop`). Следующий доступный STRONG-шаг — VPS-06, но он BLOCKED до установки пакетов владельцем (нет sudo: `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker); LIGHT-очередь: AUD-01.2a. Вне минимального гейта — AUD-06.8/06.9, AUD-07..13, T-054..T-056. Предыдущее состояние:
 
 **18.12.2026 · MVP-06b ЗАКРЫТ: CI PR #9 зелёный; следующий шаг — MVP-06c (merge PR #9 → `develop`, затем `release/0.2.0` → `main`).** Ветка `release/0.2.0`, HEAD `e7bbc7a` (запушен; ранее диагностические `d35f941`, `0a727c7`). Причина падения CI найдена по аннотациям: `test_restore_rehearsal_server_history_and_media_match` падал с `restore_failed`, потому что `ubuntu-latest` перешёл на Ubuntu 26.04 с PostgreSQL 18 client, а сервис — `postgres:16-alpine`: `pg_dump` 18 пишет `SET transaction_timeout = 0;`, который PostgreSQL 16 отклоняет. Исправление: `lint-test` закреплён на `ubuntu-24.04`, добавлен шаг проверки мажорной версии `psql`/`pg_dump` = 16. Run `50225756292`: `lint-test`, `secret-scan`, `dependency-audit` — success. Локальный полный прогон в этом окружении невозможен (нет `.venv`, pip, PostgreSQL, Redis, sudo): VPS-06 BLOCKED до установки пакетов владельцем; `sudo -n true` пока не проходит. `origin/main` — `6f5be6c86e4be6d65c3e6a374a9e0c9229039107`, `origin/develop` — `5c187a3bb5d7bf520ada01e78ad34cdb83a2aa19` (проверить при MVP-06c). Предыдущее состояние:
@@ -52,24 +54,24 @@
 Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка тестов — локально на Pi. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
-- **Приоритет:** P0
-- **Задача:** VPS-06 — подготовить изолированное dev/test-окружение на `fix-vpn`; до установки пакетов владельцем выполнимых STRONG-задач в текущем окружении нет (backlog AUD-06.8/06.9 и AUD-13 требуют рабочего test-окружения).
-- **Причина:** MVP-06a/b/c закрыты: CI зелёный, PR #9 и PR #10 смержены, `main`/`develop` синхронизированы; следующий шаг по плану — dev-среда (VPS-06), которая уже согласована владельцем, но ждёт root-пакетов.
-- **Можно начинать:** НЕТ до действий владельца: установить `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (затем Docker для `compose.dev.yaml`). После этого — `bash scripts/check-local.sh`.
+- **Приоритет:** P1
+- **Задача:** приёмка LIGHT-результата AUD-01.2a — сверить `docs/CATALOG_STATUS_EVIDENCE.md` со снимком `2b84ebe`, проверить критерии карточки и вынести `REVIEW: принято`/`DONE` либо замечания; затем VPS-06 после установки пакетов владельцем.
+- **Причина:** AUD-01.2a выполнен LIGHT (6 родителей, 17 подшагов, расхождения зафиксированы) и ожидает STRONG; VPS-06 остаётся BLOCKED без sudo/пакетов на `fix-vpn`.
+- **Можно начинать:** ДА для review AUD-01.2a; VPS-06 — только после установки владельцем `python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server` (затем Docker для `compose.dev.yaml`).
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
-### 🟢 LIGHT — ДОСТУПНА
+### 🟢 LIGHT — НЕТ ГОТОВЫХ ЗАДАЧ
 - **Приоритет:** P1
-- **Задача:** AUD-01.2a
-- **Цель:** независимо собрать свидетельства по T-012–017 из снимка `2b84ebe` в `docs/CATALOG_STATUS_EVIDENCE.md`.
-- **Можно начинать:** ДА.
-- **Независимость от STRONG:** ДА.
+- **Задача:** AUD-01.2a — выполнена, `IN_PROGRESS (REVIEW: ожидает STRONG)`.
+- **Другие LIGHT-шаги:** AUD-08.2/08.6, AUD-12.1/12.4–12.7, AUD-13.4/13.6 требуют незавершённых зависимостей STRONG.
+- **Можно начинать:** НЕТ до `REVIEW: принято` или появления новых готовых LIGHT-карточек.
 
 ### Блокировки
 - LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
 - T-054 — IN_PROGRESS до браузерных E2E портала (AUD-12); Chromium на Pi работает (LOCAL-05).
 - S13/T-057 — T-057 выполнен (согласование владельца получено, production `0.2.0` развёрнут); S13 остаётся BLOCKED до отдельного решения. T-044b1 отложен.
 - MVP-06c — DONE: PR #9 `release/0.2.0` → `develop` (`822c5f4`) и PR #10 `release/0.2.0` → `main` (`ba89cfa`) смержены, все 3 проверки на PR #10 success (run `50227525598`); `main`/`develop` синхронизированы с `origin`.
+- AUD-01.2a — IN_PROGRESS: LIGHT-результат (`docs/CATALOG_STATUS_EVIDENCE.md`) передан на приёмку STRONG; статусы каталога не менялись.
 - VPS-06 — BLOCKED: на `fix-vpn` нет `sudo`/пакетов (`python3-venv`, `python3-pip`, `postgresql-common`, `postgresql`, `redis-server`, затем Docker); ждёт действий владельца.
 - Production: суперпользователь `admin` создан, начальный пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS); владельцу нужно сменить пароль после первого входа. Серверов в БД 0 — каталог пока пустой.
 
