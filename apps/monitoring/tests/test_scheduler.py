@@ -152,10 +152,13 @@ def test_endpoint_with_sample_in_window_is_not_dispatched():
 
 
 @pytest.mark.django_db
-def test_scheduler_task_and_beat_schedule_are_configured():
+def test_scheduler_task_and_beat_schedule_are_configured(monkeypatch):
     endpoint = make_endpoint()
     now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
     entry = settings.CELERY_BEAT_SCHEDULE["monitoring-dispatch-due"]
+    monkeypatch.setattr(
+        "apps.monitoring.tasks.check_endpoint_task.delay", lambda *args, **kwargs: None
+    )
 
     assert entry["task"] == "monitoring.dispatch_due_endpoints"
     assert entry["schedule"] == 300

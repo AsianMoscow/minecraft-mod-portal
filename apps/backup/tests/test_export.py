@@ -121,8 +121,9 @@ def test_export_namespace_contract():
 
 
 @pytest.mark.django_db
-def test_http_export_admin_202_and_no_path_or_public_archive_link():
+def test_http_export_admin_202_and_no_path_or_public_archive_link(monkeypatch):
     admin = make_user("admin", role="admin")
+    monkeypatch.setattr("apps.backup.exporter.default_enqueue", lambda job_id: None)
     client = Client()
     client.force_login(admin)
     response = client.post("/control/backup/export/")
