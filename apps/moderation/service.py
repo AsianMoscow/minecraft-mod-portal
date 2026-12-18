@@ -43,6 +43,10 @@ PATCHABLE_SERVER_FIELDS = frozenset(
     }
 )
 
+# Пути, применяемые как список модов через catalog.ServerEditor, а не как
+# скалярное поле сервера.
+MOD_LIST_PATHS = frozenset({"mods.list", "mods"})
+
 
 class NotFound(Exception):
     """Предложение не найдено."""
@@ -132,11 +136,21 @@ def _build_patch(
         )
     patch: dict[str, Any] = {}
     for path in accepted_paths:
+        entries = by_path[path]
+        if path in MOD_LIST_PATHS:
+            patch[path] = [
+                {
+                    "change_type": diff.change_type,
+                    "before": diff.before_value,
+                    "after": diff.after_value,
+                }
+                for diff in entries
+            ]
+            continue
         if path not in PATCHABLE_SERVER_FIELDS:
             raise ValidationError(
                 {"accepted_field_paths": f"Поле {path!r} нельзя применить через каталог."}
             )
-        entries = by_path[path]
         if len(entries) != 1:
             raise ValidationError(
                 {"accepted_field_paths": f"Поле {path!r} должно иметь одно изменение."}
@@ -345,6 +359,18 @@ def unlock_field(admin_actor, lock_id: int) -> None:
         )
 
 
+def _reverse_mod_change(
+    change_type: str,
+    before_value: Any,
+    after_value: Any,
+) -> tuple[str, Any, Any]:
+    if change_type == FieldDiff.ChangeType.ADD:
+        return (FieldDiff.ChangeType.REMOVE, after_value, None)
+    if change_type == FieldDiff.ChangeType.REMOVE:
+        return (FieldDiff.ChangeType.ADD, None, before_value)
+    return (FieldDiff.ChangeType.REPLACE, after_value, before_value)
+
+
 def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
     """Создать корректирующее предложение и вернуть прежние значения полей."""
     reviewer = _resolve_reviewer(admin_actor)
@@ -380,7 +406,9 @@ def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
         if not accepted_paths:
             raise ValidationError({"accepted_paths": "Решение не изменяло полей."})
         diffs = list(FieldDiff.objects.filter(proposal_id=proposal.pk).order_by("position", "pk"))
-        by_path = {diff.field_path: diff for diff in diffs}
+        by_path: dict[str, list[FieldDiff]] = {}
+        for diff in diffs:
+            by_path.setdefault(diff.field_path, []).append(diff)
         if any(path not in by_path for path in accepted_paths):
             raise ValidationError({"accepted_paths": "В предложении нет части принятых полей."})
         lock_paths = sorted(
@@ -391,12 +419,33 @@ def revert_decision(admin_actor, decision_id: int, reason: str) -> RevertResult:
         )
         if lock_paths:
             raise FieldLocked(lock_paths)
-        patch: dict[str, str] = {}
+        patch: dict[str, Any] = {}
         reverse_diffs: list[tuple[str, str, object, object]] = []
         for path in accepted_paths:
+            entries = by_path[path]
+            if path in MOD_LIST_PATHS:
+                ops: list[dict[str, Any]] = []
+                for diff in entries:
+                    reverse_change, before_value, after_value = _reverse_mod_change(
+                        diff.change_type, diff.before_value, diff.after_value
+                    )
+                    ops.append(
+                        {
+                            "change_type": reverse_change,
+                            "before": before_value,
+                            "after": after_value,
+                        }
+                    )
+                    reverse_diffs.append((path, reverse_change, before_value, after_value))
+                patch[path] = ops
+                continue
             if path not in PATCHABLE_SERVER_FIELDS:
                 raise ValidationError({"accepted_paths": f"Поле {path!r} нельзя откатить."})
-            diff = by_path[path]
+            if len(entries) != 1:
+                raise ValidationError(
+                    {"accepted_paths": f"Поле {path!r} должно иметь одно изменение."}
+                )
+            diff = entries[0]
             if diff.change_type == FieldDiff.ChangeType.ADD:
                 value = ""
                 reverse_change = FieldDiff.ChangeType.REMOVE

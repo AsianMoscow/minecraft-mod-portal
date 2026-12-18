@@ -2,7 +2,7 @@
 
 ## 🚦 Следующий запуск агента
 
-**18.12.2026 · AUD-06.1 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-06.1. AUD-03 закрыт; начат AUD-06 (таксономия связанных полей зафиксирована, modpack/links отложены как спорные). Результатов LIGHT на приёмку нет.
+**18.12.2026 · AUD-06.3 DONE.** Ветка `feature/catalog-foundation`, последний проверенный код — `HEAD` после AUD-06.3. AUD-03 закрыт; AUD-06.1 (таксономия) и AUD-06.3 (применение/откат `mods.list`) выполнены; wipes/gameplay в работе, modpack/links отложены как спорные. Результатов LIGHT на приёмку нет.
 
 | Завершено | Что проверено на Raspberry Pi |
 |---|---|
@@ -15,13 +15,14 @@
 | AUD-03.4 · `HEAD` | Мониторинг читает каталог только через контракт `catalog.ServerReader.v1` (`get_published_endpoint`/`list_published_endpoints`/`published_server_ids`); прямые импорты `catalog.models` из sampler/scheduler/reader убраны. `apps/monitoring` — 83 passed, check/миграции/Ruff/diff/scan OK. |
 | AUD-03.5 · `HEAD` | Приёмка AUD-03: связанный прогон `apps/monitoring apps/catalog` — 387 passed in 156.32s, check/миграции/Ruff/diff/scan OK. AUD-03 закрыт. |
 | AUD-06.1 · `HEAD` | Таксономия связанных полей: `mods.list`→ServerMod+Mod, `wipe.last/next`→WipeEvent, `gameplay.<key>`→GameFeature; `modpack.name/loader` и `source.link` отложены (BLOCKED, спорная семантика). Документация в SPEC §16. |
+| AUD-06.3 · `HEAD` | Применение/откат `mods.list`: add/remove/replace через `apply_approved_patch` (remove удаляет только связь ServerMod, мод остаётся; replace обновляет версию), `_build_patch` и `revert_decision` поддерживают операции модов. `apps/moderation apps/catalog` — 367 passed, check/миграции/Ruff/diff/scan OK. |
 
 Разработка локально на Pi, без SSH к VPS. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
 ### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
 - **Приоритет:** P0
-- **Задача:** AUD-06.3 — применение/откат `mods.list` (add/remove/version) через `catalog.ServerEditor.apply_approved_patch`; затем 06.4 wipes, 06.5 gameplay, 06.6–06.9.
-- **Причина:** AUD-06.1 таксономия зафиксирована; mods — первый полностью определённый связанный тип.
+- **Задача:** AUD-06.4 — применение/откат `wipe.last`/`wipe.next` (починить `_server_current_value` для `wipe.*`, сейчас возвращает None → diff всегда add); затем 06.5 gameplay, 06.6 частичное принятие, 06.7 блокировки связанных полей, 06.8 откат, 06.9 batch.
+- **Причина:** AUD-06.3 (mods.list) закрыт; wipes — следующий определённый связанный тип с известным дефектом `_server_current_value`.
 - **Можно начинать:** ДА.
 
 ### 🟢 LIGHT — ДОСТУПНА

@@ -136,10 +136,11 @@ Typed diff scalar/sets/modversions, same fingerprint dedup, idempotency, admin p
 
 ### 16.2 `mods.list` (kind=mods) → `ServerMod` + `Mod`
 
-- `add` → `Mod.objects.get_or_create(canonical_name)` + `ServerMod.objects.get_or_create(server, mod, mod_version=version)`.
+- `add` → `Mod.objects.get_or_create(canonical_name)` + `ServerMod.objects.update_or_create(server, mod, mod_version=version)`.
 - `replace` → обновить `ServerMod.mod_version` на новую версию.
-- `remove` → удалить `ServerMod` (мод по canonical_name; если мода нет — нечего удалять).
+- `remove` → удалить `ServerMod` (мод по canonical_name; сам `Mod` остаётся; если связи нет — нечего удалять).
 - Значения FieldDiff: `before_value`/`after_value` = `{"name": ..., "version": ...}`.
+- **Статус: DONE (AUD-06.3)** — `apply_approved_patch` применяет операции по `mods.list`, `_build_patch` формирует их по `FieldDiff`, `revert_decision` обращает каждую операцию. Проверено `apps/moderation apps/catalog` — 367 passed.
 
 ### 16.3 `wipe.last` / `wipe.next` (kind=date) → `WipeEvent`
 

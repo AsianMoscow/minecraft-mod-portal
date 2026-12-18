@@ -20,7 +20,15 @@ from django.utils import timezone
 
 from apps.accounts.permissions import require_permission
 from apps.audit.recorder import AuditRecorder
-from apps.catalog.models import Modpack, Server, ServerLink, WipeEvent
+from apps.catalog.models import (
+    Mod,
+    Modpack,
+    Server,
+    ServerLink,
+    ServerMod,
+    WipeEvent,
+    normalize_mod_name,
+)
 from apps.catalog.reader import NotFound, ServerSummary
 
 CONTRACT_VERSION = "v1"
@@ -67,6 +75,11 @@ _CREATE_FIELDS = frozenset(
     }
 )
 
+# Пути поля, которые трактуются как список модов (ServerMod + Mod), а не
+# скалярное поле сервера.
+_MOD_LIST_PATHS = frozenset({"mods.list", "mods"})
+_MOD_CHANGE_TYPES = frozenset({"add", "remove", "replace"})
+
 
 def _require_admin(actor_admin_id: object) -> int:
     is_positive_int = (
@@ -97,6 +110,84 @@ def _clean_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
                 raise ValidationError({field: "Ожидается строка."})
             data[field] = value.strip()
     return data
+
+
+def _clean_mod_version(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValidationError({"mods.list": "Версия мода должна быть строкой или None."})
+    normalized = value.strip()
+    return normalized or None
+
+
+def _clean_mods_patch(value: object) -> list[dict[str, Any]]:
+    """Нормализовать список операций над модами в ``[{change_type, name, version}]``."""
+    if not isinstance(value, (list, tuple)):
+        raise ValidationError({"mods.list": "Ожидается список изменений модов."})
+    if not value:
+        raise ValidationError({"mods.list": "Список изменений модов пуст."})
+    ops: list[dict[str, Any]] = []
+    for op in value:
+        if not isinstance(op, Mapping):
+            raise ValidationError({"mods.list": "Каждое изменение мода — объект."})
+        change = op.get("change_type")
+        if change not in _MOD_CHANGE_TYPES:
+            raise ValidationError({"mods.list": "Недопустимый тип изменения мода."})
+        if change == "add":
+            after = op.get("after")
+            if not isinstance(after, Mapping) or "name" not in after:
+                raise ValidationError({"mods.list": "add требует after с name."})
+            ops.append(
+                {
+                    "change_type": "add",
+                    "name": normalize_mod_name(after["name"]),
+                    "version": _clean_mod_version(after.get("version")),
+                }
+            )
+        elif change == "remove":
+            before = op.get("before")
+            if not isinstance(before, Mapping) or "name" not in before:
+                raise ValidationError({"mods.list": "remove требует before с name."})
+            ops.append(
+                {
+                    "change_type": "remove",
+                    "name": normalize_mod_name(before["name"]),
+                }
+            )
+        else:  # replace
+            before = op.get("before")
+            after = op.get("after")
+            if (
+                not isinstance(before, Mapping)
+                or not isinstance(after, Mapping)
+                or "name" not in after
+            ):
+                raise ValidationError({"mods.list": "replace требует before и after с name."})
+            ops.append(
+                {
+                    "change_type": "replace",
+                    "name": normalize_mod_name(after["name"]),
+                    "version": _clean_mod_version(after.get("version")),
+                }
+            )
+    return ops
+
+
+def _apply_mods(server: Server, ops: list[dict[str, Any]]) -> None:
+    """Применить операции над модами сервера (add/remove/replace) в БД."""
+    for op in ops:
+        change = op["change_type"]
+        name = op["name"]
+        if change == "remove":
+            ServerMod.objects.filter(server=server, mod__canonical_name=name).delete()
+            continue
+        mod, _ = Mod.objects.get_or_create(canonical_name=name)
+        ServerMod.objects.update_or_create(
+            server=server,
+            mod=mod,
+            defaults={"mod_version": op.get("version")},
+        )
 
 
 def _summary_for(server: Server) -> ServerSummary:
@@ -331,14 +422,26 @@ def apply_approved_patch(
     expected = _require_positive_int(expected_version, "expected_version")
     if not isinstance(patch, Mapping) or not patch:
         raise ValidationError({"patch": "Нужно изменить хотя бы одно поле."})
-    data = _clean_payload(patch)
-    if not data:
+
+    scalar_patch: dict[str, Any] = {}
+    mods_path: str | None = None
+    mods_ops: list[dict[str, Any]] | None = None
+    for key, value in patch.items():
+        if key in _MOD_LIST_PATHS:
+            mods_path = key
+            mods_ops = _clean_mods_patch(value)
+        else:
+            scalar_patch[key] = value
+    data = _clean_payload(scalar_patch)
+    if not data and mods_ops is None:
         raise ValidationError({"patch": "Нужно изменить хотя бы одно поле."})
     allowed_paths = frozenset(
         path for path in context.accepted_paths if isinstance(path, str)
     )
-    if not set(data).issubset(allowed_paths):
+    applied_paths = set(data) | ({mods_path} if mods_path is not None else set())
+    if not applied_paths.issubset(allowed_paths):
         raise PermissionDenied("Патч содержит поля, не одобренные модерацией.")
+    changed_fields = sorted(data) + ([mods_path] if mods_path is not None else [])
     audit_request_id = (
         f"catalog.apply_approved_patch:{target_proposal_id}:"
         f"{context.decision_id or uuid4().hex}"
@@ -353,16 +456,16 @@ def apply_approved_patch(
 
         for field, value in data.items():
             setattr(server, field, value)
+        if mods_ops:
+            _apply_mods(server, mods_ops)
         server.full_clean()
+        update_kwargs: dict[str, Any] = dict(data)
+        update_kwargs.update(version=F("version") + 1, updated_at=timezone.now())
         try:
             updated_rows = Server.objects.filter(
                 pk=server.pk,
                 version=expected,
-            ).update(
-                **data,
-                version=F("version") + 1,
-                updated_at=timezone.now(),
-            )
+            ).update(**update_kwargs)
         except IntegrityError as exc:
             raise ValidationError({"slug": "Сервер с таким slug уже существует."}) from exc
         if updated_rows != 1:
@@ -385,7 +488,7 @@ def apply_approved_patch(
             None,
             None,
             {
-                "changed_fields": sorted(data),
+                "changed_fields": changed_fields,
                 "slug": server.slug,
                 "name": server.name,
                 "edition": server.edition,

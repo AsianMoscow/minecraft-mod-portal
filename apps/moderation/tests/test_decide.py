@@ -221,12 +221,12 @@ def test_unknown_duplicate_or_unsupported_paths_rejected_without_changes():
         server,
         [
             ("name", "replace", "Исходное имя", "Новое имя"),
-            ("mods.list", "add", None, {"name": "jei", "version": None}),
+            ("modpack.name", "add", None, "Forge"),
         ],
         fingerprint=hashlib.sha256(b"invalid-paths").hexdigest(),
     )
 
-    for paths in (["missing"], ["name", "name"], ["mods.list"]):
+    for paths in (["missing"], ["name", "name"], ["modpack.name"]):
         with pytest.raises(ValidationError):
             decide_proposal(admin, proposal.pk, 1, paths)
         proposal.refresh_from_db()
