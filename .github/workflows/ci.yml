@@ -51,7 +51,7 @@ jobs:
       - name: Migrations check
         run: python manage.py makemigrations --check --dry-run
       - name: Pytest
-        run: pytest -q
+        run: bash .github/scripts/run_pytest_ci.sh -q
 
   secret-scan:
     runs-on: ubuntu-latest
