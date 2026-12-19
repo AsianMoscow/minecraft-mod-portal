@@ -52,7 +52,9 @@ dc run --rm --no-deps web python manage.py makemigrations --check --dry-run
 
 Локально (Windows, Python 3.12 venv): `py -3.12 -m venv .venv`, `.venv\Scripts\python -m pip install -e ".[dev]"`, затем `.venv\Scripts\python -m pytest` (часть тестов требует PostgreSQL, поэтому полный прогон — в `portal-dev`), `manage.py check`, `.venv\Scripts\ruff check .`.
 
-На Raspberry Pi без Docker/root и без production-БД (2026-12-17): `bash scripts/check-local.sh` — создаёт временный PostgreSQL через `pg_virtualenv` и временный Redis на одноразовом unix-сокете, очищает переменные production/dev и последовательно запускает `manage.py check`, `makemigrations --check --dry-run --no-input`, полный `pytest`, `ruff check --no-cache .`; временные кластер/сокет удаляются при выходе. Можно передать аргументы pytest: `bash scripts/check-local.sh apps/catalog`.
+На dev-хосте без root и без production-БД: `bash scripts/check-local.sh` — создаёт временный PostgreSQL через `pg_virtualenv` и временный Redis на одноразовом unix-сокете, очищает переменные production/dev и последовательно запускает `manage.py check`, `makemigrations --check --dry-run --no-input`, полный `pytest`, `ruff check --no-cache .`; временные кластер/сокет удаляются при выходе. Можно передать аргументы pytest: `bash scripts/check-local.sh apps/catalog`. Если системные PostgreSQL/Redis недоступны, в `PATH` можно добавить пользовательские обёртки (без root). Изоляцию `portal-dev` от production проверяет `bash scripts/check-dev-isolation.sh`.
+
+Проверено 2026-12-19 на dev-хосте (VPS-09): `PATH="$HOME/.local/mmp-env/bin:$PATH" bash scripts/check-local.sh apps/core apps/monitoring/tests/test_scheduler.py apps/backup/tests/test_restore_rehearsal.py --tb=short` — `24 passed in 17.38s`, system check OK, `No changes detected`, Ruff `All checks passed!`.
 
 Версии зависимостей зафиксированы в `pyproject.toml` и `constraints.txt` (используется в `Dockerfile` через `PIP_CONSTRAINT`). Каждый запуск фиксировать в TASKS/HANDOFF.
 
