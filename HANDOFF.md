@@ -2,6 +2,8 @@
 
 ## 🚦 Следующий запуск агента
 
+**19.12.2026 · VPS-08 LIGHT P1 выполнен: документация переведена на отдельный dev-хост, REVIEW: ожидает STRONG; следующий шаг — VPS-09.** Добавлен `docs/decisions/ADR-0008-separate-dev-host.md` (заменяет ADR-0007): разработка на отдельном dev-хосте, production на отдельном изолированном VPS, `portal-dev` с собственными сетью/volumes/`.env.dev`/БД, изолированные тесты через `.venv` + `scripts/check-local.sh`, проверка изоляции `scripts/check-dev-isolation.sh`. Обновлены `AGENTS.md`, `ARCHITECTURE.md`, `README.md`, `docs/OPERATIONS.md`, `docs/WORKFLOW.md`, `docs/TESTING.md`, статусы ADR-0007/0002/0004. Проверки: `git diff --check`, `bash .github/scripts/check_leaks.sh` — OK. Git: ветка `feature/vps-08-vps-09` от `develop`=`6f8acc6`; `main`=`ba89cfa`, `release/0.2.0`=`8231266`; production не затрагивался. LIGHT-результат ожидает STRONG-приёмки; следующий шаг — LIGHT P0 VPS-09 (целевые тесты в изолированной среде).
+
 **19.12.2026 · VPS-07 DONE: изоляция dev и production проверена, следующий шаг — LIGHT P1 VPS-08.** Добавлен `scripts/check-dev-isolation.sh`, проверка пройдена: `.env.dev` — 600 и только dev-настройки, `.env` отсутствует; на `fix-vpn` нет контейнеров/сетей/volume `portal-prod`; 5 сервисов `portal-dev` (`db/redis/web/worker/beat`) running&healthy в сети `portal-dev_default`; web опубликован только на `127.0.0.1:8002 -> 8000/tcp`; bind-mount отсутствует, используются только volume `portal-dev_pgdata`/`portal-dev_media`/`portal-dev_backup_storage`; `web`/`worker`/`beat` работают как `app` uid 10001; окружение контейнеров и БД соответствуют dev-контуру (`mmp_dev|mmp_dev`), `/health/live` и `/health/ready` — 200. Git: ветка `feature/vps-07-isolation` от `develop`=`527e8c7`; `main`=`ba89cfa`, `release/0.2.0`=`8231266`; production не затрагивался. **Следующий запуск:** LIGHT P1 VPS-08 (документация новой инфраструктуры), затем LIGHT P0 VPS-09; готовых STRONG-задач нет.
 
 **18.12.2026 · VPS-06b DONE: `portal-dev` запущен и здоров, следующий шаг — STRONG P0 VPS-07.** Владелец добавил `opencode` в группу `docker`; после перезапуска сервиса OpenCode `docker info` возвращает Docker 29.1.3. Выявлена и исправлена проблема сборки: при `umask 0077` `Dockerfile` копировал исходники как `root:root` с правами `600/700`, поэтому uid 10001 (`app`) не читал `/app`; заменено на `COPY --chown=app:app` для `pyproject.toml`/`constraints.txt`/`manage.py`, `apps` и `config` (коммит `fix(docker)`). Образ собран командой `docker compose --env-file .env.dev -f compose.dev.yaml build web` (общий тег `mmp-web:dev-local`), сервисы подняты `up -d --no-build`; dev-миграции применены (`run --rm web python manage.py migrate --noinput`, 43 миграции) и `migrate --check` OK. `docker compose ... ps`: `db`, `redis`, `web`, `worker`, `beat` — все `healthy`; web слушает только `127.0.0.1:8002`; `curl -fsS /health/live` — `{"status":"ok"}`, `/health/ready` — `{"status":"ready","checks":{"database":true,"redis":true}}`. Git: ветка `feature/vps-06b-docker-dev` от `develop`=`5ea8f77`, `main`=`ba89cfa`, `release/0.2.0`=`8231266`; production не затрагивался. **Следующий запуск:** STRONG P0 VPS-07 (проверка изоляции dev/production), затем LIGHT VPS-08 → VPS-09.
@@ -59,29 +61,30 @@
 | MVP-05 · `761d405` | CI-фикс: тесты `test_http_export_admin_202_and_no_path_or_public_archive_link` и `test_scheduler_task_and_beat_schedule_are_configured` подменяют `default_enqueue`/`check_endpoint_task.delay` и не требуют Redis-брокера; CI-подобный прогон без Redis — 20 passed; локальный полный `check-local.sh` — 902 passed in 676.36s. Запушен в `release/0.2.0`; CI на нём всё ещё падает в `Pytest` (см. MVP-06). |
 | MVP-06 · `761d405` | BLOCKED/IN_PROGRESS: выяснить оставшееся падение `lint-test`/Pytest в CI на `761d405` (GitHub logs 403 без admin; локально 902 passed / 901+1 skipped на Py3.13 и Py3.12, dead Redis, TZ=UTC). Нужен лог владельца или diagnostics-шаг. |
 
-Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка тестов — локально на Pi. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
+Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка и тесты — на отдельном dev-хосте (VPS-06a/06b, ADR-0008). Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
-### 🔴 STRONG — НЕТ ГОТОВЫХ ЗАДАЧ
-- **Приоритет:** P0/P1
-- **Задача:** VPS-07 закрыт; готовых STRONG-задач в текущем плане нет. Следующий шаг — LIGHT P1 VPS-08 (документация новой инфраструктуры), затем LIGHT P0 VPS-09.
-- **Причина:** VPS-07 DONE: `scripts/check-dev-isolation.sh` подтвердил изоляцию `portal-dev` от production, `portal-dev` healthy, production не затрагивался.
+### 🔴 STRONG — РЕКОМЕНДУЕТСЯ: ПРИЁМКА LIGHT
+- **Приоритет:** P1
+- **Задача:** принять LIGHT-результат VPS-08: проверить `docs/decisions/ADR-0008-separate-dev-host.md`, обновления `AGENTS.md`, `ARCHITECTURE.md`, `README.md`, `docs/OPERATIONS.md`, `docs/WORKFLOW.md`, `docs/TESTING.md`, `HANDOFF.md`, `TASKS.md`; убедиться в `git diff --check` и secret scan; после приёмки выставить DONE и открыть путь к LIGHT VPS-09.
+- **Причина:** VPS-08 выполнен LIGHT, статус — `IN_PROGRESS (REVIEW: ожидает STRONG)`; ветка `feature/vps-08-vps-09`; production не затрагивался.
+- **Можно начинать:** ДА — review diff VPS-08; LIGHT VPS-09 ожидает приёмки/выполнения.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
-### 🟢 LIGHT — РЕКОМЕНДУЕТСЯ ПОСЛЕ VPS-07
-- **Приоритет:** P1
-- **Задача:** VPS-08 — обновить AGENTS.md, ARCHITECTURE.md, HANDOFF.md, TASKS.md и ADR под новую инфраструктуру (dev-хост `fix-vpn`, `portal-dev`, изолированная test-среда); проверить `git diff --check`, secret scan и сверку с фактической средой.
-- **Причина:** VPS-07 закрыт, зависимости VPS-04 и VPS-07 выполнены; VPS-08 открывает VPS-09 (LIGHT P0).
-- **Можно начинать:** ДА — VPS-08 готова; после неё VPS-09.
+### 🟢 LIGHT — VPS-08 НА REVIEW, VPS-09 ОЖИДАЕТ
+- **Приоритет:** P0/P1
+- **Задача:** VPS-08 — `IN_PROGRESS (REVIEW: ожидает STRONG)`; VPS-09 (P0) — целевые тесты в новой изолированной среде после VPS-06a/VPS-08.
+- **Причина:** LIGHT-результат VPS-08 передан на приёмку STRONG.
+- **Можно начинать:** НЕТ до приёмки VPS-08; других готовых LIGHT-задач нет.
 
 ### Блокировки
-- LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
+- LOCAL-03/LOCAL-04 — исторические задачи Raspberry Pi (нет локального Docker Engine на Pi); после перехода на dev-хост Docker-стенд проверен в VPS-06b.
 - T-054 — IN_PROGRESS до браузерных E2E портала (AUD-12); Chromium на Pi работает (LOCAL-05).
 - S13/T-057 — T-057 выполнен (согласование владельца получено, production `0.2.0` развёрнут); S13 остаётся BLOCKED до отдельного решения. T-044b1 отложен.
 - MVP-06c — DONE: PR #9 `release/0.2.0` → `develop` (`822c5f4`) и PR #10 `release/0.2.0` → `main` (`ba89cfa`) смержены, все 3 проверки на PR #10 success (run `50227525598`); `main`/`develop` синхронизированы с `origin`.
 - AUD-01.2a — DONE: принят STRONG, PR #12/#13 смержены, статусы каталога не менялись.
 - VPS-06a — DONE: `.venv` Python 3.12.3, локальные PostgreSQL 16.16/Redis 7.0.15 в `~/.local/mmp-env`; целевые тесты в изолированной среде прошли (12/5/19 passed), production env/network/БД не используются.
 - VPS-06b — DONE: `Dockerfile` исправлен (`COPY --chown=app:app`), `portal-dev` запущен и все пять сервисов healthy; миграции dev-БД применены, `health/live` и `health/ready` — 200; production не затрагивался.
-- VPS-07 — DONE: `scripts/check-dev-isolation.sh` пройден, `portal-dev` изолирован от production; VPS-08 — LIGHT P1 готова после VPS-07; VPS-09 — LIGHT P0 после VPS-06a и VPS-08.
+- VPS-07 — DONE: `scripts/check-dev-isolation.sh` пройден, `portal-dev` изолирован от production; VPS-08 — LIGHT `IN_PROGRESS (REVIEW: ожидает STRONG)`; VPS-09 — LIGHT P0 после VPS-06a и VPS-08.
 - Production: суперпользователь `admin` создан, начальный пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS); владельцу нужно сменить пароль после первого входа. Серверов в БД 0 — каталог пока пустой.
 
 ### Правила передачи

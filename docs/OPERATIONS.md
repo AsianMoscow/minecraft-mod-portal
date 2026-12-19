@@ -19,12 +19,12 @@ GET главной, входа, отсутствующей страницы и C
 
 ## Организация окружений
 
-Целевая схема по ADR-0007: разработка на Raspberry Pi, VPS только для production. Для разработки не нужен SSH.
+Целевая схема по ADR-0008: разработка ведётся на отдельном dev-хосте, production — на отдельном изолированном VPS. Для разработки не нужен SSH к production.
 
-- `portal-prod` — production на `https://portal.example.org` (`compose.prod.yaml`, `.env`, web на `localhost:<prod-port>`, образ `mmp-web:<MMP_IMAGE_TAG>`).
-- `portal-dev` — локальный стенд (`compose.dev.yaml`, `.env.dev`, web только на `127.0.0.1:8002`, БД `mmp_dev`). Для изолированных проверок без Docker из корня: `bash scripts/check-local.sh apps/core` или без аргументов для полного набора. Нужны `.venv` с dev-зависимостями, PostgreSQL с `pg_virtualenv`, `pg_dump`, `psql` и `redis-server`.
+- `portal-prod` — production на `https://portal.example.org` (`compose.prod.yaml`, `.env`, web на `localhost:<prod-port>`, образ `mmp-web:<MMP_IMAGE_TAG>`) на production VPS.
+- `portal-dev` — dev-стенд на dev-хосте (`compose.dev.yaml`, `.env.dev`, web только на `127.0.0.1:8002`, БД `mmp_dev`). Для изолированных проверок без Docker из корня: `bash scripts/check-local.sh apps/core` или без аргументов для полного набора. Нужны `.venv` с dev-зависимостями, PostgreSQL с `pg_virtualenv`, `pg_dump`, `psql` и `redis-server`; при отсутствии системных пакетов допустимы пользовательские обёртки в `PATH`. Изоляция dev-контура от production проверяется `bash scripts/check-dev-isolation.sh` без вывода секретов.
 
-У каждого проекта собственные сеть, volume PostgreSQL, файл окружения и тестовые данные. nginx на хосте терминирует HTTPS и проксирует запросы на loopback-порт web. Эксплуатационные реквизиты VPS хранятся в приватной ops-документации вне публичного репозитория.
+У каждого проекта собственные сеть, volume PostgreSQL, файл окружения и тестовые данные. nginx на production-хосте терминирует HTTPS и проксирует запросы на loopback-порт web. Эксплуатационные реквизиты обоих хостов хранятся в приватной ops-документации вне публичного репозитория.
 
 ## Секреты и сеть
 

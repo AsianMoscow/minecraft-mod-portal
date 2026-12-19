@@ -1,6 +1,6 @@
 # WORKFLOW.md — процедура работы агента
 
-Обе очереди работают локально на Raspberry Pi (ADR-0007). Для тестов — `bash scripts/check-local.sh [путь]`; для проверки стека — локальный `portal-dev`. При отсутствии Docker блокировать только зависимые шаги. Не использовать VPS, SSH, удалённый Docker context или production `.env` для разработки.
+Обе очереди работают на отдельном dev-хосте (ADR-0008). Для тестов — `bash scripts/check-local.sh [путь]`; для проверки стека — `portal-dev` на dev-хосте. При отсутствии Docker блокировать только зависимые шаги. Не использовать production VPS, SSH к production, удалённый production Docker context или production `.env` для разработки.
 
 ## Две очереди в `TASKS.md`
 

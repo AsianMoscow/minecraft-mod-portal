@@ -11,7 +11,7 @@
 ## Зафиксированные решения
 
 - **Backend:** Django (Python); **HTML:** Django Templates + HTMX; **БД:** PostgreSQL.
-- **Разработка:** Raspberry Pi, локальный Docker Compose. Изолированные тесты без Docker: `bash scripts/check-local.sh`. VPS — только production. См. [окружения](docs/OPERATIONS.md#организация-окружений).
+- **Разработка:** отдельный dev-хост, Docker Compose `portal-dev`. Изолированные тесты без Docker: `bash scripts/check-local.sh`; проверка изоляции: `bash scripts/check-dev-isolation.sh`. Production — отдельный изолированный VPS. См. [окружения](docs/OPERATIONS.md#организация-окружений) и ADR-0008.
 - **Фоновые задания:** Celery + Redis — рекомендованная базовая реализация; для обхода сайтов Scrapy, Playwright только при необходимости.
 - **Minecraft-мониторинг:** каждые 5 минут; **обход сайтов:** целевой интервал ~24 часа на каждый сайт, равномерно распределённый по суткам, с ручным запуском.
 - **Админка:** собственная, из независимых модулей; Django Admin не считается готовым пользовательским решением.

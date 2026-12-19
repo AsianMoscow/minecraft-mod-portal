@@ -48,7 +48,7 @@
 ## 3. Архитектура продукта
 
 - Django + Django Templates + HTMX + PostgreSQL; модульный монолит. Python на сервере. См. `ARCHITECTURE.md`.
-- STRONG и LIGHT разрабатывают локально на Raspberry Pi без SSH и зависимости от VPS. VPS — только production. **Docker Compose обязателен для всех runtime-компонентов**; сети, тома, БД, переменные и адреса раздельные. Изолированные тесты без Docker — `bash scripts/check-local.sh`. См. ADR-0007.
+- STRONG и LIGHT разрабатывают на отдельном dev-хосте без доступа к production через SSH и без зависимости от production VPS. Production — отдельный изолированный VPS. **Docker Compose обязателен для всех runtime-компонентов**; сети, тома, БД, переменные и адреса раздельные. Изолированные тесты без Docker — `bash scripts/check-local.sh`; проверка изоляции dev-контура — `bash scripts/check-dev-isolation.sh`. См. ADR-0008.
 - Нельзя зависеть от абсолютных путей или специфики конкретного VPS. Конфигурация — env/секреты, постоянные данные — volumes/надёжное хранилище.
 - Данные должны переживать пересоздание контейнера. Переносимость — проверяемое свойство.
 - **MUST NOT:** править файлы внутри работающего production-контейнера, вручную менять таблицы production без согласованной миграции, запускать dev-тесты на production-БД.
