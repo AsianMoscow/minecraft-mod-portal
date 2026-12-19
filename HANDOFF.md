@@ -2,6 +2,8 @@
 
 ## 🚦 Следующий запуск агента
 
+**19.12.2026 · VPS-07 DONE: изоляция dev и production проверена, следующий шаг — LIGHT P1 VPS-08.** Добавлен `scripts/check-dev-isolation.sh`, проверка пройдена: `.env.dev` — 600 и только dev-настройки, `.env` отсутствует; на `fix-vpn` нет контейнеров/сетей/volume `portal-prod`; 5 сервисов `portal-dev` (`db/redis/web/worker/beat`) running&healthy в сети `portal-dev_default`; web опубликован только на `127.0.0.1:8002 -> 8000/tcp`; bind-mount отсутствует, используются только volume `portal-dev_pgdata`/`portal-dev_media`/`portal-dev_backup_storage`; `web`/`worker`/`beat` работают как `app` uid 10001; окружение контейнеров и БД соответствуют dev-контуру (`mmp_dev|mmp_dev`), `/health/live` и `/health/ready` — 200. Git: ветка `feature/vps-07-isolation` от `develop`=`527e8c7`; `main`=`ba89cfa`, `release/0.2.0`=`8231266`; production не затрагивался. **Следующий запуск:** LIGHT P1 VPS-08 (документация новой инфраструктуры), затем LIGHT P0 VPS-09; готовых STRONG-задач нет.
+
 **18.12.2026 · VPS-06b DONE: `portal-dev` запущен и здоров, следующий шаг — STRONG P0 VPS-07.** Владелец добавил `opencode` в группу `docker`; после перезапуска сервиса OpenCode `docker info` возвращает Docker 29.1.3. Выявлена и исправлена проблема сборки: при `umask 0077` `Dockerfile` копировал исходники как `root:root` с правами `600/700`, поэтому uid 10001 (`app`) не читал `/app`; заменено на `COPY --chown=app:app` для `pyproject.toml`/`constraints.txt`/`manage.py`, `apps` и `config` (коммит `fix(docker)`). Образ собран командой `docker compose --env-file .env.dev -f compose.dev.yaml build web` (общий тег `mmp-web:dev-local`), сервисы подняты `up -d --no-build`; dev-миграции применены (`run --rm web python manage.py migrate --noinput`, 43 миграции) и `migrate --check` OK. `docker compose ... ps`: `db`, `redis`, `web`, `worker`, `beat` — все `healthy`; web слушает только `127.0.0.1:8002`; `curl -fsS /health/live` — `{"status":"ok"}`, `/health/ready` — `{"status":"ready","checks":{"database":true,"redis":true}}`. Git: ветка `feature/vps-06b-docker-dev` от `develop`=`5ea8f77`, `main`=`ba89cfa`, `release/0.2.0`=`8231266`; production не затрагивался. **Следующий запуск:** STRONG P0 VPS-07 (проверка изоляции dev/production), затем LIGHT VPS-08 → VPS-09.
 
 **18.12.2026 · VPS-06a DONE (предыдущее состояние).** Без root создана `.venv` Python 3.12.3 с зависимостями из `constraints.txt`; PostgreSQL 16.16 и Redis 7.0.15 развёрнуты локально в `~/.local/mmp-env` (обёртки в `~/.local/mmp-env/bin`, `source ~/.local/mmp-env/env.sh`); это не изменяет систему и не использует production. Целевые проверки в изолированной среде: `PATH="$HOME/.local/mmp-env/bin:$PATH" bash scripts/check-local.sh apps/core -x --tb=short` — **12 passed**; `... apps/backup/tests/test_restore_rehearsal.py --tb=short` — **5 passed**; `... apps/core apps/monitoring/tests/test_scheduler.py -x --tb=short` — **19 passed**; check/migrations/Ruff OK. Полный `check-local.sh --tb=short` был прерван внешним таймаутом 1500 с на 63% (падений не зафиксировано; не считать полным прогоном). Проверка изоляции: `.env` отсутствует, production-переменные (`DJANGO_*`, `POSTGRES_*`, `PG*`, `REDIS_URL`, `CELERY_*`, `MEDIA_ROOT`, `BACKUP_STORAGE_ROOT`) не заданы, `/opt/mmp` отсутствует; PostgreSQL/Redis временные и локальные. Docker CLI 29.1.3 и пользовательский Compose 2.40.3 готовы, `docker compose --env-file .env.dev -f compose.dev.yaml config -q` — OK.
@@ -59,18 +61,17 @@
 
 Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка тестов — локально на Pi. Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
-### 🔴 STRONG — РЕКОМЕНДУЕТСЯ
-- **Приоритет:** P0
-- **Задача:** VPS-07 — проверить изоляцию dev и production: список сервисов/сетей/volume (`portal-dev`, отдельные сеть и volumes, БД `mmp_dev`), web только на `127.0.0.1:8002`, отсутствие production-переменных/томов/путей `/opt/mmp` и контейнеров `portal-prod` на `fix-vpn`, права `.env.dev` (`600`), сетевую недоступность production из dev; секреты не выводить.
-- **Причина:** VPS-06b закрыт: `portal-dev` здоров (`db/redis/web/worker/beat`), `/health/live` и `/health/ready` отвечают 200; следующий шаг по плану — проверка безопасности изоляции.
-- **Можно начинать:** ДА — VPS-07 сразу после merge VPS-06b; LIGHT VPS-08 после VPS-07, VPS-09 после VPS-08.
+### 🔴 STRONG — НЕТ ГОТОВЫХ ЗАДАЧ
+- **Приоритет:** P0/P1
+- **Задача:** VPS-07 закрыт; готовых STRONG-задач в текущем плане нет. Следующий шаг — LIGHT P1 VPS-08 (документация новой инфраструктуры), затем LIGHT P0 VPS-09.
+- **Причина:** VPS-07 DONE: `scripts/check-dev-isolation.sh` подтвердил изоляцию `portal-dev` от production, `portal-dev` healthy, production не затрагивался.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
-### 🟢 LIGHT — НЕТ ГОТОВЫХ ЗАДАЧ
-- **Приоритет:** P0/P1
-- **Задача:** VPS-09 (P0) ждёт VPS-08; VPS-08 (P1) ждёт VPS-07. AUD-01.2a принят STRONG и завершён.
-- **Другие LIGHT-шаги:** AUD-08.2/08.6, AUD-12.1/12.4–12.7, AUD-13.4/13.6 требуют незавершённых зависимостей STRONG.
-- **Можно начинать:** НЕТ до появления готовых карточек.
+### 🟢 LIGHT — РЕКОМЕНДУЕТСЯ ПОСЛЕ VPS-07
+- **Приоритет:** P1
+- **Задача:** VPS-08 — обновить AGENTS.md, ARCHITECTURE.md, HANDOFF.md, TASKS.md и ADR под новую инфраструктуру (dev-хост `fix-vpn`, `portal-dev`, изолированная test-среда); проверить `git diff --check`, secret scan и сверку с фактической средой.
+- **Причина:** VPS-07 закрыт, зависимости VPS-04 и VPS-07 выполнены; VPS-08 открывает VPS-09 (LIGHT P0).
+- **Можно начинать:** ДА — VPS-08 готова; после неё VPS-09.
 
 ### Блокировки
 - LOCAL-03/LOCAL-04 — нет локального Docker Engine на Pi; ждут его появления.
@@ -80,7 +81,7 @@ Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), 
 - AUD-01.2a — DONE: принят STRONG, PR #12/#13 смержены, статусы каталога не менялись.
 - VPS-06a — DONE: `.venv` Python 3.12.3, локальные PostgreSQL 16.16/Redis 7.0.15 в `~/.local/mmp-env`; целевые тесты в изолированной среде прошли (12/5/19 passed), production env/network/БД не используются.
 - VPS-06b — DONE: `Dockerfile` исправлен (`COPY --chown=app:app`), `portal-dev` запущен и все пять сервисов healthy; миграции dev-БД применены, `health/live` и `health/ready` — 200; production не затрагивался.
-- VPS-07 — следующий STRONG P0 после merge VPS-06b; VPS-08 — TODO после VPS-07; VPS-09 — TODO после VPS-06a и VPS-08.
+- VPS-07 — DONE: `scripts/check-dev-isolation.sh` пройден, `portal-dev` изолирован от production; VPS-08 — LIGHT P1 готова после VPS-07; VPS-09 — LIGHT P0 после VPS-06a и VPS-08.
 - Production: суперпользователь `admin` создан, начальный пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS); владельцу нужно сменить пароль после первого входа. Серверов в БД 0 — каталог пока пустой.
 
 ### Правила передачи
