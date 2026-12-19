@@ -2,6 +2,8 @@
 
 ## 🚦 Следующий запуск агента
 
+**19.12.2026 · VPS-08 И VPS-09 ПРИНЯТЫ STRONG, DONE; PR #18 готов к merge.** STRONG проверил diff и критерии VPS-08 (ADR-0008, документация dev-хоста/`portal-dev`/изолированной тестовой среды) и VPS-09 (целевые тесты в изолированной среде); повторно выполнил `PATH="$HOME/.local/mmp-env/bin:$PATH" bash scripts/check-local.sh apps/core apps/monitoring/tests/test_scheduler.py apps/backup/tests/test_restore_rehearsal.py --tb=short` — `24 passed in 14.77s`, system check OK, `No changes detected`, Ruff `All checks passed!`. `git diff --check` и `bash .github/scripts/check_leaks.sh` — OK; production не затрагивался. Обе задачи переведены в DONE; PR #18 `feature/vps-08-vps-09` → `develop` готов к merge. **Следующий запуск:** после merge PR #18 синхронизировать `develop`; готовых STRONG/LIGHT задач в текущем плане нет, вне минимального гейта — AUD-06.8/06.9, AUD-07..13, T-054..T-056.
+
 **19.12.2026 · VPS-08 ПРИНЯТ STRONG и DONE; VPS-09 REVIEW: ожидает STRONG.** STRONG проверил diff VPS-08: ADR-0008 заменяет ADR-0007, документация AGENTS/ARCHITECTURE/README/OPERATIONS/WORKFLOW/TESTING/HANDOFF/TASKS соответствует фактическому dev-хосту, `portal-dev` и изолированной тестовой среде; `git diff --check` и `bash .github/scripts/check_leaks.sh` — OK, production не затрагивался. VPS-08 переведён в DONE. **Следующий запуск:** STRONG P0 — принять LIGHT-результат VPS-09 (повторная проверка целевых тестов выполнена: 24 passed in 14.77s); затем смержить PR #18.
 
 **19.12.2026 · VPS-09 LIGHT P0 выполнен, REVIEW: ожидает STRONG (вместе с VPS-08); готовых задач нет.** В изолированной среде dev-хоста выполнен `PATH="$HOME/.local/mmp-env/bin:$PATH" bash scripts/check-local.sh apps/core apps/monitoring/tests/test_scheduler.py apps/backup/tests/test_restore_rehearsal.py --tb=short`: `24 passed in 17.38s`, system check OK, `No changes detected`, Ruff `All checks passed!`; временные PostgreSQL/Redis созданы и очищены скриптом, production не затрагивался. VPS-08 переведён на `IN_PROGRESS (REVIEW: ожидает STRONG)`: добавлен ADR-0008, обновлены AGENTS/ARCHITECTURE/README/OPERATIONS/WORKFLOW/TESTING/ADR; `git diff --check` и secret scan — OK. Git: ветка `feature/vps-08-vps-09` от `develop`=`6f8acc6`, коммиты `25e422d` (VPS-08) и коммит VPS-09; `main`=`ba89cfa`, `release/0.2.0`=`8231266`. **Следующий запуск:** STRONG P1/P0 — принять LIGHT-результаты VPS-08 и VPS-09; LIGHT готовых задач нет.
@@ -67,18 +69,18 @@
 
 Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), SSH с Pi настроен через Host `mmp-vps-pi` (ключ `~/.ssh/id_ed25519_mmp`, host key проверяется). Разработка и тесты — на отдельном dev-хосте (VPS-06a/06b, ADR-0008). Пользовательский `MIGRATE-TO-RPI.md` оставить вне Git.
 
-### 🔴 STRONG — РЕКОМЕНДУЕТСЯ: ПРИЁМКА LIGHT
-- **Приоритет:** P0 (VPS-09)
-- **Задача:** принять LIGHT-результат VPS-09 (целевые тесты в изолированной среде: 24 passed, check/migrations/Ruff OK), выставить DONE и смержить PR #18; VPS-08 уже принят STRONG и DONE.
-- **Причина:** VPS-08 принят; VPS-09 выполнен LIGHT в ветке `feature/vps-08-vps-09`, статус `IN_PROGRESS (REVIEW: ожидает STRONG)`; production не затрагивался.
-- **Можно начинать:** ДА — review результата VPS-09; LIGHT готовых задач нет.
+### 🔴 STRONG — НЕТ ГОТОВЫХ ЗАДАЧ
+- **Приоритет:** P0/P1
+- **Задача:** VPS-08 и VPS-09 приняты STRONG и DONE; PR #18 готов к merge в `develop`. Готовых STRONG-задач в текущем плане нет.
+- **Причина:** LIGHT-результаты проверены (diff, критерии, повторный целевой прогон 24 passed in 14.77s), production не затрагивался.
+- **Можно начинать:** после merge PR #18 — синхронизировать `develop`; новых задач нет до решения владельца.
 - **Вне минимального гейта (backlog):** AUD-06.8/06.9, AUD-07/08/09/10/11/12/13, T-054/T-055/T-056.
 
 ### 🟢 LIGHT — НЕТ ГОТОВЫХ ЗАДАЧ
 - **Приоритет:** P0/P1
-- **Задача:** VPS-08 — DONE; VPS-09 — `IN_PROGRESS (REVIEW: ожидает STRONG)`; других готовых LIGHT-задач нет. AUD-01.2a принят STRONG и завершён.
+- **Задача:** VPS-08 и VPS-09 — DONE (приняты STRONG); других готовых LIGHT-задач нет. AUD-01.2a принят STRONG и завершён.
 - **Другие LIGHT-шаги:** AUD-08.2/08.6, AUD-12.1/12.4–12.7, AUD-13.4/13.6 требуют незавершённых зависимостей STRONG.
-- **Можно начинать:** НЕТ до приёмки VPS-08/VPS-09 или появления новых готовых карточек.
+- **Можно начинать:** НЕТ до появления новых готовых карточек.
 
 ### Блокировки
 - LOCAL-03/LOCAL-04 — исторические задачи Raspberry Pi (нет локального Docker Engine на Pi); после перехода на dev-хост Docker-стенд проверен в VPS-06b.
@@ -88,7 +90,7 @@ Production `0.2.0` развёрнут на VPS (`/opt/mmp/app`, `portal-prod`), 
 - AUD-01.2a — DONE: принят STRONG, PR #12/#13 смержены, статусы каталога не менялись.
 - VPS-06a — DONE: `.venv` Python 3.12.3, локальные PostgreSQL 16.16/Redis 7.0.15 в `~/.local/mmp-env`; целевые тесты в изолированной среде прошли (12/5/19 passed), production env/network/БД не используются.
 - VPS-06b — DONE: `Dockerfile` исправлен (`COPY --chown=app:app`), `portal-dev` запущен и все пять сервисов healthy; миграции dev-БД применены, `health/live` и `health/ready` — 200; production не затрагивался.
-- VPS-07 — DONE: `scripts/check-dev-isolation.sh` пройден, `portal-dev` изолирован от production; VPS-08 — DONE (принят STRONG); VPS-09 — LIGHT `IN_PROGRESS (REVIEW: ожидает STRONG)` в ветке `feature/vps-08-vps-09`.
+- VPS-07 — DONE: `scripts/check-dev-isolation.sh` пройден, `portal-dev` изолирован от production; VPS-08 и VPS-09 — DONE (приняты STRONG, PR #18 готов к merge в `develop`).
 - Production: суперпользователь `admin` создан, начальный пароль в `/root/mmp-admin-initial-password.txt` (0600 на VPS); владельцу нужно сменить пароль после первого входа. Серверов в БД 0 — каталог пока пустой.
 
 ### Правила передачи
