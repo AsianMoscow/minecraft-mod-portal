@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Security
+- PH-03a: начальный пароль администратора `admin` ротирован на production-сервере; новый пароль хранится только в root-only файле на сервере.
+
 ### Fixed
 - MVP-05: тесты резервного копирования и мониторинга больше не требуют доступного Celery-брокера в CI (подменяются `default_enqueue` и `check_endpoint_task.delay`), из-за чего падал job `lint-test` в GitHub Actions без Redis.
 - MVP-06b: CI-проверка резервного копирования снова проходит на PostgreSQL 16 — `lint-test` закреплён на Ubuntu 24.04 с клиентом PostgreSQL 16, совместимым с сервисом `postgres:16-alpine`; диагностика падений Pytest публикуется в аннотациях GitHub Actions.
