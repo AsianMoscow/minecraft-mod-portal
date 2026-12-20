@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.permissions import permission_required
-from apps.backup.cleanup import cleanup_expired_jobs
+from apps.backup.cleanup import cleanup_expired_jobs, fail_stale_jobs
 from apps.backup.exporter import request_export
 from apps.backup.models import BackupJob
 from apps.dashboard.views import render_control
@@ -60,8 +60,9 @@ def _job_context(job: BackupJob, now) -> dict[str, object]:
 @permission_required("backup.export")
 @require_GET
 def status_view(request):
-    cleanup_expired_jobs()
     now = timezone.now()
+    fail_stale_jobs(now=now)
+    cleanup_expired_jobs(now=now)
     jobs = [
         _job_context(job, now)
         for job in BackupJob.objects.select_related("requester").order_by(

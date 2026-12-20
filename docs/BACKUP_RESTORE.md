@@ -24,6 +24,14 @@ private storage вне web root (`BACKUP_STORAGE_ROOT`, по умолчанию 
 `cleanup_expired_jobs` (статус `failed`, `error_code=archive_expired`, путь/хеш очищаются; удаляются
 только файлы внутри `BACKUP_STORAGE_ROOT`).
 
+## Зависшие задания
+
+Задание в статусе `queued` или `running` дольше `BACKUP_JOB_STALE_SECONDS` (по умолчанию 3600 секунд)
+считается зависшим: при открытии `/control/backup/` или запросе нового экспорта оно переводится в
+`failed` с `error_code=export_timeout`, после чего создание нового архива разблокируется. Очистка
+истёкших готовых архивов выполняется функцией `cleanup_expired_jobs` при открытии страницы, скачивании
+и создании задания.
+
 ## Проверка архива и автоматизированная репетиция
 
 Проверка и безопасная распаковка: `apps.backup.restore.verify_archive(path)` проверяет допустимые

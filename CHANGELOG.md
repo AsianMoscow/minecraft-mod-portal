@@ -13,6 +13,7 @@
 - PH-03a: начальный пароль администратора `admin` ротирован на production-сервере; новый пароль хранится только в root-only файле на сервере.
 
 ### Fixed
+- AUD-07.6: зависшие `queued`/`running` задания ручного backup старше `BACKUP_JOB_STALE_SECONDS` (по умолчанию 3600 с) переводятся в `failed` с кодом `export_timeout` при открытии `/control/backup/` или запросе нового экспорта, разблокируя создание архива; очистка истёкших архивов подтверждена тестами.
 - MVP-05: тесты резервного копирования и мониторинга больше не требуют доступного Celery-брокера в CI (подменяются `default_enqueue` и `check_endpoint_task.delay`), из-за чего падал job `lint-test` в GitHub Actions без Redis.
 - MVP-06b: CI-проверка резервного копирования снова проходит на PostgreSQL 16 — `lint-test` закреплён на Ubuntu 24.04 с клиентом PostgreSQL 16, совместимым с сервисом `postgres:16-alpine`; диагностика падений Pytest публикуется в аннотациях GitHub Actions.
 

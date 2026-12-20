@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.backup.models import BackupJob
+
+STALE_ERROR_CODE = "export_timeout"
 
 
 def _safe_remove(path_text: str) -> None:
@@ -27,6 +30,40 @@ def _safe_remove(path_text: str) -> None:
         pass
     except OSError:
         return
+
+
+def fail_stale_jobs(now: datetime | None = None) -> int:
+    """Перевести зависшие queued/running задания в failed, чтобы разблокировать экспорт."""
+    if now is None:
+        now = timezone.now()
+    elif now.tzinfo is None or now.utcoffset() is None:
+        now = now.replace(tzinfo=UTC)
+    timeout_seconds = max(1, int(getattr(settings, "BACKUP_JOB_STALE_SECONDS", 3600)))
+    cutoff = now - timedelta(seconds=timeout_seconds)
+    stale = BackupJob.objects.filter(
+        Q(status=BackupJob.Status.QUEUED, requested_at__lte=cutoff)
+        | Q(status=BackupJob.Status.RUNNING, started_at__lte=cutoff)
+        | Q(
+            status=BackupJob.Status.RUNNING,
+            started_at__isnull=True,
+            requested_at__lte=cutoff,
+        )
+    )
+    count = 0
+    for job in stale:
+        job.status = BackupJob.Status.FAILED
+        job.finished_at = now
+        job.error_code = STALE_ERROR_CODE
+        job.save(
+            update_fields=[
+                "status",
+                "finished_at",
+                "error_code",
+                "updated_at",
+            ]
+        )
+        count += 1
+    return count
 
 
 def cleanup_expired_jobs(now: datetime | None = None) -> int:

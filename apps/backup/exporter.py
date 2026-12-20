@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.accounts.permissions import require_permission
 from apps.audit.recorder import AuditRecorder
+from apps.backup.cleanup import fail_stale_jobs
 from apps.backup.models import BackupJob
 
 CONTRACT_VERSION = "v1"
@@ -93,6 +94,7 @@ def request_export(
         raise ValidationError({"now": "Время должно быть timezone-aware."})
     try:
         with transaction.atomic():
+            fail_stale_jobs(now=now)
             active = BackupJob.objects.filter(status__in=BackupJob.ACTIVE_STATUSES).order_by(
                 "-requested_at", "-pk"
             ).first()
