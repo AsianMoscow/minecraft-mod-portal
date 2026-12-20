@@ -40,7 +40,7 @@ flowchart TD
 | `beat` | Периодическое планирование и очереди | Нет |
 | `crawler` (опционально выделенный) | Ограниченный процесс обхода; при росте нагрузки отдельная очередь/контейнер | Нет |
 
-`portal-dev` работает на отдельном dev-хосте (только loopback), `portal-prod` — на отдельном изолированном production VPS. БД, volumes, сети, окружения и данные раздельные. Разработка и тесты не требуют SSH к production и не используют его ресурсы. Изоляция dev-контура проверяется `scripts/check-dev-isolation.sh`. См. [ADR-0008](docs/decisions/ADR-0008-separate-dev-host.md).
+Единственная среда — production на сервере «Minecraft-Mod-Portal» (`portal-prod`): работа и обновления ведутся напрямую «на горячую», отдельного dev-хоста и `portal-dev` нет. Тесты запускаются только в локальной временной изолированной среде (`scripts/check-local.sh`) без production `.env`, сети и БД. См. [ADR-0009](docs/decisions/ADR-0009-single-production-hot.md).
 
 **Порядок:** `Dockerfile` и Compose-файлы реализуются в рамках этапа 0 TASKS; инфраструктура обязана запускаться с чистого клона репозитория + секреты + volumes + данные, а не зависеть от ручных пакетов в Ubuntu (кроме Docker, Compose и системного TLS/DNS).
 
@@ -118,4 +118,4 @@ flowchart TD
 
 ## Архитектурные решения (ADR)
 
-`docs/decisions/ADR-0001-modular-monolith.md`, `ADR-0002-one-vps-two-environments.md`, `ADR-0003-crawler-moderation.md`, `ADR-0008-separate-dev-host.md`. Новые архитектурные отклонения — новый ADR и контрольная точка с владельцем.
+`docs/decisions/ADR-0001-modular-monolith.md`, `ADR-0002-one-vps-two-environments.md`, `ADR-0003-crawler-moderation.md`, `ADR-0009-single-production-hot.md` (заменяет `ADR-0008`). Новые архитектурные отклонения — новый ADR и контрольная точка с владельцем.

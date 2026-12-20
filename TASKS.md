@@ -1,6 +1,16 @@
 # TASKS.md — атомарный backlog для ИИ-агентов
 
-## MVP — минимально рабочий production на VPS (18.12.2026)
+## PRODUCTION-HOT — единый production-сервер (20.12.2026)
+
+Владелец вывел старые серверы (`poland2` удалён физически, старый production и `fix-vpn` очищены от проекта) и постановил работать **только с единым production-сервером «Minecraft-Mod-Portal» «на горячую»**: отдельной dev-архитектуры нет (ADR-0009). Разделы MVP/VPS/MIGRATE/LOCAL ниже — исторический контекст.
+
+| ID | MODEL | PRIORITY | После | Модуль / результат и приёмка | Проверка | Статус |
+|---|---|---|---|---|---|---|
+| PH-01 | STRONG | P0 | решение владельца | deploy: подготовить новый сервер `Minecraft-Mod-Portal` (Debian 13, 1 CPU / 2 GB / 40 GB, Docker Compose, Caddy, UFW) и развернуть чистый production `0.2.0` (`portal-prod`: db/redis/web/worker/beat) из коммита `a1dc275` | Образ `mmp-web:git-a1dc2751661599b235fcdea8001ed676d709df0b`; миграции и `collectstatic` (129 файлов) OK; 5 контейнеров healthy; `curl` smoke `/`, `/catalog/`, `/login/`, `/django-admin/login/`, `/sitemap.xml`, `/static/admin/css/base.css`, `/health/live`, `/health/ready` — 200, `/control/` — 403, `/servers/nonexistent/` — 404; вход `admin` POST `/login/` → 302, `/control/` и `/django-admin/` → 200; DNS `mmp.big-black.store` указывает на новый сервер, HTTPS валиден; пароль только в root-only файле на сервере, в чат не выводился | DONE (20.12.2026) |
+| PH-02 | STRONG | P0 | PH-01 | docs: зафиксировать режим «только production на горячую», заменить ADR-0008 на ADR-0009, удалить dev-артефакты и обновить AGENTS/ARCHITECTURE/README/OPERATIONS/WORKFLOW/TESTING/HANDOFF/TASKS | `git diff --check`, secret scan; `git grep` не находит действующих инструкций `portal-dev`/dev-хоста; ADR-0009 на месте | DONE (20.12.2026) |
+| PH-03 | STRONG | P1 | PH-01 | ops/content: сменить владельцем стартовый пароль `admin`, наполнить каталог, проверить ручной backup (`/control/backup/`) и восстановление; дальнейшие задачи — backlog AUD/T в режиме hot production | Smoke и backup-архив с SHA256; пароли не в чате/логах | TODO |
+
+## MVP — минимально рабочий production на VPS (18.12.2026, история)
 
 Согласовано владельцем: цель — VPS (Docker уже есть, развёрнут `0.1.0`), обязательный объём — каталог + карточки + мониторинг и админка серверов/модерации; гейт — целевые тесты MVP-модулей и smoke (полный регресс и Playwright E2E вне гейта). Один шаг — один проверенный коммит; production `0.1.0` не менять до отдельного согласования деплоя; `MIGRATE-TO-RPI.md` не трогать.
 
