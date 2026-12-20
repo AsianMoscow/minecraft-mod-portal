@@ -106,6 +106,11 @@ def default_runner(run: CrawlRun) -> Mapping[str, object]:
     """Штатный обход одобренного источника: SafeFetcher + извлечение фактов."""
     from apps.crawler.extract import EXTRACTOR_VERSION, extract_discovered_facts
     from apps.crawler.fetch import FetchError, SafeFetcher
+    from apps.crawler.loliland import (
+        LOLILAND_EXTRACTOR_VERSION,
+        extract_loliland_facts,
+        is_loliland_url,
+    )
 
     source = CrawlSource.objects.filter(pk=run.source_id).first()
     if source is None or not source.enabled or not source.is_approved:
@@ -124,13 +129,24 @@ def default_runner(run: CrawlRun) -> Mapping[str, object]:
     body = result.body
     html = body.decode("utf-8", errors="replace") if isinstance(body, bytes) else str(body)
     fetched_at = timezone.now()
-    facts = extract_discovered_facts(
-        html,
-        server_id=source.server_id,
-        source_url=result.url,
-        fetched_at=fetched_at,
-        extractor_version=EXTRACTOR_VERSION,
-    )
+    if is_loliland_url(result.url):
+        extractor_version = LOLILAND_EXTRACTOR_VERSION
+        facts = extract_loliland_facts(
+            html,
+            server_id=source.server_id,
+            source_url=result.url,
+            fetched_at=fetched_at,
+            extractor_version=extractor_version,
+        )
+    else:
+        extractor_version = EXTRACTOR_VERSION
+        facts = extract_discovered_facts(
+            html,
+            server_id=source.server_id,
+            source_url=result.url,
+            fetched_at=fetched_at,
+            extractor_version=extractor_version,
+        )
     from django.core.exceptions import ValidationError
 
     from apps.moderation.service import NotFound as ProposalNotFound
@@ -165,7 +181,7 @@ def default_runner(run: CrawlRun) -> Mapping[str, object]:
     return {
         "pages_count": max(1, fetcher.pages_fetched),
         "bytes_count": result.bytes_count,
-        "extractor_version": EXTRACTOR_VERSION,
+        "extractor_version": extractor_version,
     }
 
 
