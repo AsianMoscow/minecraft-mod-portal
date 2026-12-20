@@ -7,11 +7,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Mapping
 from typing import NewType
 
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 
 from apps.audit.models import AuditEvent
 
@@ -78,6 +81,32 @@ def _require_text(name: str, value: object) -> None:
         raise ValidationError({name: "Поле не может быть пустым."})
 
 
+def _optional_text(name: str, value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValidationError({name: "Ожидается строка или None."})
+    normalized = value.strip()
+    return normalized or None
+
+
+def _idempotency_key(
+    actor_type: str,
+    actor_id: int | None,
+    verb: str,
+    target_type: str,
+    target_id: str,
+    request_id: str,
+    job_id: str | None,
+) -> str:
+    payload = json.dumps(
+        [actor_type, actor_id, verb, target_type, target_id, request_id, job_id],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def record_event(
     actor_id_or_system,
     verb: str,
@@ -87,13 +116,24 @@ def record_event(
     before_hash: str | None = None,
     after_hash: str | None = None,
     metadata_safe: Mapping[str, object] | None = None,
+    *,
+    job_id: str | None = None,
 ) -> EventId:
-    """Записать неизменяемое событие аудита и вернуть его ``EventId``."""
+    """Записать неизменяемое событие аудита и вернуть его ``EventId``.
+
+    Повтор вызова с теми же ключами request/job и той же операцией возвращает
+    существующий ``EventId`` и не создаёт дубликат события.
+    """
     actor_type, actor_id = _parse_actor(actor_id_or_system)
     _require_text("verb", verb)
     _require_text("target_type", target_type)
     _require_text("target_id", target_id)
     _require_text("request_id", request_id)
+    job_id = _optional_text("job_id", job_id)
+    verb = verb.strip()
+    target_type = target_type.strip()
+    target_id = target_id.strip()
+    request_id = request_id.strip()
 
     if metadata_safe is None:
         metadata = {}
@@ -102,17 +142,42 @@ def record_event(
     else:
         raise ValidationError({"metadata_safe": "Ожидается JSON-объект."})
 
-    event = AuditEvent.objects.create(
-        actor_type=actor_type,
-        actor_id=actor_id,
-        verb=verb,
-        target_type=target_type,
-        target_id=target_id,
-        request_id=request_id,
-        before_hash=before_hash,
-        after_hash=after_hash,
-        metadata_redacted=metadata,
+    key = _idempotency_key(
+        actor_type,
+        actor_id,
+        verb,
+        target_type,
+        target_id,
+        request_id,
+        job_id,
     )
+    existing_id = (
+        AuditEvent.objects.filter(idempotency_key=key).values_list("pk", flat=True).first()
+    )
+    if existing_id is not None:
+        return EventId(existing_id)
+    try:
+        with transaction.atomic():
+            event = AuditEvent.objects.create(
+                actor_type=actor_type,
+                actor_id=actor_id,
+                verb=verb,
+                target_type=target_type,
+                target_id=target_id,
+                request_id=request_id,
+                job_id=job_id,
+                idempotency_key=key,
+                before_hash=before_hash,
+                after_hash=after_hash,
+                metadata_redacted=metadata,
+            )
+    except (IntegrityError, ValidationError):
+        existing_id = (
+            AuditEvent.objects.filter(idempotency_key=key).values_list("pk", flat=True).first()
+        )
+        if existing_id is not None:
+            return EventId(existing_id)
+        raise
     return EventId(event.pk)
 
 

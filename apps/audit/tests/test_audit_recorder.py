@@ -216,3 +216,84 @@ def test_metadata_size_limit_is_enforced_without_writing():
         )
 
     assert AuditEvent.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_repeated_request_returns_existing_event_without_duplicate():
+    first = AuditRecorder.record_event(
+        "system",
+        "server.updated",
+        "catalog.Server",
+        "42",
+        "req-idem",
+        metadata_safe={"version": 1},
+    )
+    second = AuditRecorder.record_event(
+        "system",
+        "server.updated",
+        "catalog.Server",
+        "42",
+        " req-idem ",
+        metadata_safe={"version": 2},
+    )
+
+    assert second == first
+    assert AuditEvent.objects.count() == 1
+    assert AuditEvent.objects.get(pk=first).metadata_redacted == {"version": 1}
+
+
+@pytest.mark.django_db
+def test_repeated_job_key_returns_existing_event_without_duplicate():
+    first = AuditRecorder.record_event(
+        7,
+        "backup.ready.v1",
+        "backup_job",
+        "9",
+        "req-job",
+        job_id="job-9",
+    )
+    second = AuditRecorder.record_event(
+        7,
+        "backup.ready.v1",
+        "backup_job",
+        "9",
+        "req-job",
+        job_id=" job-9 ",
+    )
+
+    assert second == first
+    assert AuditEvent.objects.count() == 1
+    assert AuditEvent.objects.get(pk=first).job_id == "job-9"
+
+
+@pytest.mark.django_db
+def test_different_operation_or_target_same_request_is_not_deduplicated():
+    first = AuditRecorder.record_event("system", "server.created", "server", "1", "req-shared")
+    second = AuditRecorder.record_event("system", "server.created", "server", "2", "req-shared")
+    third = AuditRecorder.record_event("system", "server.updated", "server", "1", "req-shared")
+
+    assert len({first, second, third}) == 3
+    assert AuditEvent.objects.count() == 3
+
+
+@pytest.mark.django_db
+def test_blank_job_id_is_equivalent_to_absent():
+    first = AuditRecorder.record_event("system", "server.updated", "server", "1", "req-blank")
+    second = AuditRecorder.record_event(
+        "system", "server.updated", "server", "1", "req-blank", job_id="   "
+    )
+
+    assert second == first
+    assert AuditEvent.objects.count() == 1
+    assert AuditEvent.objects.get(pk=first).job_id is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("job_id", [123, ["job"], {"id": 1}])
+def test_invalid_job_id_is_rejected_without_writing(job_id):
+    with pytest.raises(ValidationError):
+        AuditRecorder.record_event(
+            "system", "server.updated", "server", "1", "req-job-invalid", job_id=job_id
+        )
+
+    assert AuditEvent.objects.count() == 0

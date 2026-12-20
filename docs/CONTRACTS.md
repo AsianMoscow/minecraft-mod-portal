@@ -120,10 +120,10 @@
 - T-043: публичные маршруты `GET /knowledge/` (параметры `q`, `category`, `page`), `GET /knowledge/category/<slug>/`, `GET /knowledge/<slug>/` — HTML без JS, 200/404, canonical-ссылки; `GET /sitemap.xml` содержит только опубликованные статьи. Шаблоны `knowledge/article_list.html`, `category_detail.html`, `_article_cards.html`, `article_detail.html`; `django.contrib.sitemaps` добавлен в INSTALLED_APPS.
 
 ### `audit.AuditRecorder.v1`
-- `record_event(actor_id_or_system, verb, target_type, target_id, request_id, before_hash?, after_hash?, metadata_safe) -> EventId` (реализовано в T-044b).
+- `record_event(actor_id_or_system, verb, target_type, target_id, request_id, before_hash?, after_hash?, metadata_safe, *, job_id?) -> EventId` (реализовано в T-044b, идемпотентность — T-044b1).
 - `actor_id_or_system`: положительный `int` (user) или строка `system`; `EventId` — `int` первичного ключа `AuditEvent`. Сервис не импортирует бизнес-модели.
 - `metadata_safe` — JSON-совместимый mapping; ключи, похожие на пароли/токены/секреты/authorization/cookie/session/credential/csrf, рекурсивно заменяются на `[REDACTED]`; исходный mapping не изменяется; размер ограничен `MAX_METADATA_BYTES` (4096 байт).
-- Лог неизменяем на уровне UI и модели (`save`/`delete` существующего события запрещены). Секреты и избыточные персональные данные не писать. Идемпотентность по request/job — отдельная задача T-044b1, пока не реализована.
+- Лог неизменяем на уровне UI и модели (`save`/`delete` существующего события запрещены). Секреты и избыточные персональные данные не писать. Идемпотентность: ключ вычисляется из актора, `verb`, `target_type`, `target_id`, `request_id`, `job_id`; повторная запись той же операции возвращает существующий `EventId` без дубликата (T-044b1).
 
 ### `backup.Exporter.v1`
 - `request_export(actor_admin_id) -> BackupJobId`.

@@ -80,7 +80,7 @@ Append-only constraints, fake actor identity spoofing, redaction, transactional 
 **AUDIT-02 — Реализовать record_event.v1 с safe metadata.**  
 Ожидаемый результат: Service API без business imports.  
 Критерий/проверка: Unit redaction, actor context and idempotency.  
-Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: IN_PROGRESS (T-044b: recorder, actor context, redaction и лимит metadata реализованы и проверены; идемпотентность по request/job — T-044b1, ещё не реализована).**
+Зависимости: предыдущие шаги этой цепочки и интерфейсы из раздела 7. Риск/откат: проверить отдельно перед изменением данных. **Статус: DONE (T-044b: recorder, actor context, redaction и лимит metadata; T-044b1: идемпотентность по request/job с возвратом существующего EventId; `apps/audit` — 68 passed).**
 
 **AUDIT-03 — Связать события с транзакциями бизнес-сервисов.**  
 Ожидаемый результат: Событие только о commit.  

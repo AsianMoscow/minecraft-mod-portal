@@ -36,6 +36,14 @@ class AuditEvent(models.Model):
     job_id = models.CharField(  # noqa: DJ001 — отсутствие значения = NULL
         "ID задания", max_length=128, null=True, blank=True, default=None
     )
+    idempotency_key = models.CharField(  # noqa: DJ001 — отсутствие значения = NULL
+        "ключ идемпотентности",
+        max_length=64,
+        null=True,
+        blank=True,
+        default=None,
+        unique=True,
+    )
     before_hash = models.CharField(  # noqa: DJ001 — отсутствие значения = NULL
         "хэш до", max_length=128, null=True, blank=True, default=None
     )
@@ -111,17 +119,33 @@ class AuditEvent(models.Model):
             "target_id",
             "request_id",
             "job_id",
+            "idempotency_key",
             "before_hash",
             "after_hash",
         ):
             value = getattr(self, field)
             if isinstance(value, str):
                 value = value.strip()
-                if field in ("request_id", "job_id", "before_hash", "after_hash") and not value:
+                optional_fields = (
+                    "request_id",
+                    "job_id",
+                    "idempotency_key",
+                    "before_hash",
+                    "after_hash",
+                )
+                if field in optional_fields and not value:
                     value = None
             setattr(self, field, value)
             if field in ("verb", "target_type", "target_id") and not value:
                 raise ValidationError({field: "Поле не может быть пустым."})
+        if self.idempotency_key is not None:
+            self.idempotency_key = self.idempotency_key.lower()
+            if len(self.idempotency_key) != 64 or any(
+                ch not in "0123456789abcdef" for ch in self.idempotency_key
+            ):
+                raise ValidationError(
+                    {"idempotency_key": "Ключ должен быть SHA-256 в шестнадцатеричном виде."}
+                )
         if self.metadata_redacted is None:
             self.metadata_redacted = {}
         if not isinstance(self.metadata_redacted, dict):
