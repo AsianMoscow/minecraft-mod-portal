@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- AUD-09.3: в редактировании сервера `/control/servers/<id>/edit/` администратор может напрямую добавлять/удалять моды, вайпы, игровые особенности, ссылки, медиа и сборки; операции идут через транзакционный `edit_server_relations` с optimistic lock и аудитом `server.relations.changed.v1`.
 - T-044b1: `AuditRecorder.v1.record_event` идемпотентен по ключу request/job: повтор операции возвращает существующий `EventId` и не создаёт дубль; добавлено уникальное поле `AuditEvent.idempotency_key`.
 - PH-04c–e: в production добавлены 7 опубликованных карточек серверов LoliLand (`dark-galaxy`, `hitech`, `magic-rpg`, `poke-storm`, `techno-magic-rpg`, `techno-magic-sky`, `ultra-tech`) с описаниями, версией 1.7.10, особенностями, 227 модами и датой вайпа 2026-10-17 — только через одобренные `CrawlSource` веб-паука и модерацию.
 - PH-04b: веб-паук получил адаптер публичных страниц `loliland.ru` — из Nuxt payload извлекаются описание, версия Minecraft, категория/PvP, моды с аддонами и дата вайпа из новости с provenance; без изменения каталога до решения модерации.

@@ -18,4 +18,62 @@
     <div class="form-actions"><button class="btn btn-primary" type="submit">Сохранить</button></div>
   </form>
 </section>
+
+<section class="card">
+  <h2>Моды</h2>
+  <ul>{% for item in relation_mods %}<li>{{ item.mod.canonical_name }}{% if item.mod_version %} — {{ item.mod_version }}{% endif %}
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="remove_mod"><input type="hidden" name="name" value="{{ item.mod.canonical_name }}"><button type="submit">Удалить</button></form></li>{% empty %}<li>Модов нет.</li>{% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="add_mod">
+    <label>Мод <input name="name" required></label> <label>Версия <input name="version"></label> <button type="submit">Добавить мод</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Вайпы</h2>
+  <ul>{% for item in relation_wipes %}<li>{{ item.get_status_display }}: {% if item.occurred_at %}{{ item.occurred_at|date:"Y-m-d H:i" }}{% elif item.announced_for %}{{ item.announced_for|date:"Y-m-d H:i" }}{% else %}дата не указана{% endif %} {{ item.note }}
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="remove_wipe"><input type="hidden" name="wipe_id" value="{{ item.pk }}"><button type="submit">Удалить</button></form></li>{% empty %}<li>Вайпов нет.</li>{% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="add_wipe">
+    <label>Тип <select name="status">{% for value,label in wipe_status_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>Дата <input type="datetime-local" name="date" required></label> <label>Примечание <input name="note"></label> <button type="submit">Добавить вайп</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Игровые особенности</h2>
+  <ul>{% for item in relation_features %}<li>{{ item.key }}: {{ item.value }}
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="remove_feature"><input type="hidden" name="key" value="{{ item.key }}"><button type="submit">Удалить</button></form></li>{% empty %}<li>Особенностей нет.</li>{% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="add_feature">
+    <label>Ключ <input name="key" required></label> <label>Значение <input name="value" required></label> <button type="submit">Добавить особенность</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Ссылки</h2>
+  <ul>{% for item in relation_links %}<li>{{ item.get_link_type_display }}: {{ item.url }}{% if item.is_official %} (официальная){% endif %}
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="remove_link"><input type="hidden" name="link_id" value="{{ item.pk }}"><button type="submit">Удалить</button></form></li>{% empty %}<li>Ссылок нет.</li>{% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="add_link">
+    <label>Тип <select name="link_type">{% for value,label in link_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>URL <input name="url" required></label> <label><input type="checkbox" name="is_official" value="1"> официальная</label> <button type="submit">Добавить ссылку</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Медиа</h2>
+  <ul>{% for item in relation_media %}<li>{{ item.get_media_type_display }}: {{ item.file_or_external_url }}{% if item.attribution %} — {{ item.attribution }}{% endif %}
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="remove_media"><input type="hidden" name="media_id" value="{{ item.pk }}"><button type="submit">Удалить</button></form></li>{% empty %}<li>Медиа нет.</li>{% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="add_media">
+    <label>Тип <select name="media_type">{% for value,label in media_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>URL <input name="url" required></label> <label>Атрибуция <input name="attribution"></label> <button type="submit">Добавить медиа</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Сборки модов</h2>
+  <ul>{% for item in relation_modpacks %}<li>{{ item.name }} ({{ item.loader }}{% if item.version %} {{ item.version }}{% endif %})
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="remove_modpack"><input type="hidden" name="modpack_id" value="{{ item.pk }}"><button type="submit">Удалить</button></form></li>{% empty %}<li>Сборок нет.</li>{% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="expected_server_version" value="{{ expected_server_version }}"><input type="hidden" name="relation_action" value="add_modpack">
+    <label>Название <input name="name" required></label> <label>Загрузчик <input name="loader" required></label>
+    <label>Версия <input name="version"></label> <label>URL <input name="download_url"></label> <button type="submit">Добавить сборку</button>
+  </form>
+</section>
 {% endblock %}

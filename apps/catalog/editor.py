@@ -23,6 +23,7 @@ from apps.accounts.permissions import require_permission
 from apps.audit.recorder import AuditRecorder
 from apps.catalog.models import (
     GameFeature,
+    MediaAsset,
     Mod,
     Modpack,
     Server,
@@ -649,6 +650,190 @@ def apply_approved_patch(
     return UpdatedServer(server=_summary_for(server), version=server.version)
 
 
+def _relation_id(payload: Mapping[str, Any], field: str) -> int:
+    raw = payload.get(field)
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        return _require_positive_int(raw, field)
+    if isinstance(raw, str) and raw.strip().isdigit():
+        return _require_positive_int(int(raw.strip()), field)
+    raise ValidationError({field: "Ожидается положительное целое число."})
+
+
+def edit_server_relations(
+    actor_admin_id: int,
+    server_id: int,
+    expected_version: int,
+    action: str,
+    payload: Mapping[str, Any],
+    *,
+    request_id: str | None = None,
+) -> UpdatedServer:
+    """Добавить/удалить связь сервера вручную (AUD-09.3) с аудитом и optimistic lock."""
+    actor_id = _require_admin(actor_admin_id)
+    server_pk = _require_positive_int(server_id, "server_id")
+    expected = _require_positive_int(expected_version, "expected_version")
+    if not isinstance(payload, Mapping):
+        raise ValidationError({"payload": "Ожидается объект."})
+    audit_request_id = request_id or f"catalog.edit_relations:{uuid4().hex}"
+
+    def text(field: str, *, required: bool = True) -> str:
+        value = payload.get(field, "")
+        if not isinstance(value, str):
+            raise ValidationError({field: "Ожидается строка."})
+        value = value.strip()
+        if required and not value:
+            raise ValidationError({field: "Поле обязательно."})
+        return value
+
+    with transaction.atomic():
+        server = Server.objects.select_for_update().filter(pk=server_pk).first()
+        if server is None:
+            raise NotFound("Сервер не найден.")
+        if server.version != expected:
+            raise Conflict(expected_version=expected, current_version=server.version)
+
+        target = ""
+        if action == "add_mod":
+            name = normalize_mod_name(text("name"))
+            version = _clean_mod_version(payload.get("version"))
+            mod, _ = Mod.objects.get_or_create(canonical_name=name)
+            ServerMod.objects.update_or_create(
+                server=server,
+                mod=mod,
+                defaults={"mod_version": version},
+            )
+            target = name
+        elif action == "remove_mod":
+            name = normalize_mod_name(text("name"))
+            deleted, _ = ServerMod.objects.filter(
+                server=server, mod__canonical_name=name
+            ).delete()
+            if not deleted:
+                raise ValidationError({"name": "Мод не найден у сервера."})
+            target = name
+        elif action == "add_wipe":
+            status = text("status")
+            if status not in (WipeEvent.Status.OCCURRED, WipeEvent.Status.ANNOUNCED):
+                raise ValidationError({"status": "Выберите тип вайпа."})
+            when = _wipe_datetime(text("date"), "date")
+            kwargs: dict[str, Any] = {
+                "server": server,
+                "status": status,
+                "note": text("note", required=False),
+            }
+            if status == WipeEvent.Status.OCCURRED:
+                kwargs["occurred_at"] = when
+            else:
+                kwargs["announced_for"] = when
+            wipe = WipeEvent(**kwargs)
+            wipe.full_clean()
+            wipe.save()
+            target = str(wipe.pk)
+        elif action == "remove_wipe":
+            wipe = WipeEvent.objects.filter(
+                server=server, pk=_relation_id(payload, "wipe_id")
+            ).first()
+            if wipe is None:
+                raise ValidationError({"wipe_id": "Вайп не найден у сервера."})
+            target = str(wipe.pk)
+            wipe.delete()
+        elif action == "add_feature":
+            key = normalize_feature_key(text("key"))
+            value = text("value")
+            feature, _ = GameFeature.objects.update_or_create(
+                server=server, key=key, defaults={"value": value}
+            )
+            target = feature.key
+        elif action == "remove_feature":
+            key = normalize_feature_key(text("key"))
+            deleted, _ = GameFeature.objects.filter(server=server, key=key).delete()
+            if not deleted:
+                raise ValidationError({"key": "Особенность не найдена у сервера."})
+            target = key
+        elif action == "add_link":
+            link = ServerLink(
+                server=server,
+                link_type=text("link_type"),
+                url=text("url"),
+                is_official=payload.get("is_official") in (True, "1", "true", "on"),
+            )
+            link.full_clean()
+            link.save()
+            target = str(link.pk)
+        elif action == "remove_link":
+            link = ServerLink.objects.filter(
+                server=server, pk=_relation_id(payload, "link_id")
+            ).first()
+            if link is None:
+                raise ValidationError({"link_id": "Ссылка не найдена у сервера."})
+            target = str(link.pk)
+            link.delete()
+        elif action == "add_media":
+            media = MediaAsset(
+                server=server,
+                media_type=text("media_type"),
+                file_or_external_url=text("url"),
+                attribution=text("attribution", required=False) or None,
+            )
+            media.full_clean()
+            media.save()
+            target = str(media.pk)
+        elif action == "remove_media":
+            media = MediaAsset.objects.filter(
+                server=server, pk=_relation_id(payload, "media_id")
+            ).first()
+            if media is None:
+                raise ValidationError({"media_id": "Медиа не найдено у сервера."})
+            target = str(media.pk)
+            media.delete()
+        elif action == "add_modpack":
+            modpack = Modpack(
+                server=server,
+                name=text("name"),
+                loader=text("loader"),
+                loader_version=text("loader_version", required=False) or None,
+                version=text("version", required=False) or None,
+                download_url=text("download_url", required=False) or None,
+            )
+            modpack.full_clean()
+            modpack.save()
+            target = str(modpack.pk)
+        elif action == "remove_modpack":
+            modpack = Modpack.objects.filter(
+                server=server, pk=_relation_id(payload, "modpack_id")
+            ).first()
+            if modpack is None:
+                raise ValidationError({"modpack_id": "Сборка не найдена у сервера."})
+            target = str(modpack.pk)
+            modpack.delete()
+        else:
+            raise ValidationError({"action": "Неизвестное действие."})
+
+        updated = Server.objects.filter(pk=server.pk, version=expected).update(
+            version=F("version") + 1,
+            updated_at=timezone.now(),
+        )
+        if updated != 1:
+            raise Conflict(expected_version=expected, current_version=server.version + 1)
+        server.version = expected + 1
+        AuditRecorder.record_event(
+            actor_id,
+            "server.relations.changed.v1",
+            "server",
+            str(server.pk),
+            audit_request_id,
+            None,
+            None,
+            {
+                "action": action,
+                "target": target,
+                "version": server.version,
+                "slug": server.slug,
+            },
+        )
+    return UpdatedServer(server=_summary_for(server), version=server.version)
+
+
 class ServerEditor:
     """Публичный сервис ``catalog.ServerEditor.v1``."""
 
@@ -657,3 +842,4 @@ class ServerEditor:
     update_server = staticmethod(update_server)
     archive_server = staticmethod(archive_server)
     apply_approved_patch = staticmethod(apply_approved_patch)
+    edit_server_relations = staticmethod(edit_server_relations)

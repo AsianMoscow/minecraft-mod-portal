@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
@@ -14,7 +16,12 @@ from apps.accounts.permissions import permission_required
 from apps.audit.reader import AuditFilters, query_events
 from apps.audit.reader import NotFound as AuditNotFound
 from apps.audit.recorder import AuditRecorder
-from apps.catalog.editor import Conflict, create_server, update_server
+from apps.catalog.editor import (
+    Conflict,
+    create_server,
+    edit_server_relations,
+    update_server,
+)
 from apps.catalog.editor import NotFound as CatalogNotFound
 from apps.catalog.models import Server
 from apps.community.moderation import overview as community_overview
@@ -517,6 +524,25 @@ def _render_server_edit(
             "expected_server_version": expected_version or server.version,
             "edition_choices": Server.Edition.choices,
             "visibility_choices": Server.Visibility.choices,
+            "relation_mods": server.server_mods.select_related("mod").order_by(
+                "mod__canonical_name"
+            ),
+            "relation_wipes": server.wipe_events.all(),
+            "relation_features": server.game_features.all(),
+            "relation_links": server.links.all(),
+            "relation_media": server.media_assets.all(),
+            "relation_modpacks": server.modpacks.all(),
+            "wipe_status_choices": [
+                ("occurred", "Прошедший"),
+                ("announced", "Объявленный"),
+            ],
+            "link_type_choices": [
+                ("website", "Сайт"),
+                ("discord", "Discord"),
+                ("telegram", "Telegram"),
+                ("vk", "VK"),
+            ],
+            "media_type_choices": [("image", "Изображение"), ("video", "Видео")],
         },
         status=status,
     )
@@ -528,6 +554,45 @@ def server_edit(request: HttpRequest, server_id: int) -> HttpResponse:
     server = get_object_or_404(Server, pk=server_id)
     if request.method == "GET":
         return _render_server_edit(request, server)
+    relation_action = request.POST.get("relation_action", "").strip()
+    if relation_action:
+        expected_relation, relation_error = _parse_positive(
+            request.POST.get("expected_server_version"), "Версия сервера"
+        )
+        if expected_relation is None:
+            return _render_server_edit(
+                request,
+                server,
+                errors=[relation_error or "Укажите версию сервера."],
+                status=400,
+            )
+        try:
+            relation_result = edit_server_relations(
+                request.user.pk,
+                server.pk,
+                expected_relation,
+                relation_action,
+                request.POST.dict(),
+                request_id=f"dashboard.server_relations:{server.pk}:{uuid4().hex}",
+            )
+        except ValidationError as exc:
+            server.refresh_from_db()
+            return _render_server_edit(
+                request, server, errors=exc.messages, status=400
+            )
+        except Conflict as exc:
+            server.refresh_from_db()
+            return _render_server_edit(
+                request,
+                server,
+                errors=["Карточка сервера уже изменилась. Обновите страницу и повторите правку."],
+                expected_version=exc.current_version,
+                status=409,
+            )
+        except CatalogNotFound as exc:
+            raise Http404("Сервер не найден.") from exc
+        messages.success(request, f"Связи сервера сохранены (версия {relation_result.version}).")
+        return redirect("dashboard:server-edit", server_id=server.pk)
     expected, error = _parse_positive(
         request.POST.get("expected_server_version"), "Версия сервера"
     )
