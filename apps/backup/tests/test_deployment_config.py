@@ -10,8 +10,8 @@ def test_image_has_pg_tools_and_private_storage_permissions():
 
 
 def test_web_and_worker_share_media_and_backup_volumes():
-    for name in ("compose.dev.yaml", "compose.prod.yaml"):
-        text = (ROOT / name).read_text()
-        assert "backup_storage:/app/.private/backups" in text
-        assert text.count("backup_storage:/app/.private/backups") == 2
-        assert "media:/app/media" in text or "../media:/app/media" in text
+    # ADR-0009: единственный контур — production compose (dev-контур упразднён).
+    text = (ROOT / "compose.prod.yaml").read_text()
+    assert "backup_storage:/app/.private/backups" in text
+    assert text.count("backup_storage:/app/.private/backups") == 2
+    assert "media:/app/media" in text or "../media:/app/media" in text
